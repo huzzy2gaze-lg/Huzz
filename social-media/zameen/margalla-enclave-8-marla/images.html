@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Zameen listing images · Margalla Enclave 8 Marla</title>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Albert+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* Zameen.com listing images (1200x900, 4:3) for WH Ventures, Margalla Teal brand (/brand/README.md).
+   ?card=cover|compare|deal|size. No plot numbers, phone numbers or owner names on any image. */
+:root{--c:#0B3A40;--deep:#06252A;--mist:#EAF1EE;--gold:#D2A746;--soft:#E3C98D;--sage:#A9C4C4;--ink:#7A5F22;--slate:#4A6B6E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1200px;height:900px;overflow:hidden;font-family:"Albert Sans",sans-serif;font-synthesis:none}
+.card{position:relative;width:1200px;height:900px;padding:64px 72px;display:flex;flex-direction:column;color:var(--mist);
+  background:radial-gradient(900px 700px at 85% 0%,#155760 0%,transparent 65%),radial-gradient(700px 500px at 10% 100%,rgba(210,167,70,.14),transparent 70%),linear-gradient(160deg,#0B3A40,#06252A)}
+.card::before{content:"";position:absolute;inset:20px;border:1.5px solid rgba(210,167,70,.4);border-radius:24px;pointer-events:none}
+.grid{position:absolute;inset:0;opacity:.07;background-image:linear-gradient(#EAF1EE 1px,transparent 1px),linear-gradient(90deg,#EAF1EE 1px,transparent 1px);background-size:60px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;position:relative}
+.brand{display:flex;align-items:center;gap:14px;font-family:Gloock,serif;font-size:28px;letter-spacing:.08em}
+.brand img{height:58px}.brand b{font-weight:400;color:var(--gold)}
+.tag{font-weight:800;font-size:18px;letter-spacing:.2em;color:var(--soft);text-transform:uppercase}
+.eyebrow{margin-top:56px;font-weight:800;font-size:22px;letter-spacing:.22em;color:var(--soft);text-transform:uppercase;position:relative}
+h1{margin-top:16px;font-family:Gloock,serif;font-weight:400;font-size:84px;line-height:1.02;position:relative}
+h1 em{font-style:normal;color:var(--gold)}
+.sub{margin-top:18px;font-size:28px;color:var(--sage);font-weight:600;position:relative}
+.chips{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px;position:relative}
+.chip{border:1.5px solid rgba(210,167,70,.6);border-radius:999px;padding:12px 24px;font-weight:700;font-size:24px;background:rgba(6,37,42,.4)}
+.price{margin-top:auto;display:flex;align-items:flex-end;gap:28px;position:relative}
+.price .big{font-family:Gloock,serif;font-size:112px;line-height:.9;color:var(--gold)}
+.price .big small{font-family:"Albert Sans";font-weight:800;font-size:30px;letter-spacing:.12em;color:var(--soft);margin-right:12px}
+.price .note{font-size:24px;color:var(--mist);line-height:1.35;padding-bottom:8px}
+.foot{margin-top:22px;font-size:17px;color:rgba(234,241,238,.6);position:relative}
+/* compare */
+.bars{margin-top:46px;display:grid;gap:30px;position:relative}
+.bar .l{display:flex;justify-content:space-between;font-size:26px;font-weight:700;margin-bottom:10px}
+.bar .track{height:74px;border-radius:14px;background:rgba(234,241,238,.08);overflow:hidden}
+.bar .fill{height:100%;border-radius:14px;display:flex;align-items:center;padding-left:24px;font-family:Gloock,serif;font-size:40px}
+.bar.dha .fill{width:100%;background:#4A6B6E}
+.bar.us .fill{width:50%;background:var(--gold);color:var(--deep)}
+.why{margin-top:40px;font-size:27px;line-height:1.4;position:relative;max-width:980px}
+.why b{color:var(--gold)}
+/* deal steps */
+.steps{margin-top:40px;display:grid;gap:18px;position:relative}
+.step{display:grid;grid-template-columns:64px 1fr;gap:22px;align-items:start;background:rgba(6,37,42,.45);border:1.5px solid rgba(210,167,70,.35);border-radius:18px;padding:18px 24px}
+.step i{width:52px;height:52px;border-radius:50%;background:var(--gold);color:var(--deep);display:grid;place-items:center;font-style:normal;font-family:Gloock,serif;font-size:28px}
+.step b{display:block;font-size:27px}.step span{display:block;margin-top:4px;font-size:21px;color:var(--sage);line-height:1.35}
+/* size */
+.plan{position:relative;margin-top:30px;display:flex;align-items:center;gap:60px}
+.plan svg{flex:none}
+.facts{display:grid;gap:22px}
+.facts div{font-size:26px;color:var(--sage)}.facts b{display:block;font-family:Gloock,serif;font-weight:400;font-size:52px;color:var(--mist)}
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const card = new URLSearchParams(location.search).get('card') || 'cover';
+const HEAD = `<div class="grid"></div><div class="top"><div class="brand"><img src="../../../ads/wh-teal/wh-emblem.svg" alt="">WH <b>VENTURES</b></div><div class="tag">For sale · Islamabad</div></div>`;
+const foot = `<div class="foot">CDA land · DHA development and management (joint venture). Allotment on built-up property (BUP). Transfer not open yet.</div>`;
+const C = {
+cover: `${HEAD}
+  <div class="eyebrow">Margalla Enclave · Islamabad</div>
+  <h1>8 Marla <em>plot</em><br>for sale</h1>
+  <div class="sub">CDA land, developed and managed by DHA</div>
+  <div class="chips"><div class="chip">30 × 60 ft</div><div class="chip">1,800 sq ft</div><div class="chip">General &amp; corner</div><div class="chip">BUP allotment</div></div>
+  <div class="price"><div class="big"><small>PKR</small>1 Crore</div><div class="note">Corner plots: about<br>10 lakh more</div></div>${foot}`,
+compare: `${HEAD}
+  <div class="eyebrow">Why the price is lower</div>
+  <h1>Bigger plot, <em>half the price</em></h1>
+  <div class="bars">
+    <div class="bar dha"><div class="l"><span>Transferable DHA 5 Marla</span><span>about PKR 2 crore</span></div><div class="track"><div class="fill">≈ 2 Crore</div></div></div>
+    <div class="bar us"><div class="l"><span>This 8 Marla, Margalla Enclave</span><span>PKR 1 crore</span></div><div class="track"><div class="fill">1 Crore</div></div></div>
+  </div>
+  <p class="why">It costs less for <b>one reason only: the transfer has not opened yet.</b> The deal is done by agreement and a registered power of attorney.</p>
+  <div class="foot" style="margin-top:auto">Market estimate, December 2026. Prices change; not a promise of future value.</div>`,
+deal: `${HEAD}
+  <div class="eyebrow">How the deal works</div>
+  <h1 style="font-size:70px">Agreement + registered <em>attorney</em></h1>
+  <div class="steps">
+    <div class="step"><i>1</i><div><b>Sale agreement</b><span>Price, plot details and payment terms in writing.</span></div></div>
+    <div class="step"><i>2</i><div><b>Power of attorney, registered with the registrar</b><span>The attorney holder gets all of the owner's rights.</span></div></div>
+    <div class="step"><i>3</i><div><b>Allotment letter</b><span>If not issued yet, it is issued in the attorney holder's name.</span></div></div>
+    <div class="step"><i>4</i><div><b>Transfer, as soon as it opens</b><span>After the NDC. Complete it early: an attorney ends if the person who gave it dies.</span></div></div>
+  </div>`,
+size: `${HEAD}
+  <div class="eyebrow">Plot size</div>
+  <h1>8 Marla · <em>30 × 60 ft</em></h1>
+  <div class="plan">
+    <svg width="360" height="560" viewBox="0 0 360 560">
+      <defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#EAF1EE" stroke-opacity=".12"/></pattern></defs>
+      <rect x="60" y="40" width="240" height="480" fill="url(#g)" stroke="#D2A746" stroke-width="5" rx="4"/>
+      <text x="180" y="290" text-anchor="middle" font-family="Gloock" font-size="46" fill="#EAF1EE">1,800</text>
+      <text x="180" y="326" text-anchor="middle" font-family="Albert Sans" font-weight="800" font-size="18" letter-spacing="3" fill="#A9C4C4">SQ FT</text>
+      <text x="180" y="26" text-anchor="middle" font-family="Albert Sans" font-weight="800" font-size="24" fill="#E3C98D">30 ft</text>
+      <text x="330" y="285" text-anchor="middle" font-family="Albert Sans" font-weight="800" font-size="24" fill="#E3C98D" transform="rotate(90 330 285)">60 ft</text>
+    </svg>
+    <div class="facts"><div><b>8 Marla</b>Residential plot</div><div><b>1,800 sq ft</b>30 ft wide, 60 ft deep</div><div><b>General &amp; corner</b>Corner about 10 lakh more</div></div>
+  </div>`
+};
+document.getElementById('root').innerHTML = `<div class="card">${C[card]}</div>`;
+document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>
