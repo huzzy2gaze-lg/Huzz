@@ -1,78 +1,81 @@
-# Zameen.com listing: 8 Marla plots, Margalla Enclave (WH Ventures)
+# Zameen.com listings: 8 Marla plots, Margalla Enclave upgraded villages (WH Ventures)
 
-Source: Google Sheet "Huzaifa WHVentures call Log data base", tab "Margalla Enclave Plots" (7 Dec 2026 voice note).
-Rules kept: **no plot numbers, no phone numbers, no owner names** in the text or the images. Buyers contact WH Ventures
-through Zameen's own Call / WhatsApp / Email buttons. The internal "expected final" price is not in the ad.
+Source: Google Sheet "Huzaifa WHVentures call Log data base", tab "Margalla Enclave Plots", and the allotment letters.
+Rules kept: **no price, no plot numbers, no phone numbers, no owner names, no CNIC or reference numbers** in the text
+or the images. Buyers contact WH Ventures through Zameen's own Call / WhatsApp / Email buttons.
+The letter photos are not stored here and must not be uploaded to Zameen.
 
-Post **two listings** (Zameen takes one price per listing): one for the general plot, one for the corner plot.
+Post **two listings**, one per village:
 
-## Form fields
-
-| Field | Listing 1: general | Listing 2: corner |
+| | Listing 1: Kuri | Listing 2: Rehara |
 |---|---|---|
+| Village (from the letters) | Kuri Upgraded Village, Sector A | Rehara Upgraded Village |
+| Plots | 3 general + 1 corner, Streets 04, 06, 07 | 1 general, Street 17 |
 | Purpose | For Sale | For Sale |
 | Property type | Plots → Residential Plot | Plots → Residential Plot |
 | City | Islamabad | Islamabad |
-| Location | Margalla Enclave (pick the exact match in Zameen's list; confirm the project name, see below) | same |
+| Location | Margalla Enclave (the existing Kuri Upgraded Village listings on Zameen sit under "Margalla Avenue → Margalla Enclave"; pick that) | same |
 | Area | 8 Marla | 8 Marla |
-| Price (PKR) | 10,000,000 | 11,000,000 |
-| Installments / possession | Leave off (not offered) | same |
-| Images | cover.jpg, compare.jpg, deal.jpg, size.jpg (in this order) | same |
+| Price (PKR) | **Zameen requires a number here, see note below** | same |
+| Images, in order | listing-kuri-cover.jpg, deal.jpg, size.jpg | listing-rehara-cover.jpg, deal.jpg, size.jpg |
 
-## Title
-- Listing 1: `8 Marla Plot for Sale, Margalla Enclave Islamabad, 1 Crore`
-- Listing 2: `8 Marla Corner Plot for Sale, Margalla Enclave Islamabad`
+**Price field:** Zameen will not publish without a price, and it shows that price on the listing. You asked for no
+price in the ad, so the images and text have none; decide what goes in the form field before posting.
 
-## Description (paste as is; for the corner listing change the first price line, see the note under it)
+## Titles
+- Listing 1: `8 Marla Residential Plots, Kuri Upgraded Village, Margalla Enclave Islamabad`
+- Listing 2: `8 Marla Residential Plot, Rehara Upgraded Village, Margalla Enclave Islamabad`
 
+## Description: Listing 1 (Kuri)
 ```
-8 Marla residential plot (30 x 60 ft, 1,800 sq ft) for sale in Margalla Enclave, Islamabad.
+8 Marla residential plots for sale in Kuri Upgraded Village, Margalla Enclave, Islamabad.
 
-Margalla Enclave is a joint venture: CDA provides the land, and DHA handles development, management and marketing.
+LOCATION
+- Kuri Upgraded Village, Sector A, part of the Margalla Enclave project
+- Plots on Streets 04, 06 and 07
+- General and corner plots available
 
-PRICE
-- General plot: PKR 1 crore
-- Corner plot: about PKR 10 lakh more
-
-WHY THE PRICE IS LOWER
-A transferable 5 Marla plot in DHA currently sells for about PKR 2 crore. These 8 Marla plots cost less for one reason only: the transfer has not opened yet.
+ABOUT THE PROJECT
+Margalla Enclave is a joint venture: CDA provides the land, and DHA Islamabad handles development and management.
+The upgraded villages are part of the project, for the rehabilitation and resettlement of the original residents.
 
 HOW THE DEAL WORKS
-- Allotment category: BUP (built-up property).
-- The sale is done by a sale agreement plus a power of attorney registered through the registrar. The attorney holder gets all of the owner's rights.
-- If the allotment letter has not been issued yet, it is issued in the attorney holder's name.
-- If the allotment letter is already in the previous owner's name, the attorney holder can transfer it to anyone after the NDC.
+- Allotment category: BUP (built-up property). Allotment letters have been issued by DHA Islamabad.
+- The sale is done by a sale agreement plus a power of attorney registered with the registrar. The attorney holder gets all of the owner's rights.
+- The transfer has not opened yet. Once it opens, the attorney holder can transfer the plot after the NDC.
 - Please complete the transfer as soon as it opens: a power of attorney ends if the person who gave it passes away, and it does not pass to their heirs.
 
 PLOT DETAILS
 - Size: 8 Marla, 30 x 60 ft (1,800 sq ft)
-- General and corner plots available
-- Location: Margalla Enclave, Islamabad
+- Type: residential
 
-WH Ventures checks every document with you, from the agreement to the transfer. Contact us through Zameen for current availability and a free consultation.
-
-Prices are as of December 2026 and can change. The DHA 5 Marla figure is a market estimate, not a promise of future value.
+WH Ventures checks every document with you, from the agreement to the transfer. Contact us through Zameen for availability and a free consultation.
 ```
 
-For the **corner listing**, replace the first line with
-`8 Marla CORNER residential plot (30 x 60 ft, 1,800 sq ft) for sale in Margalla Enclave, Islamabad.`
-and the price block with
-`- Corner plot: about PKR 1.1 crore (general plots in the same project: PKR 1 crore)`.
+## Description: Listing 2 (Rehara)
+Same as Listing 1, with the first two blocks replaced by:
+```
+8 Marla residential plot for sale in Rehara Upgraded Village, Margalla Enclave, Islamabad.
 
-## Urdu summary (optional, add at the end of the description)
+LOCATION
+- Rehara Upgraded Village, part of the Margalla Enclave project
+- General plot on Street 17
 ```
-مارگلہ انکلیو، اسلام آباد میں 8 مرلہ پلاٹ برائے فروخت (30x60)۔ سی ڈی اے کی زمین، ڈی ایچ اے کی ڈویلپمنٹ اور مینجمنٹ۔
-قیمت: 1 کروڑ (کارنر تقریباً 10 لاکھ زیادہ)۔ ٹرانسفر ابھی اوپن نہیں، اس لیے قیمت کم ہے۔
-سودا: ایگریمنٹ + رجسٹرڈ پاور آف اٹارنی۔ ٹرانسفر اوپن ہوتے ہی مکمل کروائیں۔
+and "Allotment letters have been issued" changed to "The allotment letter has been issued".
+
+## Urdu summary (optional, add at the end)
 ```
+مارگلہ انکلیو، اسلام آباد کے اپ گریڈڈ ولیج میں 8 مرلہ رہائشی پلاٹ برائے فروخت۔ سی ڈی اے کی زمین، ڈی ایچ اے کی ڈویلپمنٹ اور مینجمنٹ۔
+الاٹمنٹ لیٹر جاری ہو چکے ہیں۔ سودا: ایگریمنٹ + رجسٹرڈ پاور آف اٹارنی۔ ٹرانسفر اوپن ہوتے ہی مکمل کروائیں۔
+```
+For Rehara, write "ریہاڑہ اپ گریڈڈ ولیج"; for Kuri, "کری اپ گریڈڈ ولیج" (check the local spelling).
 
 ## Check before posting
-1. **Project name:** the sheet still says "Margalla Enclave (CDA land, DHA development) - confirm name". Use the exact name
-   Zameen lists for this project. If Zameen only lists a different name for it, tell me and I'll update the text and images.
-2. **Size and category:** the sheet marks 8 Marla, 30 x 60 and general/corner as "confirm". The ad follows your brief.
-3. **The DHA 5 Marla price** (about 2 crore) is our comparison: keep it current, or remove the "Why the price is lower"
-   block and compare.jpg if it moves.
-4. Zameen rejects images with phone numbers or other agencies' logos. These images have neither; only the small
+1. **Size:** the letters only say "8 Marla". 30 x 60 ft follows your brief; confirm it with the seller (one article
+   gives about 30 x 70 for Kuri). If it differs, tell me and I'll change the chips, size.jpg and the text.
+2. **Map:** no public layout plan exists for Kuri or Rehara Upgraded Village. If the seller sends one, I'll add a map
+   image marking the streets (never plot numbers).
+3. Zameen rejects images with phone numbers or other agencies' logos. These images have neither; only the small
    WH Ventures mark.
 
-Images are made from `images.html` (`?card=cover|compare|deal|size`, 1200x900).
+Images are made from `images.html` (`?card=listing&v=kuri|rehara`, `deal`, `size`; 1200x900).
