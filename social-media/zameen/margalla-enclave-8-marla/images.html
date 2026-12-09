@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Gloock&family=Albert+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* Zameen.com listing images (1200x900, 4:3) for WH Ventures, Margalla Teal brand (/brand/README.md).
-   ?card=listing&v=kuri|rehara, cover|compare|deal|size. No plot numbers, phone numbers or owner names on any image. */
+   ?card=listing&v=kuri|kuricorner|rehara, cover|compare|deal|size. No plot numbers, phone numbers or owner names on any image. */
 :root{--c:#0B3A40;--deep:#06252A;--mist:#EAF1EE;--gold:#D2A746;--soft:#E3C98D;--sage:#A9C4C4;--ink:#7A5F22;--slate:#4A6B6E}
 *{box-sizing:border-box;margin:0;padding:0}
 body{width:1200px;height:900px;overflow:hidden;font-family:"Albert Sans",sans-serif;font-synthesis:none}
@@ -62,8 +62,10 @@ const HEAD = `<div class="grid"></div><div class="top"><div class="brand"><img s
 const foot = `<div class="foot">CDA land · DHA development and management (joint venture). Allotment on built-up property (BUP). Transfer not open yet.</div>`;
 const C = {
 listing: (() => { const V = {
-    kuri: { name: 'Kuri Upgraded Village', h: '8 Marla <em>plots</em><br>available', sub: 'General and corner plots',
-            w: [['Sector', 'A'], ['Streets', '04, 06 &amp; 07'], ['Plots', '3 general · 1 corner']] },
+    kuri: { name: 'Kuri Upgraded Village', h: '8 Marla <em>plots</em><br>available', sub: 'General plots',
+            w: [['Sector', 'A'], ['Streets', '04 &amp; 07'], ['Plots', '3 general']] },
+    kuricorner: { name: 'Kuri Upgraded Village', h: '8 Marla <em>corner</em><br>plot', sub: 'One corner plot available',
+            w: [['Sector', 'A'], ['Street', '06'], ['Plot', 'Corner']] },
     rehara: { name: 'Rehara Upgraded Village', h: '8 Marla <em>plot</em><br>available', sub: 'General plot',
             w: [['Street', '17'], ['Plot', 'General'], ['Category', 'BUP']] } }[village] || {};
   return `${HEAD}
