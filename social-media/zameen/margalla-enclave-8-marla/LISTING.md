@@ -5,15 +5,16 @@ Rules kept: **no price, no plot numbers, no phone numbers, no owner names, no CN
 or the images. Buyers contact WH Ventures through Zameen's own Call / WhatsApp / Email buttons.
 The letter photos are not stored here and must not be uploaded to Zameen.
 
-Post **three listings** (Zameen takes one price per listing). Everything to upload is in `upload/`:
-each folder has the images in order (1-cover, 2-deal, 3-size) and `LISTING.txt` with the form fields, title and
-description ready to paste.
+Post **two listings**, one per village, both at the same price. Everything to upload is in `upload/`: each folder
+has the images in order (1-cover, 2-deal, 3-size) and `LISTING.txt` with the form fields, title and description ready
+to paste.
 
 | Folder | Plots | Price field (PKR) | Zameen shows |
 |---|---|---|---|
-| `upload/1-kuri-general` | Kuri, Sector A, 3 general plots, Streets 04 and 07 | 10500000 | 1.05 Crore |
-| `upload/2-kuri-corner` | Kuri, Sector A, 1 corner plot, Street 06 | 11500000 | 1.15 Crore |
-| `upload/3-rehara-general` | Rehara, 1 general plot, Street 17 | 10500000 | 1.05 Crore |
+| `upload/1-kuri` | Kuri, Sector A, 3 general + 1 corner, Streets 04, 06 and 07 | 10500000 | 1.05 Crore |
+| `upload/2-rehara` | Rehara, 1 general plot, Street 17 | 10500000 | 1.05 Crore |
+
+One price for every plot. Corner pricing and the final figure are discussed on the call.
 
 The price appears only in Zameen's price field. The images and the description carry no price, and the lowest
 prices you would accept are not written anywhere in this folder (this repository is public).

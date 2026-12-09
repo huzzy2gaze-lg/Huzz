@@ -1,4 +1,4 @@
-ZAMEEN.COM UPLOAD: 1-kuri-general
+ZAMEEN.COM UPLOAD: 1-kuri
 ================================================
 
 FORM FIELDS
@@ -12,7 +12,7 @@ Installments:   No
 Images:         1-cover.jpg, 2-deal.jpg, 3-size.jpg (in this order)
 
 TITLE
-8 Marla Residential Plot, Kuri Upgraded Village, Margalla Enclave Islamabad
+8 Marla Residential Plots, Kuri Upgraded Village, Margalla Enclave Islamabad
 
 DESCRIPTION (copy everything between the lines)
 ------------------------------------------------
@@ -20,7 +20,7 @@ DESCRIPTION (copy everything between the lines)
 
 LOCATION
 - Kuri Upgraded Village, Sector A, part of the Margalla Enclave project
-- General plots on Streets 04 and 07
+- General and corner plots on Streets 04, 06 and 07
 
 ABOUT THE PROJECT
 Margalla Enclave is a joint venture: CDA provides the land, and DHA Islamabad handles development and management. The upgraded villages are part of the project, for the rehabilitation and resettlement of the original residents.
@@ -34,6 +34,7 @@ HOW THE DEAL WORKS
 PLOT DETAILS
 - Size: 8 Marla, 30 x 60 ft (1,800 sq ft)
 - Type: residential
+- General and corner plots available
 
 WH Ventures checks every document with you, from the agreement to the transfer. Contact us through Zameen for details and a free consultation.
 
