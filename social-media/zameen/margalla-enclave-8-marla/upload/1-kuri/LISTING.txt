@@ -9,7 +9,7 @@ Location:       Margalla Enclave (under Margalla Avenue, where the other Kuri Up
 Area:           8 Marla
 Price (PKR):    10500000   (Zameen shows it as PKR 1.05 Crore)
 Installments:   No
-Images:         1-cover.jpg, 2-deal.jpg, 3-size.jpg (in this order)
+Images:         1-cover.jpg, 2-deal.jpg, 3-size.jpg, 4-location.jpg (in this order)
 
 TITLE
 8 Marla Residential Plots, Kuri Upgraded Village, Margalla Enclave Islamabad

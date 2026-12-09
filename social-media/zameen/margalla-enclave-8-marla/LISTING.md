@@ -6,7 +6,7 @@ or the images. Buyers contact WH Ventures through Zameen's own Call / WhatsApp /
 The letter photos are not stored here and must not be uploaded to Zameen.
 
 Post **two listings**, one per village, both at the same price. Everything to upload is in `upload/`: each folder
-has the images in order (1-cover, 2-deal, 3-size) and `LISTING.txt` with the form fields, title and description ready
+has the images in order (1-cover, 2-deal, 3-size, 4-location map) and `LISTING.txt` with the form fields, title and description ready
 to paste.
 
 | Folder | Plots | Price field (PKR) | Zameen shows |
@@ -22,8 +22,7 @@ prices you would accept are not written anywhere in this folder (this repository
 ## Check before posting
 1. **Size:** the letters only say "8 Marla". 30 x 60 ft follows your brief; confirm it with the seller (one article
    gives about 30 x 70 for Kuri). If it differs, tell me and I'll change the chips, size.jpg and the text.
-2. **Map:** no public layout plan exists for Kuri or Rehara Upgraded Village. If the seller sends one, I'll add a map
-   image marking the streets (never plot numbers).
+2. **Map:** 4-location.jpg is an OpenStreetMap location map (free to use with the credit shown on it). No public layout plan exists for Kuri or Rehara Upgraded Village; if the seller sends one, I can add a street-level map (never plot numbers).
 3. Zameen rejects images with phone numbers or other agencies' logos. These images have neither; only the small
    WH Ventures mark.
 
