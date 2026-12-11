@@ -739,7 +739,8 @@ body[data-tab="site"] #app{height:auto}
   .sitenav a{padding:8px 8px;font-size:15px}
   .sitenav a::after{left:8px;right:8px;bottom:3px}
   .siteright .sitebtn{padding:7px 12px;font-size:13px}
-  .siteright .sitebtn.ghost{display:none} /* phones: "Book a call" stays in the header; "Sign in" is in the footer */
+  .siteright .sitebtn.solid{display:none} /* phones: "Book a call" is in the bar at the bottom; "Sign in" or "Sales system" stays in the header */
+  .page-plan .siteright .sitebtn.solid{display:inline-flex} /* the master plan has no bottom bar */
   .enqgrid{grid-template-columns:1fr}
   .steps5,.why{grid-template-columns:1fr}
   .barrow{grid-template-columns:1fr 64px;gap:4px 10px}
