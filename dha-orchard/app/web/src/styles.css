@@ -1033,7 +1033,7 @@ body.xnogl{background:linear-gradient(rgba(4,22,25,.82),rgba(4,22,25,.92)),url(p
   .xblock .xlead{font-size:14px;line-height:1.45}
   .xfacts dd{font-size:18px}
   .xg b{font-size:19px;min-width:44px}
-  .xblock .xfine{font-size:11px}
+  
   .xblock .xbtn{padding:12px 18px;font-size:15px}
 }
 /* Build your home (3D studio) */
@@ -1294,3 +1294,35 @@ body.xfilm .xtip{opacity:0!important}
   .xhero .xlead{font-size:15px;line-height:1.5}
   .xhero .xscroll{display:none}
 }
+
+/* one price card for all the blocks: a tap on a row flies the camera to that block */
+.xpt{display:grid;gap:6px}
+.xph,.xpr{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 1fr 1.35fr;align-items:center;gap:8px;text-align:right}
+.xph{padding:0 14px;font-size:13px;color:#A9C4C4}.xph span:first-child{text-align:left}
+.xpr{min-height:58px;padding:8px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:#EAF1EE;font:400 22px/1.1 var(--display);font-variant-numeric:tabular-nums;cursor:pointer;transition:background .2s,border-color .2s}
+.xpr:hover{background:rgba(255,255,255,.07)}
+.xpr:focus-visible{outline:2px solid #E3C98D;outline-offset:2px}
+.xpr.on{background:rgba(176,71,97,.24);border-color:#C4526F}
+.xpn{display:flex;align-items:center;gap:12px;text-align:left}.xpn b{font-weight:400;font-size:30px;min-width:.8em}.xpn small{font:500 13px/1.3 var(--body,"Albert Sans",sans-serif);color:#C5D1D2}
+.xpe{color:#E3C98D;display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.xpe em{font:700 13px/1 "Albert Sans",sans-serif;background:#D2A746;color:#06252A;border-radius:999px;padding:5px 8px}
+.xpd{display:grid;gap:12px}.xpd .xmuted{margin:0}
+.xfine{font-size:13px}
+/* the booking form: the name and the number first; on a phone the form comes before the other ways to reach us */
+.xbook .sitewrap.two{grid-template-areas:"intro form" "ways form";grid-template-rows:auto 1fr;row-gap:22px}
+.bkintro{grid-area:intro}.bkways{grid-area:ways;display:grid;gap:14px;justify-items:start;align-content:start}.xbook .formcard{grid-area:form;align-self:start}
+.bkmore{border-top:1px solid var(--line);padding-top:4px}
+.bkmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--ink);list-style:none}.bkmore summary::-webkit-details-marker{display:none}
+.bkmore summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--gold-ink,#7A5F22)}.bkmore[open] summary::after{content:"–"}
+.enq .sitebtn.big{width:100%}
+.xbook .chip2,.xchip{min-height:44px}
+@media (max-width:860px){.xbook .sitewrap.two{grid-template-areas:"intro" "form" "ways";grid-template-rows:none;row-gap:16px}.xbook{padding:0}.xbook .sitesec.book{padding:26px 0 40px}.bkintro h2{margin:0 0 8px}.bkintro p{margin:0}}
+@media (max-width:640px){
+  .xph,.xpr{grid-template-columns:minmax(0,1.25fr) .8fr .8fr 1.5fr;gap:6px;padding-inline:10px}.xpr{font-size:18px;min-height:52px}.xpn{gap:8px}.xpn b{font-size:24px}.xpn small{font-size:12px;line-height:1.2}.xpe em{font-size:12px;padding:4px 6px}.xph{font-size:12px}
+  .xprices .xcard{gap:10px;padding:16px 14px}.xprices .xcard h2{font-size:28px}.xprices .xbtn{padding:12px 18px;font-size:15px}
+  .xhero::after{content:"";position:absolute;inset:38% 0 0;z-index:-1;background:linear-gradient(rgba(4,22,25,0),rgba(4,22,25,.82) 34%,rgba(4,22,25,.94));pointer-events:none}
+  .xhero{isolation:isolate}
+}
+.xbook{scroll-margin-top:58px}
+@media (max-width:760px){.xprices .xcard{margin-top:44vh}}
+@media (min-width:900px){.xhero .xlead{max-width:470px}}

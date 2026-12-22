@@ -145,7 +145,7 @@ Gloock (display, headings) with Albert Sans (everything else). JetBrains Mono on
 
 ## Elevation & Depth
 
-Depth comes from the 3D scene itself; the interface is layered, not lifted. The sky is a "Margalla dusk" dome: Abyss Teal at the top, Margalla Teal lower down, and a soft Orchard Gold and Call Rose glow on the horizon that fades when the scene turns to night. The haze matches the horizon, so the far edge of the plan melts into the sky (no hard black edge). Fireflies and ground dots stay few and faint. Cards on the plan are solid dark teal (no blur over the canvas: blur caused flicker), with a fine gold border at 22% opacity and one deep, soft shadow (0 30px 80px, dark). Light surfaces (the booking form) use a single soft shadow (0 24px 60px at 10%). No hard offset shadows, no glows except the soft rose halo on the main call button.
+Depth comes from the 3D scene itself; the interface is layered, not lifted. The ground is real: a Copernicus satellite photo from November 2026 on true land heights, with a low evening sun (`tools/terrain/bake.py`). The official plan is a thin slab with a gold edge, cut along the scheme boundary and laid where the scheme really is; never show it as a sheet of paper in empty space. Every view looks north or north-west, so the Margalla Hills stay on the horizon. The sky goes from teal overhead to a warm haze over the hills. No floating dots.
 
 ## Shapes
 
@@ -180,7 +180,9 @@ The official FGEHA plan with every plot number. A tap on a block flies the 3D ca
 ### Do:
 - Do use the `--wh-*` tokens from `src/brand/tokens.css` for every colour.
 - Do keep rose for the call to act and the plot or block in focus (The One Rose Rule).
-- Do put a date and a source next to every price or outlook figure.
+- Do put a date and a source next to every price or outlook figure, at 13px or larger.
+- Do show all block prices in one card; a tap on a block moves the camera to it.
+- Don't list WH Ventures' own plots or plot numbers on the site: others resell them without permission (owner's decision, Dec 2026).
 - Do test every change on a 390px phone and a laptop, in light and dark mode.
 - Do keep the plan, its blocks and plot numbers exactly as FGEHA drew them, block order A to H.
 

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { S, G, esc } from "./core.js";
 import { ACTIVE } from "./geo.js";
 const TOUR = ["A", "B", "C"]; // the blocks the page flies to, in order
+import { makeGround, stepGround } from "./ground.js";
 import { outlookFor } from "./showcase.js";
 import { MILESTONES, FAQ, STEPS } from "./content.js";
 import { makeCommunity } from "./community.js";
@@ -25,23 +26,32 @@ const f2 = (v) => (Math.round(v * 100 + 1e-6) / 100).toFixed(2), f1 = (v) => v.t
 function words(text, cls = "") {
   return text.split(" ").map((w, i) => `<span class="xw ${cls}"><span style="--d:${i * 0.06}s">${esc(w)}</span></span>`).join(" ");
 }
-function blockChapter(b, i) {
-  const info = cfg.BLOCKS[b], o = outlookFor(b);
-  let money = `<p class="xmuted">Prices change from plot to plot in this block. Ask us for today's prices.</p>`;
-  if (o) {
-    const max = o.y28 * 1.04, gain = Math.round(((o.y28 - o.mid) / o.mid) * 100);
-    const row = (l, v, cls) => `<div class="xg ${cls}"><span>${l}</span><div class="xgt"><i style="--w:${((v / max) * 100).toFixed(1)}%"></i></div><b data-to="${v.toFixed(2)}">${f2(v)}</b><small>Cr</small></div>`;
-    money = `<div class="xgrow">${row("Today", o.mid, "now")}${row("Jul 2027", o.y27, "mid")}${row("Dec 2028", o.y28, "end")}</div>
-      <p class="xfine"><span class="xbadge">Up to +${gain}% by Dec 2028</span> One ${esc(info.size)} plot. Today: market asks ${o.today[1] > o.today[0] ? `${f2(o.today[0])}–${f2(o.today[1])}` : f2(o.today[0])} Cr (${o.asOf}). July 2027: Block A possession target. Outlook: our team's view, not a promise.</p>`;
-  }
-  return `<section class="xch xblock" data-cam="${b}" id="x-${b}"><div class="xcard">
-      ${b === "A" ? `<span class="xpill">First block for possession</span>` : ""}
-      <h2>${words("Block " + b)}</h2>
-      <p class="xlead">${esc(info.line)}</p>
-      <dl class="xfacts"><div><dt>Plots</dt><dd>about ${info.plots.toLocaleString("en-IN")}</dd></div><div><dt>Sizes</dt><dd>${esc(info.sizes)}</dd></div></dl>
-      ${money}
-      <div class="xrow"><a href="#book" class="xbtn goldbtn" data-act="askPlot" data-block="${b}" data-magnet>Book a call about Block ${b}</a><button type="button" class="xbtn ghost" data-mapopen="${b}">See the plots of Block ${b}</button></div>
+// all the block prices in one card. A tap on a block flies the camera to it (the section's data-cam is the chosen block)
+let picked = "A";
+function pricesSection() {
+  const row = (b) => {
+    const o = outlookFor(b), info = cfg.BLOCKS[b];
+    return `<button type="button" class="xpr${b === picked ? " on" : ""}" data-pick="${b}" aria-pressed="${b === picked}"><span class="xpn"><b>${b}</b><small>${esc(info.sizes)}</small></span><span>${f2(o.mid)}</span><span>${f2(o.y27)}</span><span class="xpe">${f2(o.y28)}<em>+${Math.round((o.y28 / o.mid - 1) * 100)}%</em></span></button>`;
+  };
+  const from = TOUR.map((b) => { const o = outlookFor(b); return `Block ${b} ${o.today[1] > o.today[0] ? `${f2(o.today[0])}–${f2(o.today[1])}, average ${f2(o.mid)}` : f2(o.today[0])} (${o.asOf})`; }).join("; ");
+  return `<section class="xch xprices" data-cam="${picked}" id="x-prices"><div class="xcard wide">
+      <h2>${words("1 Kanal prices by block")}</h2>
+      <div class="xpt"><div class="xph" aria-hidden="true"><span>Block</span><span>Today</span><span>Jul 2027</span><span>Dec 2028, up to</span></div>${TOUR.map(row).join("")}</div>
+      <div class="xpd" aria-live="polite">${pickedInfo()}</div>
+      <p class="xfine">Crore for one 1 Kanal plot. Today is the market asking price: ${from}. 2027 and 2028 are our team's outlook, not a promise. Each block starts from its own price. For Blocks D to H, ask us for today's prices.</p>
     </div></section>`;
+}
+function pickedInfo() {
+  const b = picked, info = cfg.BLOCKS[b];
+  return `<p class="xmuted">${esc(info.line)} About ${info.plots.toLocaleString("en-IN")} plots.</p>
+      <div class="xrow"><a href="#book" class="xbtn goldbtn" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="xbtn ghost" data-mapopen="${b}">See the plots of Block ${b}</button></div>`;
+}
+function pick(b) {
+  picked = b;
+  const sec = document.getElementById("x-prices"); if (!sec) return;
+  sec.dataset.cam = b; sec.querySelector(".xpd").innerHTML = pickedInfo();
+  sec.querySelectorAll("[data-pick]").forEach((x) => { x.classList.toggle("on", x.dataset.pick === b); x.setAttribute("aria-pressed", x.dataset.pick === b); });
+  onScroll();
 }
 // the first screen says what we sell and what it costs: the 1 Kanal asking prices are the same figures as on the block cards
 function heroFacts() {
@@ -55,7 +65,7 @@ export function experiencePage(c) {
   const nDone = MILESTONES.filter(([d]) => Date.parse(d) <= now).length;
   const rail = MILESTONES.length > 1 ? Math.min(100, ((Math.max(nDone, 1) - 0.4) / (MILESTONES.length - 1)) * 100) : 100;
   const tl = MILESTONES.map(([d, t, s], i) => `<li class="${Date.parse(d) <= now ? "done" : "next"}" style="--d:${(i * 0.9).toFixed(1)}s"><div class="xtl-t"><time>${new Date(d).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" })}</time><b>${esc(t)}</b><span>${esc(s)}</span></div><div class="xsa xtl-a" aria-hidden="true">${TL_ART[i] || ""}</div></li>`).join("");
-  const enc = [["Margalla Enclave, Mar 2025", 4.41], ["Margalla Enclave, Dec 2025", 5.6], ["Margalla Enclave, Sep 2026", 7.29], ["Margalla Orchard, today", 3.8]];
+  const enc = [["Margalla Enclave, Mar 2025", 4.41], ["Margalla Enclave, Dec 2025", 5.6], ["Margalla Enclave, Sep 2026", 7.29], ["Margalla Orchard, today", TOUR.reduce((a, b) => a + outlookFor(b).mid, 0) / TOUR.length]];
   const wa = cfg.waLink();
   return `<div class="xp">
     <div class="xloader" aria-hidden="true"><div class="xlogo">${cfg.logo()}</div><b class="xcount">0</b><span>Loading the official master plan</span></div>
@@ -68,8 +78,8 @@ export function experiencePage(c) {
       <div class="xscroll"><i></i>Scroll</div>
     </section>
     <section class="xch xsite" data-cam="overview" id="x-site"><div class="xcard wide">
-      <h2>${words("Live from the site")}</h2>
-      <p class="xlead">Filmed by our team in November 2026: the main gate, the earthwork and the new roads. Real footage, not a render. The work is still in progress.</p>
+      <h2>${words("On the site, November 2026")}</h2>
+      <p class="xlead">Our team filmed the main gate, the earthwork and the new roads. The work is still in progress.</p>
       <div class="xsite-film"><video class="xsite-v" src="${siteFilmSrc()}" poster="site/film-poster.webp" muted loop playsinline preload="none" aria-label="Film from the site: a car drives to the main gate of Margalla Orchards, excavators and earthwork inside the scheme, and a new road"></video></div>
       <div class="xsite-pics">
         <figure><img src="site/photo-gate.webp" alt="The Margalla Orchards main gate, under construction" loading="lazy" decoding="async" width="960" height="540"><figcaption>The main gate, under construction</figcaption></figure>
@@ -79,12 +89,12 @@ export function experiencePage(c) {
       <a href="#book" class="xbtn" data-magnet>Book a call and a site visit</a>
     </div></section>
     <section class="xch xnumbers" data-cam="overview"><div class="xcard wide">
-      <h2>${words("4,781 plots. 8 blocks. One master plan.")}</h2>
+      <h2>${words("Every plot, on one official plan.")}</h2>
       <div class="xstats"><div><b data-count="4781">4,781</b><span>residential plots</span></div><div><b data-count="8432">8,432</b><span>kanals of land</span></div><div><b data-count="50" data-suffix="%">50%</b><span>of development done</span></div></div>
       <p class="xmuted">Developed by DHA Islamabad on Main Park Road, opposite COMSATS University. Every plot has a number on FGEHA's approved layout plan. Tap a block on the plan to see its plots and their numbers.</p>
       <button type="button" class="xbtn ghost" data-mapopen="all">Find a plot number</button>
     </div></section>
-    ${TOUR.map(blockChapter).join("")}
+    ${pricesSection()}
     ${renderSection()}
     <section class="xch" data-cam="timeline"><div class="xcard wide">
       <h2>${words("From development to possession")}</h2>
@@ -92,7 +102,7 @@ export function experiencePage(c) {
     <section class="xch" data-cam="enclave"><div class="xcard wide">
       <h2>${words("DHA's price for 1 Kanal next door rose 65% in 18 months")}</h2>
       <div class="xbars">${enc.map(([l, v], i) => `<div class="${i === 3 ? "orc" : ""}"><span>${l}</span><div class="xgt"><i style="--w:${((v / 7.29) * 100).toFixed(1)}%"></i></div><b>${v.toFixed(2)} Cr</b></div>`).join("")}</div>
-      <p class="xfine">DHA Margalla Enclave, about 4 km away: DHA's published prices. Margalla Orchard: average asking price, October 2026. <b>The gap is the opportunity.</b></p>
+      <p class="xfine">DHA Margalla Enclave, about 4 km away: DHA's published prices. Margalla Orchard: the average market asking price in Blocks A, B and C, October and November 2026. <b>The gap is the opportunity.</b></p>
     </div></section>
     <section class="xch" data-cam="how"><div class="xcard wide">
       <h2>${words("From a call to your allotment letter")}</h2>
@@ -102,7 +112,7 @@ export function experiencePage(c) {
       <div class="xfaq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></div></section>
     <div class="xbook" data-cam="book" id="book">${cfg.bookSection()}</div>
     <footer class="xfoot"><div><b>${esc(cfg.company())}</b><span>${cfg.contact ? cfg.contact() : ""}</span><span><a href="/privacy">Privacy policy</a>${cfg.signin ? ` · ${cfg.signin}` : ""}</span></div>
-      <p class="xfine">Scheme facts: FGEHA, October 2026. Prices: asking prices in October 2026 and DHA's published Margalla Enclave prices. The outlook is our team's view, not a promise: prices can go up or down. The map is the official FGEHA layout plan.</p></footer>
+      <p class="xfine">Scheme facts: FGEHA, October 2026. Prices: asking prices in October and November 2026 and DHA's published Margalla Enclave prices. The outlook is our team's view, not a promise: prices can go up or down. The map is the official FGEHA layout plan. Ground photo: contains modified Copernicus Sentinel data 2026. Heights: Mapzen terrain tiles.</p></footer>
   </div>`;
 }
 
@@ -176,16 +186,12 @@ function renderSection() {
   const c = studioChoice();
   return `<section class="xch xrender" data-cam="render" id="x-render"><div class="xr-wrap">
     <h2>${words("Your plot today.")} ${words("Your home tomorrow.", "gold")}</h2>
-    <p class="xlead xr-lead">See a finished home on a 1 Kanal plot at dusk. Then choose a plot size, a style and the time of day.</p>
+    <p class="xlead xr-lead">This is how a finished home on a 1 Kanal plot can look.</p>
     <button type="button" class="xr-frame" data-render="zoom:1" aria-label="Open full screen">${rmedia()}</button>
     <div class="xr-ctrls">
-      <div class="xs-row">${chip("play", "1", "▶ Dusk film", rs.video)}</div>
-      <div class="xs-row">${Object.entries(SIZES).map(([v, l]) => chip("size", v, l, !rs.video && rs.size === v)).join("")}</div>
-      <div class="xs-row">${Object.entries(STYLES).map(([v, l]) => chip("style", v, l, !rs.video && rs.style === v)).join("")}</div>
-      <div class="xs-row">${RMOODS.map(([v, l]) => chip("mood", v, l, !rs.video && rs.mood === v)).join("")}</div></div>
+      <div class="xs-row">${chip("play", "1", "▶ Film", rs.video)}${RMOODS.filter(([v]) => v !== "dusk").map(([v, l]) => chip("mood", v, l, !rs.video && rs.mood === v)).join("")}</div></div>
     <p class="xfine xr-cap">${rcaption()}</p>
-    <a href="#book" class="xbtn" data-magnet>Book a call about a ${esc(c.label)} plot</a>
-  </div></section>`;
+      </div></section>`;
 }
 // the dusk film plays (and loops) while it is in view
 // the site film: 1920x1080 for big, sharp screens; 1280x720 for phones and slow or data-saving connections
@@ -200,7 +206,7 @@ function filmOn(v, on) {
   on ? filmsOn.add(v) : filmsOn.delete(v);
   filmsOn.forEach((x) => { if (!x.isConnected) filmsOn.delete(x); });
   const any = filmsOn.size > 0;
-  if (X) X.videoOn = any;
+  if (X) { X.videoOn = any; X.sig = ""; }
   document.body.classList.toggle("xfilm", any);
   if (any && X && X.hover) { X.hover = null; showTip(null); }
 }
@@ -257,46 +263,32 @@ const SCALE = 10; // the plan is 10 units wide
 function toWorld(px, py) { const W = G.world[2], H = G.world[3]; return [(px - W / 2) * (SCALE / W), (py - H / 2) * (SCALE / W)]; }
 function planSize() { const W = G.world[2], H = G.world[3]; return [SCALE, (H / W) * SCALE]; }
 
+// every view looks north (+x) or north-west over the scheme, so the Margalla Hills stay on the horizon
+const fovNow = () => (innerWidth < 760 ? 56 : 42); // a tall phone screen needs a wider lens to show the scheme and the hills
 function camFor(key) {
-  const [pw, ph] = planSize();
-  const wide = innerWidth / innerHeight;
-  const phone = innerWidth < 760;
+  const phone = innerWidth < 760, wide = innerWidth / innerHeight;
   if (ACTIVE.includes(key)) {
     // fit the whole block into the part of the screen that the card does not cover:
-    // a wide screen: the right 55%; a phone: the top 45% (the card is at the bottom)
-    const bb = G.geo.blocks[key].bbox;
-    const [x0, z0] = toWorld(bb[0], bb[1]), [x1, z1] = toWorld(bb[2], bb[3]);
+    // a wide screen: the right half; a phone: the top part (the card is at the bottom)
+    const bb = G.geo.blocks[key].bbox, [x0, z0] = toWorld(bb[0], bb[1]), [x1, z1] = toWorld(bb[2], bb[3]);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, dz = z1 - z0;
-    const el = 0.98; // the camera looks down at about 56 degrees
-    const tanV = Math.tan((42 * Math.PI) / 360), tanH = tanV * wide;
-    const fx = phone ? 0.86 : 0.5, fy = phone ? 0.5 : 0.78;
-    const D = 1.12 * Math.max(w / (2 * tanH * fx), (dz * Math.sin(el) + 0.2) / (2 * tanV * fy), 0.9);
-    const viewW = 2 * D * tanH, viewH = 2 * D * tanV;
-    const lx = phone ? cx : cx - viewW * 0.2;               // the block sits right of centre
-    const lz = phone ? cz + (viewH * 0.24) / Math.sin(el) : cz; // on a phone the block sits in the top part
-    return { pos: [lx, D * Math.sin(el), lz + D * Math.cos(el)], look: [lx, 0, lz], fit: true };
+    const el = phone ? 0.72 : 0.46, fx = 0.8, fz = -0.6;                    // looks down at el; (fx, fz) is the way it looks
+    const across = w * 0.6 + dz * 0.8, deep = w * 0.8 + dz * 0.6;
+    const tanV = Math.tan((fovNow() * Math.PI) / 360), tanH = tanV * wide;
+    const D = 0.86 * Math.max(across / (2 * tanH * (phone ? 0.9 : 0.5)), (deep * Math.sin(el)) / (2 * tanV * (phone ? 0.42 : 0.72)), 0.9);
+    const side = phone ? 0 : 2 * D * tanH * 0.21, back = phone ? (2 * D * tanV * 0.27) / Math.sin(el) : 0;
+    const lx = cx - 0.6 * side - fx * back, lz = cz - 0.8 * side - fz * back; // the block sits right of centre, or in the top part
+    return { pos: [lx - fx * D * Math.cos(el), D * Math.sin(el), lz - fz * D * Math.cos(el)], look: [lx, 0, lz], fit: true };
   }
-  // a phone (tall screen): the plan is big and tilted in the top half, above the card; on text chapters the camera
-  // comes close, so the plan fills the whole screen behind the card (no plan edges at the sides of the screen)
-  if (phone) {
-    const P = {
-      hero: [[0, 9, 15.5], [0, 0, 4.8]], overview: [[0, 8, 13], [0, 0, 4.6]],
-      timeline: [[-1.5, 6, 3.4], [-1.5, 0, 0]], enclave: [[1.5, 6, 3.4], [1.5, 0, 0]],
-      how: [[-0.5, 6.2, 3.2], [-0.5, 0, -0.3]], faq: [[0.8, 6.4, 3.6], [0.8, 0, 0.2]],
-      book: [[0, 7, 3], [0, 0, 0]], render: [[0, 9, 3], [0, 0, 0]],
-    }[key] || [[0, 8, 13], [0, 0, 4.6]];
-    return { pos: P[0], look: P[1] };
-  }
-  const D = Math.max(pw, ph) * 1.0 / Math.min(1.6, wide);
-  // a phone: the whole plan fills the top half of the screen, above the heading
-  if (key === "hero") return { pos: [-pw * 0.22, D * 0.8, D * 0.9], look: [-pw * 0.3, 0, 0.2] };
-  if (key === "render") return { pos: [0, 9, 3], look: [0, 0, 0] };
-  if (key === "how") return { pos: [-D * 0.35, D * 0.75, D * 0.6], look: [0, 0, 0] };
-  if (key === "faq") return { pos: [D * 0.3, D * 0.85, D * 0.5], look: [0, 0, 0] };
-  if (key === "timeline") return { pos: [-D * 0.55, D * 0.6, D * 0.7], look: [0, 0, 0] };
-  if (key === "enclave") return { pos: [D * 0.6, D * 0.5, D * 0.75], look: [0, 0, 0] };
-  if (key === "book") return { pos: [0, D * 1.15, D * 0.2], look: [0, 0, 0] };
-  return { pos: [0, D * 0.9, D * 0.6], look: [0, 0, 0] }; // overview
+  const V = phone ? {
+    hero: [[-12, 3.2, 0.7], [0, -0.95, -0.3]], overview: [[-11.5, 5.2, 1], [0, -3.4, -0.2]],
+    timeline: [[-9.5, 2.6, -1.5], [0, -0.6, 0]], enclave: [[-8.5, 2.8, 5], [0, -0.8, -1]], how: [[-10, 3, 3], [0, -0.8, -1]], faq: [[-10.5, 3.6, -1.6], [0, -2, 0]], book: [[-10, 6, 0], [0, 0, 0]],
+  } : {
+    hero: [[-13.8, 4.64, 3.7], [-5.28, 2.73, -1.22]], overview: [[-9.4, 3.8, 6], [-0.4, 0.45, -3.2]],
+    timeline: [[-9, 2.9, -0.6], [1, 0.2, -3.6]], enclave: [[-6.5, 3.4, 7.2], [0.8, 0, -3.2]], how: [[-10, 4.4, 1.4], [0, 0, -2.8]], faq: [[-9.5, 3, 4.6], [1, 0.3, -3]], book: [[-10, 7, 1], [0, 0, 0]],
+  };
+  const P = V[key] || V.overview;
+  return { pos: P[0], look: P[1] };
 }
 
 function loadPlan(renderer, onProgress) {
@@ -315,7 +307,7 @@ function loadPlan(renderer, onProgress) {
       onProgress(1); resolve(tex);
     };
     img.onerror = () => resolve(null);
-    img.src = "plan-site.webp";
+    img.src = innerWidth < 760 ? "ground/plan-cut-m.webp" : "ground/plan-cut.webp";
     // the plan is big: show a counter while it loads
     let p = 0; const t = setInterval(() => { if (img.complete) return clearInterval(t); p = Math.min(0.92, p + (0.92 - p) * 0.08); onProgress(p); }, 60);
   });
@@ -328,50 +320,40 @@ function build() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", logarithmicDepthBuffer: true }); }
   catch { return null; }
   document.body.prepend(canvas);
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   // Margalla dusk (colour standard): a deep teal sky with a low gold-and-rose glow on the horizon, the brand's
   // warm accents set against its cool base. The haze takes the horizon colour, so the far edge of the plan fades
   // into dusk light instead of a black void. A dome around the camera keeps the horizon right from every view.
-  scene.fog = new THREE.Fog(SKY.haze, 14, 30);
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTop: { value: new THREE.Color(SKY.top) }, uMid: { value: new THREE.Color(SKY.mid) }, uGold: { value: new THREE.Color(SKY.gold) }, uRose: { value: new THREE.Color(SKY.rose) }, uNight: { value: 0 } },
-    vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 uTop, uMid, uGold, uRose; uniform float uNight; varying vec3 vDir;
+  scene.fog = new THREE.Fog(SKY.haze, 14, 60);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(45, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: { uTop: { value: new THREE.Color(SKY.top) }, uMid: { value: new THREE.Color(SKY.mid) }, uGold: { value: new THREE.Color(SKY.gold) }, uHaze: { value: new THREE.Color(SKY.haze) }, uNight: { value: 0 } },
+    vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform vec3 uTop, uMid, uGold, uHaze; uniform float uNight; varying vec3 vDir;
       void main(){
-        float h = vDir.y;                                   // -1 below .. 0 horizon .. 1 overhead
-        vec3 c = mix(uMid, uTop, smoothstep(0.02, 0.55, h)); // teal to deep teal overhead
-        float glow = exp(-abs(h - 0.015) * 14.0) * (1.0 - 0.75 * uNight); // a thin warm band on the horizon
-        float side = 0.5 + 0.5 * vDir.x;                    // gold toward the sunset side, rose away from it
-        c += mix(uRose, uGold, side) * glow * 0.55;
-        c = mix(c, uMid * 0.6, smoothstep(0.0, -0.4, h));   // below the horizon: the dark valley
-        gl_FragColor = vec4(c * (1.0 - 0.35 * uNight), 1.0);
+        vec3 d = normalize(vDir); float h = d.y;                // -1 below .. 0 horizon .. 1 overhead
+        vec3 c = mix(uMid, uTop, smoothstep(0.10, 0.65, h));
+        c = mix(uHaze, c, smoothstep(0.0, 0.20, h));            // the haze over the hills
+        float west = max(0.0, dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), vec3(0.35, 0.0, -0.94)));
+        c += uGold * pow(west, 3.0) * exp(-max(h, 0.0) * 7.0) * 0.55 * (1.0 - 0.8 * uNight); // the sun goes down in the west
+        gl_FragColor = vec4(c * (1.0 - 0.6 * uNight), 1.0);
+        #include <colorspace_fragment>
       }`,
   }));
-  sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
-  const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.15, 60); // a nearer start gives finer depth, so small homes do not flicker
+  sky.renderOrder = -9; sky.frustumCulled = false; scene.add(sky);
+  const camera = new THREE.PerspectiveCamera(fovNow(), innerWidth / innerHeight, 0.15, 60); // a nearer start gives finer depth, so small homes do not flicker
   const hemi = new THREE.HemisphereLight(0xfff3d6, 0x0b3a40, 1.4); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe2a8, 2.2); sun.position.set(-6, 10, 6); scene.add(sun);
 
   const [pw, ph] = planSize();
   // the official plan
-  const planMat = new THREE.MeshBasicMaterial({ color: 0xc8d4d2, transparent: true, opacity: 0 }); // the plan, a little darker, so the gold blocks and the text stand out
+  const planMat = new THREE.MeshBasicMaterial({ color: 0xc8d4d2, transparent: true, opacity: 0, alphaTest: 0.4 }); // the plan, a little darker, so the gold blocks and the text stand out
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), planMat);
   plan.rotation.x = -Math.PI / 2; scene.add(plan);
-  // a dark ground with a soft grid of dots around the plan
-  const dots = []; for (let x = -16; x <= 16; x += 0.5) for (let z = -12; z <= 12; z += 0.5) { if (Math.abs(x) < pw / 2 + 0.3 && Math.abs(z) < ph / 2 + 0.3) continue; dots.push(x, -0.01, z); }
-  const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.Float32BufferAttribute(dots, 3));
-  scene.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0x3f6a68, size: 0.03, sizeAttenuation: true, transparent: true, opacity: 0.55 })));
-  // fireflies: gold specks that rise slowly over the orchard
-  const N = innerWidth < 760 ? 60 : 140, fp = new Float32Array(N * 3), fs = new Float32Array(N);
-  for (let i = 0; i < N; i++) { fp[i * 3] = (Math.random() - 0.5) * pw * 1.4; fp[i * 3 + 1] = Math.random() * 3; fp[i * 3 + 2] = (Math.random() - 0.5) * ph * 1.4; fs[i] = 0.2 + Math.random() * 0.6; }
-  const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.BufferAttribute(fp, 3));
-  const flies = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xe3c98d, size: 0.05, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-  scene.add(flies);
-
+  const ground = makeGround(scene, renderer);
   // the blocks, extruded from the hulls of the official plan
   const blocks = {};
   for (const b of ACTIVE) {
@@ -398,16 +380,8 @@ function build() {
   // homes that rise on the real plots of each block (illustrations)
   const comm = makeCommunity(G.geo, TOUR, toWorld); // a home on every plot of the block (instancing keeps it fast on phones)
   comm.meshes.forEach((m) => scene.add(m));
-  // a line of gold light that traces the route from Block A to Block H as the visitor scrolls
-  const route = new THREE.CatmullRomCurve3(TOUR.map((b) => blocks[b].label.clone().setY(0.08)));
-  const routeGeo = new THREE.BufferGeometry().setFromPoints(route.getPoints(400));
-  routeGeo.setDrawRange(0, 0);
-  const routeLine = new THREE.Line(routeGeo, new THREE.LineBasicMaterial({ color: 0xeedbb8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-  scene.add(routeLine);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf4ead3 }));
-  scene.add(head);
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(-9, -9);
-  const st = { sky, renderer, scene, camera, plan, planMat, hemi, sun, comm, route, routeGeo, head, visited: new Set(), routeP: 0, night: 0, flies, fp, fs, blocks, ray, mouse, pointer: [0, 0], cam: camFor("hero"), cur: null, active: "hero", hover: null, loaded: false, t0: performance.now(), raf: 0, alive: true };
+  const st = { sky, renderer, scene, camera, plan, planMat, hemi, sun, comm, ground, visited: new Set(), night: 0, blocks, ray, mouse, pointer: [0, 0], cam: camFor("hero"), cur: null, active: "hero", hover: null, loaded: false, t0: performance.now(), raf: 0, alive: true };
   st.cur = { pos: new THREE.Vector3(...st.cam.pos).add(new THREE.Vector3(0, 6, 6)), look: new THREE.Vector3(...st.cam.look) };
   camera.position.copy(st.cur.pos); camera.lookAt(st.cur.look);
   return st;
@@ -437,8 +411,9 @@ function frame(now) {
   // the haze starts behind what the camera looks at: on a narrow phone screen the camera is further away,
   // and a fixed haze covered the whole plan (it looked black)
   const dist = X.cur.pos.distanceTo(X.cur.look);
-  X.scene.fog.near = Math.max(14, dist * (X.mapMode ? 1.4 : 0.95)); X.scene.fog.far = Math.max(30, dist * 2.2);
-  const far = Math.max(60, dist * 2.6);
+  X.scene.fog.near = Math.max(9, dist * (X.mapMode ? 1.4 : 1.05)); X.scene.fog.far = Math.max(95, dist * 5);
+  X.scene.fog.color.lerpColors(HAZE, HAZE_N, X.night);
+  const far = Math.max(130, dist * 3);
   if (Math.abs(X.camera.far - far) > 1) { X.camera.far = far; X.camera.updateProjectionMatrix(); }
   // blocks rise; the active one rises highest and glows
   for (const b of ACTIVE) {
@@ -447,7 +422,7 @@ function frame(now) {
     const on = X.active === b || (X.hover === b && !inBlock);
     if (on && o.lit !== true) { o.lit = true; } else if (!on) o.lit = false;
     const here = X.active === b;
-    o.target = !X.loaded || X.mapMode ? 0.001 : here ? 0.006 : X.comm.blocks[b] && X.comm.blocks[b].p > 0.6 && !on ? 0.02 : on ? 0.55 : ACTIVE.includes(X.active) ? 0.05 : 0.14; // steady heights: no pulsing
+    o.target = !X.loaded || X.mapMode ? 0.001 : here ? 0.006 : X.comm.blocks[b] && X.comm.blocks[b].p > 0.6 && !on ? 0.02 : on ? 0.1 : ACTIVE.includes(X.active) ? 0.012 : 0.012; // steady heights: no pulsing
     o.h += (o.target - o.h) * (rm ? 1 : 0.07);
     o.group.scale.y = Math.max(0.001, o.h);
     const built = !!(X.comm.blocks[b] && X.comm.blocks[b].p > 0.6);
@@ -473,21 +448,13 @@ function frame(now) {
   X.night += (nightT - X.night) * (rm ? 1 : 0.05);
   X.hemi.intensity = 1.4 - X.night * 1.05; X.sun.intensity = 2.2 - X.night * 1.9;
   X.sky.material.uniforms.uNight.value = X.night;
-  const quiet = innerWidth < 760 && ["timeline", "enclave", "how", "faq", "book"].includes(X.active); // a phone: the plan is behind a text card, so it is darker
+  const gl = (1.12 - X.night * 0.74) * (0.55 + 0.45 * (X.dim || 1));
+  stepGround(X.ground, X.mapMode ? 0 : X.active === "overview" ? 2 : X.active === "hero" ? 1 : 0, [gl, gl * (0.97 + X.night * 0.05), gl * (0.92 + X.night * 0.25)], X.camera);
+  const quiet = innerWidth < 760 && ["timeline", "enclave", "how", "faq", "book"].includes(X.active); // a phone: the land is behind a text card, so it is darker
   X.dim = (X.dim || 1) + ((quiet ? 0.5 : (ACTIVE.includes(X.active) || X.active === "overview" || X.active === "timeline" || X.active === "enclave") ? 0.88 : 1) - (X.dim || 1)) * 0.06;
   // the plan as paper in dusk light: a soft warm grey (was a cold grey), darker toward night
-  X.planMat.color.setRGB((0.85 - X.night * 0.42) * X.dim, (0.84 - X.night * 0.41) * X.dim, (0.79 - X.night * 0.35) * X.dim);
+  X.planMat.color.setRGB((0.94 - X.night * 0.5) * X.dim, (0.92 - X.night * 0.47) * X.dim, (0.85 - X.night * 0.38) * X.dim);
   X.comm.setNight(X.night > 0.5);
-  // the gold route line grows with the block chapters
-  const idx = TOUR.indexOf(X.active);
-  const routeT = idx >= 0 ? idx / (TOUR.length - 1) : ["render", "timeline", "enclave", "how", "faq", "book"].includes(X.active) ? 1 : 0;
-  X.routeP += (routeT - X.routeP) * (rm ? 1 : 0.04);
-  const cnt = Math.round(X.routeP * 400);
-  X.routeGeo.setDrawRange(0, cnt);
-  X.head.visible = !X.mapMode && cnt > 2 && cnt < 399; X.flies.visible = !X.mapMode;
-  if (X.head.visible) { X.head.position.copy(X.route.getPoint(Math.min(1, X.routeP))); X.head.scale.setScalar(1 + Math.sin(t * 6) * 0.25); }
-  // fireflies
-  if (!rm) { const p = X.fp; for (let i = 0; i < X.fs.length; i++) { p[i * 3 + 1] += X.fs[i] * 0.004; p[i * 3] += Math.sin(t + i) * 0.0015; if (p[i * 3 + 1] > 3.2) p[i * 3 + 1] = 0; } X.flies.geometry.attributes.position.needsUpdate = true; }
   // hover: which block is under the pointer
   if (X.mouse.x > -2 && !planClickable() && X.hover) { X.hover = null; showTip(null); }
   if (X.mouse.x > -2 && planClickable()) {
@@ -500,6 +467,11 @@ function frame(now) {
   // so the graphics card only has the film to draw. This stops the dark flicker some Windows laptops show.
   if (X.videoOn && !X.fly && !X.mapMode) { X.stillN = (X.stillN || 0) + 1; if (X.stillN > 40) return; } // the plan has faded out (0.6 s): stop drawing
   else X.stillN = 0;
+  // nothing moved since the last picture: do not draw it again (cool laptop, longer battery)
+  const c = X.cur, sig = [c.pos.x, c.pos.y, c.pos.z, c.look.x, c.look.y, c.look.z, X.night, X.dim, X.planMat.opacity, innerWidth, innerHeight,
+    ...X.ground.marks.map((m) => m.o), ...ACTIVE.flatMap((b) => [X.blocks[b].h, X.blocks[b].mesh.material.opacity, X.blocks[b].edge.material.opacity, X.blocks[b].edge.material.color.g, X.comm.blocks[b] ? X.comm.blocks[b].p : 0])].map((v) => v.toFixed(3)).join() + X.ground.mats.length + !!X.planMat.map;
+  X.same = sig === X.sig ? (X.same || 0) + 1 : 0; X.sig = sig;
+  if (X.same > 8 && !X.fly) return;
   X.renderer.render(X.scene, X.camera);
 }
 
@@ -527,7 +499,8 @@ function openBlockMap(b, pt) { if (cfg && cfg.openMap) cfg.openMap(b, pt || null
 // view (an SVG viewBox in plan pixels, the shape of the screen) matches the 3D picture exactly, so the numbered
 // map can fade in over it as one continuous zoom.
 // dusk sky colours, from the Margalla Teal standard: abyss and teal for the sky, gold and rose for the horizon glow
-const SKY = { top: 0x04161a, mid: 0x0d3b40, gold: 0xd2a746, rose: 0xb04761, haze: 0x173f41 };
+const SKY = { top: 0x0b3a40, mid: 0x3d7276, gold: 0xe0a95a, haze: 0xb9ad93, hazeN: 0x17282b };
+const HAZE = new THREE.Color(SKY.haze), HAZE_N = new THREE.Color(SKY.hazeN);
 const EDGE_ON = new THREE.Color(0xf2b8c6), EDGE_OFF = new THREE.Color(0xd5e3e0);
 const _font = {};
 function blockFont(b) { // the usual height of a plot number in plan pixels
@@ -627,7 +600,7 @@ function onScroll() {
   const bar = document.querySelector(".xprog i");
   if (bar) bar.style.width = (scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * 100 + "%";
 }
-function onResize() { if (!X) return; X.renderer.setSize(innerWidth, innerHeight); X.camera.aspect = innerWidth / innerHeight; X.camera.updateProjectionMatrix(); X.cam = camFor(X.active); }
+function onResize() { if (!X) return; X.sig = ""; X.renderer.setSize(innerWidth, innerHeight); X.camera.aspect = innerWidth / innerHeight; X.camera.fov = fovNow(); X.camera.updateProjectionMatrix(); X.cam = camFor(X.active); }
 function onMove(e) {
   if (!X) return;
   if (e.pointerType && e.pointerType !== "mouse") { X.mouse.set(-9, -9); if (X.hover) { X.hover = null; showTip(null); } return; }
@@ -647,13 +620,20 @@ function onMove(e) {
     m.style.transform = d < 90 && !reduce() ? `translate(${dx * 0.25}px,${dy * 0.3}px)` : "";
   });
 }
+function blockAt(x, y) { // the block under a point of the screen, right now
+  X.camera.updateMatrixWorld();
+  X.ray.setFromCamera(new THREE.Vector2((x / innerWidth - 0.5) * 2, -(y / innerHeight - 0.5) * 2), X.camera);
+  const hit = X.ray.intersectObjects(ACTIVE.map((b) => X.blocks[b].mesh))[0];
+  return hit ? hit.object.userData.block : null;
+}
 function onClick(e) {
   if (renderClick(e.target)) return;
+  const pk = e.target.closest && e.target.closest("[data-pick]"); if (pk) { pick(pk.dataset.pick); return; }
   const mo = e.target.closest && e.target.closest("[data-mapopen]");
   if (mo) { openBlockMap(mo.dataset.mapopen); return; }
   if (matchMedia("(pointer: coarse)").matches) return; // phones: taps on the plan are handled by onTouch
-  if (S.mapOpen || !X || !X.hover || !planClickable() || (e.target.closest && e.target.closest(".xcard,.xbook,.xmaplayer,.xr-wrap,a,button,header"))) return;
-  openBlockMap(X.hover, { x: e.clientX, y: e.clientY }); // a click on a block flies into its numbered map
+  if (S.mapOpen || !X || X.fly || X.mapMode || !planClickable() || (e.target.closest && e.target.closest(".xcard,.xbook,.xmaplayer,.xr-wrap,a,button,header"))) return;
+  const b = blockAt(e.clientX, e.clientY); if (b) openBlockMap(b, { x: e.clientX, y: e.clientY }); // a click on a block flies into its numbered map
 }
 let touch0 = null;
 function onTouchStart(e) { const t = e.touches && e.touches[0]; touch0 = t ? { x: t.clientX, y: t.clientY, t: performance.now(), sy: scrollY } : null; }
@@ -662,10 +642,8 @@ function onTouch(e) { // a short tap on a block flies there; a swipe (a scroll) 
   const t = e.changedTouches[0], t0 = touch0; touch0 = null;
   if (Math.hypot(t.clientX - t0.x, t.clientY - t0.y) > 10 || performance.now() - t0.t > 350 || Math.abs(scrollY - t0.sy) > 4) return;
   if (S.mapOpen || !planClickable() || (e.target.closest && e.target.closest(".xcard,.xbook,.xs-view,.xmaplayer,.xr-wrap,a,button,header,input,textarea"))) return;
-  const m = new THREE.Vector2((t.clientX / innerWidth - 0.5) * 2, -(t.clientY / innerHeight - 0.5) * 2);
-  X.ray.setFromCamera(m, X.camera);
-  const hit = X.ray.intersectObjects(ACTIVE.map((b) => X.blocks[b].mesh))[0];
-  if (hit) { e.preventDefault?.(); openBlockMap(hit.object.userData.block, { x: t.clientX, y: t.clientY }); } // a tap on a block flies into its numbered map
+  const b = blockAt(t.clientX, t.clientY);
+  if (b) { e.preventDefault?.(); openBlockMap(b, { x: t.clientX, y: t.clientY }); } // a tap on a block flies into its numbered map
 }
 
 function counters(root) {

@@ -17,8 +17,8 @@ async function signIn(page, email) {
   page.on('pageerror', (e) => errors.push('pageerror ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console ' + m.text()); });
   await page.goto('http://localhost:4173/?demo&fresh#book'); await page.waitForSelector('.formcard', { timeout: 60000 });
-  await page.click('[data-bookans="goal:invest"]'); await page.click('[data-bookstep="2"]'); await page.click('[data-bookstep="3"]');
-  await page.click('[data-bookstep="4"]'); await page.waitForSelector('#bookForm');
+  await page.click('.bkmore summary'); await page.click('[data-bookans="goal:invest"]');
+  await page.waitForSelector('#bookForm');
   await page.fill('#bk_name', 'Usman Tariq'); await page.fill('#bk_phone', '0321 5556677');
   await page.click('#bookForm button[type=submit]'); await page.waitForSelector('.sent h3');
   // the admin: website settings with a WhatsApp number, then the Today panel

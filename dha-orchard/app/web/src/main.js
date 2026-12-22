@@ -303,6 +303,7 @@ const ui = (patch) => { Object.assign(S.ui, patch); render(); };
 const focusSoon = (id) => setTimeout(() => { const i = document.getElementById(id); if (i) { i.focus(); if (i.select) i.select(); } });
 const selIds = () => [...S.sel].filter((id) => G.geo.plots[id] && G.geo.plots[id].num != null);
 
+document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("bkmore")) S.bookMore = e.target.open; }, true); // the optional questions stay open after a tap on a chip
 document.addEventListener("click", async (e) => {
   if (e.target.closest(".explore [data-sblock]")) {
     // the block map: the first tap shows a block and adds it to the call; a tap on the shown block removes it
@@ -372,7 +373,6 @@ document.addEventListener("click", async (e) => {
   if (d.siteplot) { siteFocus(d.siteplot); return; }
   if (d.sizepick) { S.sizePick = d.sizepick; return render(); }
   if (d.bookans) { const [k, v] = d.bookans.split(":"); S.bookAns = { ...(S.bookAns || {}), [k]: v }; return render(); }
-  if (d.bookstep) { S.bookStep = Number(d.bookstep); render(); const fc = document.querySelector(".formcard"); if (fc && fc.getBoundingClientRect().top < 60) fc.scrollIntoView({ block: "start" }); return; }
   if (d.herostep) return heroJump(Number(d.herostep));
   if (d.togglesblock) { const b = d.togglesblock; if (S.siteBlocks.has(b)) S.siteBlocks.delete(b); else S.siteBlocks.add(b); S.siteFocus = b; S.siteSent = false; return render(); }
   if (d.outlookblock) { S.inv = { ...S.inv, block: d.outlookblock, price: null }; location.hash = "outlook"; return; }
@@ -519,7 +519,7 @@ document.addEventListener("submit", async (e) => {
           p_best_time: S.bookTime || "", p_message: [bookSummary(), val("bk_msg")].filter(Boolean).join(" · "), p_opt_in: !!(document.getElementById("bk_optin") || {}).checked,
           p_source: adSource(), p_plot_id: S.sitePlot || null, p_website: val("bk_web") });
         S.siteSent = { name: val("bk_name"), phone: val("bk_phone"), time: S.bookTime, blocks };
-        S.bookStep = 1; S.bookAns = {};
+        S.bookMore = false; S.bookAns = {};
         clearDraft("bk_name", "bk_phone", "bk_wa", "bk_email", "bk_msg");
         if (S.user && !S.me) await refresh(["leads"]); else render();
         const f2 = document.querySelector(".formcard"); if (f2) f2.scrollIntoView({ block: "center" });

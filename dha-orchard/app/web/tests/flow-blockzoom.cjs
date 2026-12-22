@@ -7,8 +7,9 @@ const OUT = '/tmp/claude-0/zrec';
   const ctx = await b.newContext({ viewport: vp, hasTouch: touch, isMobile: touch, recordVideo: { dir: OUT + '/' + name, size: vp } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   const tap = async (x, y) => { if (touch) await p.touchscreen.tap(x, y); else { await p.mouse.move(x, y); await p.waitForTimeout(400); await p.mouse.click(x, y); } };
-  await p.goto('http://localhost:5173/?demo#home'); await p.waitForSelector('#x-A', { timeout: 60000 }); await p.waitForTimeout(12000);
+  await p.goto('http://localhost:5173/?demo#home'); await p.waitForSelector('#x-prices', { timeout: 60000 }); await p.waitForTimeout(12000);
   for (const blk of ['B', 'H']) {
+    await p.waitForFunction(() => window.__X.same > 8, null, { timeout: 45000 }); // the camera stands still
     const pt = await p.evaluate((blk) => { const X = window.__X; const m = X.blocks[blk].mesh; m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new X.camera.position.constructor()); m.localToWorld(c); c.project(X.camera); return [(c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight]; }, blk);
     await p.screenshot({ path: `${OUT}/${name}-${blk}-1-overview.png` });
     await tap(pt[0], pt[1]);
@@ -25,8 +26,8 @@ const OUT = '/tmp/claude-0/zrec';
     console.log(name, blk, 'closed by', out ? 'tap outside' : 'button', '| map gone:', !(await p.$('.xmaplayer')));
   }
   // the block card button, then Esc (laptop) or the Master plan button (phone)
-  await p.$eval('#x-A', e => e.scrollIntoView()); await p.waitForTimeout(2500);
-  await p.click('#x-A [data-mapopen="A"]'); await p.waitForFunction(() => document.body.classList.contains('mapopen'), null, { timeout: 20000 });
+  await p.$eval('#x-prices', e => e.scrollIntoView()); await p.waitForTimeout(2500);
+  await p.click('#x-prices [data-mapopen="A"]'); await p.waitForFunction(() => document.body.classList.contains('mapopen'), null, { timeout: 20000 });
   if (!touch) await p.keyboard.press('Escape'); else await p.click('.xmapback');
   await p.waitForFunction(() => !document.body.classList.contains('mapmode'), null, { timeout: 20000 });
   console.log(name, 'button + ' + (touch ? 'Master plan button' : 'Esc') + ': ok | errors', errs);

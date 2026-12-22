@@ -6,7 +6,7 @@ const URL = process.argv[2] || 'http://localhost:4173/?demo#home';
 const stats = (f) => { const s = f.slice().sort((a, b) => a - b), n = s.length; return { frames: n, median: +s[n >> 1].toFixed(1), p90: +s[Math.floor(n * 0.9)].toFixed(1), worst: +s[n - 1].toFixed(1), over50ms: s.filter((x) => x > 50).length }; };
 (async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const p = await ctx.newPage();
-  await p.goto(URL); await p.waitForSelector('#x-A', { timeout: 90000 }); await p.waitForTimeout(9000);
+  await p.goto(URL); await p.waitForSelector('#x-prices', { timeout: 90000 }); await p.waitForTimeout(9000);
   const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await p.waitForTimeout(1500);
   // frame recorder

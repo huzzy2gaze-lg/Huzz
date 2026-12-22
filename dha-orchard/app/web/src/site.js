@@ -24,6 +24,8 @@ const ptsStr = (pts) => pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).
 // what we say about each block: only facts from FGEHA, the plan and the market, written to help a buyer choose
 // the team's outlook (client offer, Nov 2026): 1 Kanal asks about 3.8 Cr today; DHA sells the same size in
 // Margalla Enclave for 7.29 Cr. Outlook: about 85% of that by July 2027 (6.2), level by the end of 2028 (7.3).
+// This is the growth for an average plot. Each block has its own rate and starts from its own price, so a block with a
+// higher price today (B, C) ends above the average (the owner's decision, Dec 2026).
 // Careful case: about 9% a year, as in the last 12 months.
 const TODAY_1K = 3.8, ENCLAVE_1K = 7.29;
 const OUT_2027 = 6.2 / TODAY_1K, OUT_2028 = 7.3 / TODAY_1K, CAREFUL = 0.09;
@@ -212,40 +214,38 @@ function bookForm() {
   if (S.api && S.api.canSubmit === false) return `<div class="sent"><h3>Book a call</h3><p>On the test page, you need Contributor access to book a call. On the real website, everyone can book one.</p></div>`;
   const acc = S.account || {};
   const chosen = S.siteBlocks;
-  const step = S.bookStep || 1, ans = S.bookAns || {};
-  const bar = `<div class="stepbar"><span>Step ${step} of 4</span><i><i style="width:${step * 25}%"></i></i></div>`;
+  const ans = S.bookAns || {};
   const chips = (key, list) => `<div class="chiprow">${list.map(([k, l]) => `<button type="button" class="chip2${(ans[key] || "") === k && (k || ans[key] === "") ? " on" : ""}" data-bookans="${key}:${k}">${l}</button>`).join("")}</div>`;
-  const nav = (back, next, label) => `<div class="stepnav">${back ? `<button type="button" class="sitebtn ghost" data-bookstep="${back}">Back</button>` : "<span></span>"}<button type="button" class="sitebtn solid" data-bookstep="${next}">${label || "Next"}</button></div>
-    <p class="skipline"><button type="button" class="linkbtn" data-bookstep="4">Skip the questions: leave my number</button></p>`;
-  if (step === 1) return `<div class="enq">${bar}<h3 class="steph">What is the plot for?</h3>${chips("goal", GOALS)}${nav(0, 2)}</div>`;
-  if (step === 2) return `<div class="enq">${bar}<h3 class="steph">Your budget for one plot</h3>${chips("budget", BUDGETS)}<div class="lbl">Plot size</div>${chips("size", WANT_SIZES)}${nav(1, 3)}</div>`;
-  if (step === 3) return `<div class="enq">${bar}<h3 class="steph">Which blocks do you like?</h3><p class="fine">Choose one or more, or go on: our agent can advise you.</p>
-    <div class="chiprow">${ACTIVE.map((b) => `<button type="button" class="chip2${chosen.has(b) ? " on" : ""}" data-togglesblock="${b}" aria-pressed="${chosen.has(b)}">Block ${b}</button>`).join("")}</div>${nav(2, 4)}</div>`;
-  return `<form class="enq" id="bookForm" novalidate>${bar}<h3 class="steph">Where can we call you?</h3>
-    ${bookSummary() || chosen.size ? `<p class="fine">${esc([bookSummary(), chosen.size ? "Blocks: " + [...chosen].sort().join(", ") : ""].filter(Boolean).join(" · "))} <button type="button" class="linkbtn" data-bookstep="1">Change</button></p>` : ""}
+  // the name and the number are all we need; the rest is folded away and optional
+  return `<form class="enq" id="bookForm" novalidate><h3 class="steph">Where can we call you?</h3>
+    ${chosen.size || S.sitePlot ? `<p class="fine">${esc([S.sitePlot ? "Plot " + S.sitePlot : "", chosen.size ? "Block " + [...chosen].sort().join(", ") : ""].filter(Boolean).join(" · "))}</p>` : ""}
     <label><span>Your name *</span><input id="bk_name" autocomplete="name" required value="${esc(acc.full_name || "")}"></label>
-    <label><span>Phone number * <small>Pakistan or abroad. From abroad, add your country code.</small></span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0331 1234567 or +44 7700 123456" value="${esc(acc.phone || "")}"></label>
-    <div class="enqgrid"><label><span>WhatsApp (optional)</span><input id="bk_wa" type="tel" inputmode="tel" value="${esc(acc.whatsapp || "")}"></label>
-    <label><span>E-mail (optional)</span><input id="bk_email" type="email" autocomplete="email" value="${esc(acc.email || "")}"></label></div>
-    <label class="check"><input type="checkbox" id="bk_same"> My WhatsApp number is the same as my phone number</label>
-    <div class="lbl">Best time to call</div>
-    <div class="chiprow">${[["", "Any time"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]].map(([k, l]) => `<button type="button" class="chip2${(S.bookTime || "") === k ? " on" : ""}" data-booktime="${k}">${l}</button>`).join("")}</div>
-    <label><span>Message (optional)</span><textarea id="bk_msg" placeholder="For example: I want a 1 Kanal plot for investment.">${S.sitePlot ? "About plot " + esc(S.sitePlot) + ". " : ""}</textarea></label>
-    <label class="check"><input type="checkbox" id="bk_optin"> Send me news about new plots and investment opportunities by WhatsApp, SMS or e-mail. I can stop this at any time.</label>
+    <label><span>Phone number * <small>From abroad, add your country code.</small></span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="0331 1234567 or +44 7700 123456" value="${esc(acc.phone || "")}"></label>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <div class="stepnav"><button type="button" class="sitebtn ghost" data-bookstep="3">Back</button><button class="sitebtn solid big" type="submit">Book my call</button></div>
-    <p class="fine">We use your details to call you, and for news only if you agree above.</p></form>`;
+    <button class="sitebtn solid big" type="submit">Book my call</button>
+    <details class="bkmore"${S.bookMore ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
+      <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}
+      <div class="lbl">Your budget for one plot</div>${chips("budget", BUDGETS)}
+      <div class="lbl">Plot size</div>${chips("size", WANT_SIZES)}
+      <div class="lbl">Blocks you like</div><div class="chiprow">${ACTIVE.map((b) => `<button type="button" class="chip2${chosen.has(b) ? " on" : ""}" data-togglesblock="${b}" aria-pressed="${chosen.has(b)}">Block ${b}</button>`).join("")}</div>
+      <div class="lbl">Best time to call</div>
+      <div class="chiprow">${[["", "Any time"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]].map(([k, l]) => `<button type="button" class="chip2${(S.bookTime || "") === k ? " on" : ""}" data-booktime="${k}">${l}</button>`).join("")}</div>
+      <div class="enqgrid"><label><span>WhatsApp, if it is another number</span><input id="bk_wa" type="tel" inputmode="tel" value="${esc(acc.whatsapp || "")}"></label>
+      <label><span>E-mail</span><input id="bk_email" type="email" autocomplete="email" value="${esc(acc.email || "")}"></label></div>
+      <label><span>Message</span><textarea id="bk_msg" placeholder="For example: I want a 1 Kanal plot for investment.">${S.sitePlot ? "About plot " + esc(S.sitePlot) + ". " : ""}</textarea></label>
+      <label class="check"><input type="checkbox" id="bk_optin"> Send me news about new plots and investment opportunities by WhatsApp, SMS or e-mail. I can stop this at any time.</label>
+      <button class="sitebtn solid big" type="submit">Book my call</button></div></details>
+    <p class="fine">No cost and no commitment. We use your details to call you, and for news only if you agree.</p></form>`;
 }
 function bookSection() {
   const wa = waLink();
   return `<section class="sitesec book" id="booksec"><div class="sitewrap two">
-    <div><h2>Talk to our team. It takes one minute.</h2>
-      <p>Choose the blocks you like and leave your number. An agent calls you, answers your questions and helps you choose a plot.</p>
-      <ul class="ticks"><li>No cost and no commitment</li><li>Advice on blocks, sizes and prices</li><li>Help with the token, NDC and transfer</li></ul>
-      <div class="wabtns">${wa ? `<a class="sitebtn wa" href="${wa}" target="_blank" rel="noopener">WhatsApp ${esc(set("whatsapp"))}</a>` : ""}${set("phone2") ? `<a class="sitebtn wa" href="${waLink("", set("phone2"))}" target="_blank" rel="noopener">WhatsApp ${esc(set("phone2"))}</a>` : ""}</div>
+    <div class="bkintro"><h2>Leave your number. We call you.</h2>
+      <p>An agent answers your questions about blocks, sizes and prices, and helps with the token, NDC and transfer.</p></div>
+    <div class="formcard" id="bookcard">${bookForm()}</div>
+    <div class="bkways"><div class="wabtns">${wa ? `<a class="sitebtn wa" href="${wa}" target="_blank" rel="noopener">WhatsApp ${esc(set("whatsapp"))}</a>` : ""}${set("phone2") ? `<a class="sitebtn wa" href="${waLink("", set("phone2"))}" target="_blank" rel="noopener">WhatsApp ${esc(set("phone2"))}</a>` : ""}</div>
       ${meetBtn()}
-      ${contactBlock()}</div>
-    <div class="formcard">${bookForm()}</div></div></section>`;
+      ${contactBlock()}</div></div></section>`;
 }
 // a 30-minute Google Meet video call, booked in Google Calendar
 function meetBtn(cls = "sitebtn") {
