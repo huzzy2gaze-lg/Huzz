@@ -90,7 +90,7 @@ export function stepGround(g, view, light, camera) {
   const px = 2 * Math.tan((camera.fov * Math.PI) / 360) / innerHeight, on = SHOW[view] || []; // px: one screen pixel at distance 1
   for (const m of g.marks) {
     m.o += ((on.includes(m.kind) ? 1 : 0) - m.o) * 0.08; m.sp.visible = m.ln.visible = m.o > 0.02;
-    m.sp.material.opacity = m.o; m.ln.material.opacity = m.o * 0.7; m.sp.scale.set(26 * m.sp.userData.ar * px, 26 * px, 1);
+    m.sp.material.opacity = m.o; m.ln.material.opacity = m.o * 0.7; const z = innerWidth < 760 ? (m.kind === "block" ? 19 : 23) : 26; m.sp.scale.set(z * m.sp.userData.ar * px, z * px, 1);
   }
   for (const r of g.lines) { r.o += ((on.includes(r.main ? "park" : "road") ? (r.main ? 0.95 : 0.6) : 0) - r.o) * 0.08; r.l.visible = r.o > 0.02; r.l.material.opacity = r.o; }
 }

@@ -1320,10 +1320,11 @@ body.xfilm .xtip{opacity:0!important}
 @media (max-width:640px){
   .xph,.xpr{grid-template-columns:minmax(0,1.25fr) .8fr .8fr 1.5fr;gap:6px;padding-inline:10px}.xpr{font-size:18px;min-height:52px}.xpn{gap:8px}.xpn b{font-size:24px}.xpn small{font-size:12px;line-height:1.2}.xpe em{font-size:12px;padding:4px 6px}.xph{font-size:12px}
   .xprices .xcard{gap:10px;padding:16px 14px}.xprices .xcard h2{font-size:28px}.xprices .xbtn{padding:12px 18px;font-size:15px}
-  .xhero::after{content:"";position:absolute;inset:38% 0 0;z-index:-1;background:linear-gradient(rgba(4,22,25,0),rgba(4,22,25,.82) 34%,rgba(4,22,25,.94));pointer-events:none}
+  .xhero::after{content:"";position:absolute;inset:46% 0 0;z-index:-1;background:linear-gradient(rgba(4,22,25,0),rgba(4,22,25,.82) 24%,rgba(4,22,25,.94));pointer-events:none}
   .xhero{isolation:isolate}
 }
 .xbook{scroll-margin-top:58px}
 @media (max-width:760px){.xprices .xcard{margin-top:44vh}}
 @media (min-width:900px){.xhero .xlead{max-width:470px}}
 @media (min-width:900px){.xhero h1{font-size:clamp(46px,6.9vw,108px)}}
+@media (max-width:640px){.xhero::before{display:none}} /* phones have the shade below the text only (::after) */

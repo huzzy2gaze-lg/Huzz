@@ -264,7 +264,8 @@ function toWorld(px, py) { const W = G.world[2], H = G.world[3]; return [(px - W
 function planSize() { const W = G.world[2], H = G.world[3]; return [SCALE, (H / W) * SCALE]; }
 
 // every view looks north (+x) or north-west over the scheme, so the Margalla Hills stay on the horizon
-const fovNow = () => (innerWidth < 760 ? 56 : 42); // a tall phone screen needs a wider lens to show the scheme and the hills
+// a phone: the width of the view is always the same, so a tall phone sees more sky and land, never less of the scheme
+const fovNow = () => (innerWidth < 760 ? Math.min(75, (360 / Math.PI) * Math.atan(0.3123 * innerHeight / innerWidth)) : 42);
 function camFor(key) {
   const phone = innerWidth < 760, wide = innerWidth / innerHeight;
   if (ACTIVE.includes(key)) {
@@ -281,7 +282,7 @@ function camFor(key) {
     return { pos: [lx - fx * D * Math.cos(el), D * Math.sin(el), lz - fz * D * Math.cos(el)], look: [lx, 0, lz], fit: true };
   }
   const V = phone ? {
-    hero: [[-12, 3.2, 0.7], [0, -0.95, -0.3]], overview: [[-11.5, 5.2, 1], [0, -3.4, -0.2]],
+    hero: [[-17.04, 4.96, -3], [-7.86, 1.22, -1.71]], overview: [[-12.21, 5.13, -7.05], [-5.52, -1.03, -2.87]],
     timeline: [[-9.5, 2.6, -1.5], [0, -0.6, 0]], enclave: [[-8.5, 2.8, 5], [0, -0.8, -1]], how: [[-10, 3, 3], [0, -0.8, -1]], faq: [[-10.5, 3.6, -1.6], [0, -2, 0]], book: [[-10, 6, 0], [0, 0, 0]],
   } : {
     hero: [[-15.2, 4.94, 0], [-5.81, 2.87, -2.7]], overview: [[-18.5, 7.5, 0], [-9.51, 4.74, -3.29]],
