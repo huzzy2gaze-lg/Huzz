@@ -276,9 +276,20 @@ function camFor(key) {
     const lz = phone ? cz + (viewH * 0.24) / Math.sin(el) : cz; // on a phone the block sits in the top part
     return { pos: [lx, D * Math.sin(el), lz + D * Math.cos(el)], look: [lx, 0, lz], fit: true };
   }
-  const D = Math.max(pw, ph) * (phone ? 1.45 : 1.0) / Math.min(1.6, wide);
+  // a phone (tall screen): the plan is big and tilted in the top half, above the card; on text chapters the camera
+  // comes close, so the plan fills the whole screen behind the card (no plan edges at the sides of the screen)
+  if (phone) {
+    const P = {
+      hero: [[0, 9, 15.5], [0, 0, 4.8]], overview: [[0, 8, 13], [0, 0, 4.6]],
+      timeline: [[-1.5, 6, 3.4], [-1.5, 0, 0]], enclave: [[1.5, 6, 3.4], [1.5, 0, 0]],
+      how: [[-0.5, 6.2, 3.2], [-0.5, 0, -0.3]], faq: [[0.8, 6.4, 3.6], [0.8, 0, 0.2]],
+      book: [[0, 7, 3], [0, 0, 0]], render: [[0, 9, 3], [0, 0, 0]],
+    }[key] || [[0, 8, 13], [0, 0, 4.6]];
+    return { pos: P[0], look: P[1] };
+  }
+  const D = Math.max(pw, ph) * 1.0 / Math.min(1.6, wide);
   // a phone: the whole plan fills the top half of the screen, above the heading
-  if (key === "hero") return phone ? { pos: [0, D * 0.68, D * 0.56], look: [0, 0, D * 0.14] } : { pos: [-pw * 0.22, D * 0.8, D * 0.9], look: [-pw * 0.3, 0, 0.2] };
+  if (key === "hero") return { pos: [-pw * 0.22, D * 0.8, D * 0.9], look: [-pw * 0.3, 0, 0.2] };
   if (key === "render") return { pos: [0, 9, 3], look: [0, 0, 0] };
   if (key === "how") return { pos: [-D * 0.35, D * 0.75, D * 0.6], look: [0, 0, 0] };
   if (key === "faq") return { pos: [D * 0.3, D * 0.85, D * 0.5], look: [0, 0, 0] };
@@ -462,7 +473,8 @@ function frame(now) {
   X.night += (nightT - X.night) * (rm ? 1 : 0.05);
   X.hemi.intensity = 1.4 - X.night * 1.05; X.sun.intensity = 2.2 - X.night * 1.9;
   X.sky.material.uniforms.uNight.value = X.night;
-  X.dim = (X.dim || 1) + (((ACTIVE.includes(X.active) || X.active === "overview" || X.active === "timeline" || X.active === "enclave") ? 0.88 : 1) - (X.dim || 1)) * 0.06;
+  const quiet = innerWidth < 760 && ["timeline", "enclave", "how", "faq", "book"].includes(X.active); // a phone: the plan is behind a text card, so it is darker
+  X.dim = (X.dim || 1) + ((quiet ? 0.5 : (ACTIVE.includes(X.active) || X.active === "overview" || X.active === "timeline" || X.active === "enclave") ? 0.88 : 1) - (X.dim || 1)) * 0.06;
   // the plan as paper in dusk light: a soft warm grey (was a cold grey), darker toward night
   X.planMat.color.setRGB((0.85 - X.night * 0.42) * X.dim, (0.84 - X.night * 0.41) * X.dim, (0.79 - X.night * 0.35) * X.dim);
   X.comm.setNight(X.night > 0.5);

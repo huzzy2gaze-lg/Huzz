@@ -1287,3 +1287,10 @@ html{scrollbar-color:#2F5A60 #071B1E}
 .xcanvas{transition:opacity .6s ease,visibility 0s linear 0s}
 body.xfilm .xcanvas{opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s}
 body.xfilm .xtip{opacity:0!important}
+/* phones: the opening text sits under the 3D plan and stays clear of the fixed Call / WhatsApp / Book bar */
+@media (max-width:640px){
+  .xhero{min-height:calc(100vh - 60px);min-height:calc(100svh - 60px);padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));gap:14px}
+  .xhero h1{font-size:clamp(40px,11.5vw,54px)}
+  .xhero .xlead{font-size:15px;line-height:1.5}
+  .xhero .xscroll{display:none}
+}
