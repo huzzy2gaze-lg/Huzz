@@ -1,4 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { staticPages, TITLE } from "./tools/static-pages.js";
 
 // Link previews (WhatsApp, Facebook) need the full address of the image, so it is added only when
@@ -14,6 +16,9 @@ function ogImage(site) {
   };
 }
 
+// one version number for all the files of the 3D land (src/ground.js): it changes when any of them changes
+const groundVersion = () => { const d = "public/ground/", h = createHash("sha1"); for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, 10); };
+
 // "npm run build" makes the real web app (dist/).
 // "npm run build:artifact" makes the claude.ai test page (dist-artifact/): one script, no service worker.
 export default defineConfig(({ mode }) => {
@@ -22,7 +27,7 @@ export default defineConfig(({ mode }) => {
   return {
     // the static pages for search engines and AI tools (not on the claude.ai test page)
     plugins: artifact ? [ogImage(env.VITE_SITE_URL)] : [ogImage(env.VITE_SITE_URL), staticPages(env.VITE_SITE_URL)],
-    define: { __SITE_TITLE__: JSON.stringify(TITLE) },
+    define: { __SITE_TITLE__: JSON.stringify(TITLE), __GROUND_V__: JSON.stringify(groundVersion()) },
     base: "./",
     publicDir: artifact ? false : "public",
     server: { fs: { allow: [".."] } },

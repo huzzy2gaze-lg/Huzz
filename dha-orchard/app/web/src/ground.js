@@ -4,16 +4,19 @@
 // at its real place: the gate on Park Road, the Margalla Hills in the north (+x). Made by tools/terrain/bake.py.
 import * as THREE from "three";
 
+// the files of the land belong together: every new version gets a new address, so a phone never mixes an old file with a new one
+const url = (f) => `ground/${f}?v=${__GROUND_V__}`;
 export function makeGround(scene, renderer) {
   const phone = innerWidth < 760, out = { mats: [], marks: [], lines: [], group: new THREE.Group(), ready: null };
   scene.add(out.group);
-  const tex = (n) => new Promise((ok, no) => new THREE.TextureLoader().load(`ground/${n}${phone ? "-m" : ""}.webp`, (t) => {
+  const tex = (n) => new Promise((ok, no) => new THREE.TextureLoader().load(url(`${n}${phone ? "-m" : ""}.webp`), (t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(phone ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); ok(t);
   }, undefined, no));
-  const bin = (n) => fetch(`ground/${n}.bin`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); });
+  const bin = (n) => fetch(url(n + ".bin")).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); });
   // resolves to true when the land is on the screen; false: the page shows the flat plan instead
-  out.ready = Promise.all([fetch("ground/ground.json").then((r) => r.json()), bin("height"), bin("buildings"), tex("core"), tex("near"), tex("far")]).then(([m, buf, bb, core, near, far]) => {
+  out.ready = Promise.all([fetch(url("ground.json")).then((r) => r.json()), bin("height"), bin("buildings"), tex("core"), tex("near"), tex("far")]).then(([m, buf, bb, core, near, far]) => {
     const H = new Int16Array(buf), G = m.grids;
+    if (H.length !== Object.values(G).reduce((a, g) => a + g[4] * g[5], 0) || bb.byteLength !== m.bld * 12) throw new Error("the land files do not match"); // then the page shows the flat plan
     const height = (x, z) => { // the height of the land at a point
       const k = [G.core, G.near, G.far].find((g) => x > g[0] && x < g[1] && z > g[2] && z < g[3]); if (!k) return 0;
       const i = Math.round(((x - k[0]) / (k[1] - k[0])) * (k[4] - 1)), j = Math.round(((z - k[2]) / (k[3] - k[2])) * (k[5] - 1)); return H[k[6] + j * k[4] + i] / 2000;
