@@ -145,7 +145,7 @@ Gloock (display, headings) with Albert Sans (everything else). JetBrains Mono on
 
 ## Elevation & Depth
 
-Depth comes from the 3D scene itself; the interface is layered, not lifted. The ground is real: a Copernicus satellite photo from November 2026 on true land heights, with a low evening sun (`tools/terrain/bake.py`). The official plan is a thin slab with a gold edge, cut along the scheme boundary and laid where the scheme really is; never show it as a sheet of paper in empty space. Every view looks north or north-west, so the Margalla Hills stay on the horizon. The sky goes from teal overhead to a warm haze over the hills. No floating dots.
+Depth comes from the 3D scene itself; the interface is layered, not lifted. The ground is real: every building and road near the scheme comes from the open map (OpenStreetMap / Overture), far away it is a Copernicus satellite photo from November 2026, all on true land heights with a low evening sun (`tools/terrain/`). The scheme is painted as land from the official plan (asphalt roads, plots, parks) and blends into the ground with only a thin gold boundary; never show the plan as a sheet of paper. Park Road is gold up to the main gate. Every view looks north or north-west, so the Margalla Hills stay on the horizon. The sky goes from teal overhead to a warm haze over the hills. No floating dots.
 
 ## Shapes
 

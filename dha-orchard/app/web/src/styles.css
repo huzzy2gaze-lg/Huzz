@@ -1326,3 +1326,4 @@ body.xfilm .xtip{opacity:0!important}
 .xbook{scroll-margin-top:58px}
 @media (max-width:760px){.xprices .xcard{margin-top:44vh}}
 @media (min-width:900px){.xhero .xlead{max-width:470px}}
+@media (min-width:900px){.xhero h1{font-size:clamp(46px,6.9vw,108px)}}

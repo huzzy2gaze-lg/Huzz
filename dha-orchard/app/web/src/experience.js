@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { S, G, esc } from "./core.js";
 import { ACTIVE } from "./geo.js";
 const TOUR = ["A", "B", "C"]; // the blocks the page flies to, in order
-import { makeGround, stepGround } from "./ground.js";
+import { makeGround, stepGround, mark } from "./ground.js";
 import { outlookFor } from "./showcase.js";
 import { MILESTONES, FAQ, STEPS } from "./content.js";
 import { makeCommunity } from "./community.js";
@@ -112,7 +112,7 @@ export function experiencePage(c) {
       <div class="xfaq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div></div></section>
     <div class="xbook" data-cam="book" id="book">${cfg.bookSection()}</div>
     <footer class="xfoot"><div><b>${esc(cfg.company())}</b><span>${cfg.contact ? cfg.contact() : ""}</span><span><a href="/privacy">Privacy policy</a>${cfg.signin ? ` · ${cfg.signin}` : ""}</span></div>
-      <p class="xfine">Scheme facts: FGEHA, October 2026. Prices: asking prices in October and November 2026 and DHA's published Margalla Enclave prices. The outlook is our team's view, not a promise: prices can go up or down. The map is the official FGEHA layout plan. Ground photo: contains modified Copernicus Sentinel data 2026. Heights: Mapzen terrain tiles.</p></footer>
+      <p class="xfine">Scheme facts: FGEHA, October 2026. Prices: asking prices in October and November 2026 and DHA's published Margalla Enclave prices. The outlook is our team's view, not a promise: prices can go up or down. The map is the official FGEHA layout plan. The land around it: buildings and roads © OpenStreetMap contributors, Overture Maps Foundation; contains modified Copernicus Sentinel data 2026; heights: Mapzen terrain tiles.</p></footer>
   </div>`;
 }
 
@@ -276,7 +276,7 @@ function camFor(key) {
     const across = w * 0.6 + dz * 0.8, deep = w * 0.8 + dz * 0.6;
     const tanV = Math.tan((fovNow() * Math.PI) / 360), tanH = tanV * wide;
     const D = 0.86 * Math.max(across / (2 * tanH * (phone ? 0.9 : 0.5)), (deep * Math.sin(el)) / (2 * tanV * (phone ? 0.42 : 0.72)), 0.9);
-    const side = phone ? 0 : 2 * D * tanH * 0.21, back = phone ? (2 * D * tanV * 0.27) / Math.sin(el) : 0;
+    const side = phone ? 0 : 2 * D * tanH * 0.25, back = phone ? (2 * D * tanV * 0.27) / Math.sin(el) : 0;
     const lx = cx - 0.6 * side - fx * back, lz = cz - 0.8 * side - fz * back; // the block sits right of centre, or in the top part
     return { pos: [lx - fx * D * Math.cos(el), D * Math.sin(el), lz - fz * D * Math.cos(el)], look: [lx, 0, lz], fit: true };
   }
@@ -284,7 +284,7 @@ function camFor(key) {
     hero: [[-12, 3.2, 0.7], [0, -0.95, -0.3]], overview: [[-11.5, 5.2, 1], [0, -3.4, -0.2]],
     timeline: [[-9.5, 2.6, -1.5], [0, -0.6, 0]], enclave: [[-8.5, 2.8, 5], [0, -0.8, -1]], how: [[-10, 3, 3], [0, -0.8, -1]], faq: [[-10.5, 3.6, -1.6], [0, -2, 0]], book: [[-10, 6, 0], [0, 0, 0]],
   } : {
-    hero: [[-13.8, 4.64, 3.7], [-5.28, 2.73, -1.22]], overview: [[-9.4, 3.8, 6], [-0.4, 0.45, -3.2]],
+    hero: [[-15.2, 4.94, 0], [-5.81, 2.87, -2.7]], overview: [[-18.5, 7.5, 0], [-9.51, 4.74, -3.29]],
     timeline: [[-9, 2.9, -0.6], [1, 0.2, -3.6]], enclave: [[-6.5, 3.4, 7.2], [0.8, 0, -3.2]], how: [[-10, 4.4, 1.4], [0, 0, -2.8]], faq: [[-9.5, 3, 4.6], [1, 0.3, -3]], book: [[-10, 7, 1], [0, 0, 0]],
   };
   const P = V[key] || V.overview;
@@ -307,7 +307,7 @@ function loadPlan(renderer, onProgress) {
       onProgress(1); resolve(tex);
     };
     img.onerror = () => resolve(null);
-    img.src = innerWidth < 760 ? "ground/plan-cut-m.webp" : "ground/plan-cut.webp";
+    img.src = "plan-site.webp";
     // the plan is big: show a counter while it loads
     let p = 0; const t = setInterval(() => { if (img.complete) return clearInterval(t); p = Math.min(0.92, p + (0.92 - p) * 0.08); onProgress(p); }, 60);
   });
@@ -350,9 +350,9 @@ function build() {
 
   const [pw, ph] = planSize();
   // the official plan
-  const planMat = new THREE.MeshBasicMaterial({ color: 0xc8d4d2, transparent: true, opacity: 0, alphaTest: 0.4 }); // the plan, a little darker, so the gold blocks and the text stand out
+  const planMat = new THREE.MeshBasicMaterial({ color: 0xc8d4d2, transparent: true, opacity: 0 }); // the plan, a little darker, so the gold blocks and the text stand out
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), planMat);
-  plan.rotation.x = -Math.PI / 2; scene.add(plan);
+  plan.rotation.x = -Math.PI / 2; plan.visible = false; scene.add(plan);
   const ground = makeGround(scene, renderer);
   // the blocks, extruded from the hulls of the official plan
   const blocks = {};
@@ -380,6 +380,7 @@ function build() {
   // homes that rise on the real plots of each block (illustrations)
   const comm = makeCommunity(G.geo, TOUR, toWorld); // a home on every plot of the block (instancing keeps it fast on phones)
   comm.meshes.forEach((m) => scene.add(m));
+  for (const b of ACTIVE) ground.marks.push(mark(scene, b, [blocks[b].label.x, 0, blocks[b].label.z], 0.14, "block"));
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(-9, -9);
   const st = { sky, renderer, scene, camera, plan, planMat, hemi, sun, comm, ground, visited: new Set(), night: 0, blocks, ray, mouse, pointer: [0, 0], cam: camFor("hero"), cur: null, active: "hero", hover: null, loaded: false, t0: performance.now(), raf: 0, alive: true };
   st.cur = { pos: new THREE.Vector3(...st.cam.pos).add(new THREE.Vector3(0, 6, 6)), look: new THREE.Vector3(...st.cam.look) };
@@ -429,7 +430,7 @@ function frame(now) {
     // the plan stays calm and neutral; rose (the brand's call-to-action colour) marks only the block in focus
     o.mesh.material.opacity += ((X.mapMode ? 0 : here ? 0.22 : on ? 0.45 : built ? 0.02 : ACTIVE.includes(X.active) ? 0.02 : 0.035) - o.mesh.material.opacity) * 0.08;
     o.mesh.material.emissiveIntensity += ((on ? 1.4 : 0.25) - o.mesh.material.emissiveIntensity) * 0.08;
-    o.edge.material.opacity += ((X.mapMode ? 0 : on ? 1 : ACTIVE.includes(X.active) ? 0.15 : built ? 0.35 : 0.55) - o.edge.material.opacity) * 0.08;
+    o.edge.material.opacity += ((X.mapMode ? 0 : on ? 1 : ACTIVE.includes(X.active) ? 0.12 : 0.28) - o.edge.material.opacity) * 0.08;
     o.edge.material.color.lerp(on || here ? EDGE_ON : EDGE_OFF, 0.08); // a quiet mist outline; rose when in focus
   }
   document.body.dataset.xlit = ACTIVE.filter((b) => X.blocks[b].lit).join("");
@@ -449,7 +450,7 @@ function frame(now) {
   X.hemi.intensity = 1.4 - X.night * 1.05; X.sun.intensity = 2.2 - X.night * 1.9;
   X.sky.material.uniforms.uNight.value = X.night;
   const gl = (1.12 - X.night * 0.74) * (0.55 + 0.45 * (X.dim || 1));
-  stepGround(X.ground, X.mapMode ? 0 : X.active === "overview" ? 2 : X.active === "hero" ? 1 : 0, [gl, gl * (0.97 + X.night * 0.05), gl * (0.92 + X.night * 0.25)], X.camera);
+  stepGround(X.ground, X.mapMode ? "" : X.active, [gl, gl * (0.97 + X.night * 0.05), gl * (0.92 + X.night * 0.25)], X.camera);
   const quiet = innerWidth < 760 && ["timeline", "enclave", "how", "faq", "book"].includes(X.active); // a phone: the land is behind a text card, so it is darker
   X.dim = (X.dim || 1) + ((quiet ? 0.5 : (ACTIVE.includes(X.active) || X.active === "overview" || X.active === "timeline" || X.active === "enclave") ? 0.88 : 1) - (X.dim || 1)) * 0.06;
   // the plan as paper in dusk light: a soft warm grey (was a cold grey), darker toward night
@@ -469,7 +470,7 @@ function frame(now) {
   else X.stillN = 0;
   // nothing moved since the last picture: do not draw it again (cool laptop, longer battery)
   const c = X.cur, sig = [c.pos.x, c.pos.y, c.pos.z, c.look.x, c.look.y, c.look.z, X.night, X.dim, X.planMat.opacity, innerWidth, innerHeight,
-    ...X.ground.marks.map((m) => m.o), ...ACTIVE.flatMap((b) => [X.blocks[b].h, X.blocks[b].mesh.material.opacity, X.blocks[b].edge.material.opacity, X.blocks[b].edge.material.color.g, X.comm.blocks[b] ? X.comm.blocks[b].p : 0])].map((v) => v.toFixed(3)).join() + X.ground.mats.length + !!X.planMat.map;
+    ...X.ground.marks.map((m) => m.o), ...X.ground.lines.map((m) => m.o), ...ACTIVE.flatMap((b) => [X.blocks[b].h, X.blocks[b].mesh.material.opacity, X.blocks[b].edge.material.opacity, X.blocks[b].edge.material.color.g, X.comm.blocks[b] ? X.comm.blocks[b].p : 0])].map((v) => v.toFixed(3)).join() + X.ground.mats.length + !!X.planMat.map;
   X.same = sig === X.sig ? (X.same || 0) + 1 : 0; X.sig = sig;
   if (X.same > 8 && !X.fly) return;
   X.renderer.render(X.scene, X.camera);
@@ -675,7 +676,9 @@ export function experienceAfterRender() {
   const count = loader.querySelector(".xcount");
   // if the plan is slow, the page opens after 15 s anyway (the plan comes in when it arrives)
   const slow = new Promise((r) => setTimeout(() => r("slow"), 15000));
-  const plan = loadPlan(X.renderer, (p) => { if (count) count.textContent = Math.round(p * 100); });
+  // the painted land carries the plan; the flat plan is only the reserve when the land does not load
+  let pc = 0; const tick = setInterval(() => { pc = Math.min(0.96, pc + (0.96 - pc) * 0.07); if (count) count.textContent = Math.round(pc * 100); }, 60);
+  const plan = X.ground.ready.then((ok) => { clearInterval(tick); if (!X) return null; X.plan.visible = !ok; return ok ? null : loadPlan(X.renderer, () => {}); });
   plan.then((tex) => { if (X && tex) { X.planMat.map = tex; X.planMat.needsUpdate = true; } });
   Promise.race([plan, slow]).then(() => {
     if (!X) return;
