@@ -1,13 +1,27 @@
 # Browser tests
 
-Playwright flows. Run from this folder with `node <file>`.
+Playwright flows. Run them from the folder `dha-orchard/app/web`.
+
+First make a test build and start a server for it. The test build has a demo database in the browser (`?demo`), so no test touches the real data.
+
+```bash
+npx vite build --mode test --outDir /tmp/dist-t --emptyOutDir
+npx vite preview --port 4173 --outDir /tmp/dist-t
+```
 
 | File | What it tests | Needs |
 | --- | --- | --- |
-| `flow.cjs` | Agents ask to pre-book, an admin approves, sale, privacy between agents, team page | `npm run build && npx vite preview --port 4173` |
-| `flow2.cjs` | Deal file, stage details, photo upload, calendar, privacy, phone width | the same preview server |
-| `flow3.cjs` | Protected viewer (PDF and photo), download request and approval, screenshot key report, calendar day, week and month | the preview server, or `BASE=art` for the test page |
-| `flow4.cjs` | The website: public master plan without stock, enquiry, client account, admin assigns, agent makes a client, website details | the preview server |
-| `flow6.cjs` | Website extras: block tour, Block A beacon, plot sizes, budget finder, timeline, questions, nearby places, WhatsApp and share links | the preview server |
-| `flow5-art.cjs` | The website on the test page: viewer, enquiry, assignment, conversion | the test page server on port 8766 |
-| `flow-art.cjs` | The claude.ai test page with a local stand-in for the shared database (`mock-claude.js`) | `npm run build:artifact && tests/build-art-test.sh`, then a static server on port 8766 in `dist-artifact/` |
+| `flow-home.cjs` | The home page: every section on laptop and phone, the price blocks, the site film, the home film, keys, small and very large screens, reduced motion, the booking form, a booking without a connection. `node tests/flow-home.cjs [desk\|phone\|sizes\|calm\|book] [port] [gl]` (`gl`: with the live 3D, slow without a graphics card) | the test build |
+| `flow-plotmap.cjs` | The official numbered plan: open it, open a block, tap a plot, search, go back | the test build |
+| `flow-public.cjs` | A visitor on the real build: links, share links, old links, no text of the sales system | a build with `--mode bare` on port 4176 |
+| `flow7.cjs` | A booked call from the website arrives with the admin, is assigned and becomes a client | the test build |
+| `flow.cjs` | Agents ask to pre-book, an admin approves, sale, privacy between agents, team page | the test build |
+| `flow2.cjs` | Deal file, stage details, photo upload, calendar, privacy, phone width | the test build |
+| `flow3.cjs` | Protected viewer (PDF and photo), download request and approval, screenshot key report, calendar | the test build |
+| `land/poses.cjs` | At each camera stop the live 3D equals the picture from Blender | `npx vite --port 5199 --strictPort` |
+| `land/fly.cjs` | The flight from the land to the numbered plan ends exactly on the plan | the same |
+| `land/points.cjs` | A tap on the land finds the right plot and block | the same |
+| `land/life.cjs` | The 3D sleeps when nothing moves, resizes, ends without errors, and tells the page when the graphics card stops it | the same |
+| `flow-art.cjs`, `flow5-art.cjs` | The old claude.ai test page. Not kept up to date since the new design of December 2026 | `npm run build:artifact`, then a static server on port 8766 |
+
+A note about pictures from these tests: a browser without a graphics card cuts a 3D canvas when a solid layer covers a part of it. Phones and laptops do not do this.

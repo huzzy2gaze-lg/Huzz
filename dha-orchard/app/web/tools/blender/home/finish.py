@@ -3,7 +3,7 @@
 Run alone to try another exposure without rendering: python3 finish.py work/dusk-w.exr prev/dusk-w.jpg dusk 0.2"""
 import sys, os
 import numpy as np, bpy
-LOOK = {'plot': dict(ev=0.0, bloom=.05, thr=6), 'dusk': dict(wb=(1.035, 1.0, .955), ev=0.65, bloom=.10, thr=2.2), 'night': dict(wb=(.93, 1.0, 1.10), ev=0.75, bloom=.12, thr=1.6)}
+LOOK = {'plot': dict(ev=0.22, bloom=.05, thr=6), 'dusk': dict(wb=(1.035, 1.0, .955), ev=0.65, bloom=.10, thr=2.2), 'night': dict(wb=(.93, 1.0, 1.10), ev=0.75, bloom=.12, thr=1.6)}
 def _blur(a, s):
     from scipy.ndimage import gaussian_filter
     return np.stack([gaussian_filter(a[..., c], s, mode='nearest', truncate=3) for c in range(3)], -1)

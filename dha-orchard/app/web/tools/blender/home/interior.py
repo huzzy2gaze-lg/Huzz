@@ -129,4 +129,4 @@ def car():
     """Khronos 'Car Concept' (CC-BY 4.0), repainted graphite, marks hidden, parked in the porch"""
     collection('car'); e, new = glb('CarConcept', (3.75, 6.15, .33 + .16), rot=0, scale=1.0, recolour={'Paint 1': 'carpaint', 'Paint 2': 'carblack', 'Interior 3': 'carseat', 'Interior 2': 'carseat', 'Brakelight': 'carred', 'Headlight': 'carlamp'}); return e
 def everything():
-    living(); stair(); bedroom(); lounge(); study(); car()
+    living(); stair(); bedroom(); lounge(); study()                    # no car: the porch is calmer without it, and the picture needs no credit line

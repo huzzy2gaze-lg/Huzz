@@ -115,7 +115,7 @@ export async function makeLand(o) {
     now = { c, eye: e, p, i, t, flat, off, tx, ty: c.ty, near, far, vp: matrix(e, tx, c.ty, near, far) }; return now;
   }
   function draw() {
-    calls = tris = 0; const n = look(), W = canvas.width, H = canvas.height, ready = (s) => s && s.state === "ready" && n.off < 1 && !S.noStill; // DEBUG noStill
+    calls = tris = 0; const n = look(), W = canvas.width, H = canvas.height, ready = (s) => s && s.state === "ready" && n.off < 1;
     let A = stills[n.i], B = stills[n.i + 1];
     let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
@@ -235,6 +235,5 @@ export async function makeLand(o) {
     if (!S.w) land.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); else setPoses();
     if (o.geo) setGeo(o.geo); for (const k in P) P[k].ready(); cancelAnimationFrame(raf); raf = 0; draw(); if (gl.isContextLost()) throw new Error("graphics context lost");
   } catch (e) { land.dispose(); throw e; }
-  window.__dbg = { gl, S, stills, pool, pics, scene, look, draw, poses, foci, wave, fly, way, lines, ray }; // DEBUG
   o.onFrame && o.onFrame(land); feed(); return land;
 }

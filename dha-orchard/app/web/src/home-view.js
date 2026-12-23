@@ -172,7 +172,7 @@ function who(m) {
 }
 
 // ---------------------------------------------------------------- 6 the plot, and the home that can stand on it
-const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp"><img src="home/${k}-w.webp" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2400" height="1350"></picture>`;
+const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp${ver()}"><img src="home/${k}-w.webp${ver()}" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2400" height="1350"></picture>`;
 function wipe() {
   return `<section class="wipe" id="home-film" data-tone="light"><div class="wipepin">${homePic("plot")}${homePic("dusk")}${homePic("night")}
       <div class="wipesay"><h2><span class="h-plot">Your plot today.</span> <span class="h-home">Your home tomorrow.</span></h2><p class="note">Illustration of a home on a 1 Kanal plot (50 × 90 ft). Not a DHA or FGEHA design.</p></div>
@@ -257,7 +257,7 @@ export function callBar(m) {
 // ---------------------------------------------------------------- the page
 // data-part: these parts change while the page is open (settings, the form); home.js updates only them
 // a number and its unit, a block and its letter, a month and its year never stand on two lines
-const nb = (t) => t.replace(/(\d) (Kanal|Marla|crore|km|ft|sq|months|plots|blocks)\b/g, "$1\u00a0$2").replace(/\b(Blocks?) ([A-H])\b/g, "$1\u00a0$2").replace(/\b(Park) (Road)\b/g, "$1\u00a0$2").replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)([a-z]*) (20\d\d)/g, "$1$2\u00a0$3");
+export const nb = (t) => t.replace(/(\d) (Kanal|Marla|crore|km|ft|sq|months|plots|blocks)\b/g, "$1\u00a0$2").replace(/\b(Blocks?) ([A-H])\b/g, "$1\u00a0$2").replace(/\b(Park) (Road)\b/g, "$1\u00a0$2").replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)([a-z]*) (20\d\d)/g, "$1$2\u00a0$3");
 export function homeHTML(m) {
   return `<div class="site hm" data-home><a class="skip" href="#prices">Skip to the prices</a>
     <div class="stage" aria-hidden="true"><div class="stills">${still("hero", true)}</div><div class="shade"></div><div class="tags"></div></div>

@@ -532,7 +532,7 @@ document.addEventListener("submit", async (e) => {
     case "leadNoteForm": { const r = await A.updateLead(f.dataset.id, "contacted", val("ln_" + f.dataset.id)); if (r && r.ok) clearDraft("ln_" + f.dataset.id); return; }
     case "siteSettingsForm": {
       const v = {};
-      for (const k of ["company", "phone", "whatsapp", "email", "address", "hours", "about", "nearby"]) v[k] = val("ss_" + k);
+      for (const k of ["company", "phone", "whatsapp", "email", "address", "hours"]) v[k] = val("ss_" + k);
       return A.saveSiteSettings(v);
     }
     case "priceForm": S.ui.editPrice = false; clearDraft("pp"); return A.setPrice([S.plot], val("pp"));
@@ -616,7 +616,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 (async function boot() {
   { const h = decodeURIComponent(location.hash.slice(1)); if (SITE_PAGES.includes(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
   render();
-  if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (h !== "plan") document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
+  if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (!/^plan/.test(h)) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
   try {
     const r = await fetch("plotdata.json", { priority: "low" });
     G.raw = await r.json();

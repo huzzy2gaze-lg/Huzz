@@ -40,7 +40,7 @@ def garden():
     b = Batch('gravel', 'gravel', .004); [b.box(-s, s, -s * .8, s * .8, -s * .6, s * .6, Matrix.Translation((x, y, float(gz(np.array(x), np.array(y))) + .012)) @ Euler((R.random() * 3, R.random() * 3, R.random() * 3)).to_matrix().to_4x4()) for x, y, s in ((R.uniform(-1.85, 1.5), R.uniform(2.62, 3.26), R.uniform(.012, .024)) for _ in range(2200))]; b.done()
     plants.place('t_garden', plants.kachnar(1, 5.4), (-6.35, 1.75, .28), .6, 1.0)
     # pot plants: porch and living room
-    for i, (at, s, k) in enumerate((((1.75, 8.75, .30), 1.25, 0), ((-5.35, 5.45, .615), 1.35, 0))): interior.glb('DiffuseTransmissionPlant', at, 40 + i * 130, s, recolour={'terracotta': 'plaster_dark', 'Terracotta': 'plaster_dark', 'pot': 'plaster_dark'})
+    for i, (at, s, k) in enumerate((((1.75, 8.75, .30), 1.25, 0), ((-5.35, 5.45, .615), 1.35, 0))): lathe(f'pot{i}', 'plaster_dark', [(.0, 0), (.15, 0), (.21, .40), (.20, .42), (.17, .41), (.16, .36), (0, .36)], at, 32); plants.place(f'potp{i}', plants.shrub('shrub', 4 + i), (at[0], at[1], at[2] + .34), .7 + i, .5 * s)
     if a.state != 'plot':
         for i, (x, y) in enumerate(((-5.9, 1.25), (-3.1, 1.15), (.75, 1.35))):                    # low garden lights
             box(f'bol{i}', 'steel_dark', x - .035, x + .035, y - .035, y + .035, .25, .72, bevel=.004); box(f'bolg{i}', 'glow_soft', x - .028, x + .028, y - .036, y - .0355, .64, .70, bevel=0); spot(f'bolL{i}', (x, y - .06, .67), (x, y - .9, .2), 7, 2700, 150, .9, .02)
@@ -91,6 +91,17 @@ def far_street():
     collection('farstreet'); box('fs_road', 'coping', -120, 90, 58.6, 68, -.05, .03, bevel=0); Batch('fs_kerb', 'kerb', .01).box(-120, 90, 58.2, 58.6, 0, .16).box(-120, 90, 68, 68.3, 0, .16).done()
     for i, x in enumerate((-62, -35, -8, 19)): street.lamp_post(x, 58.0, name=f'fl{i}')
     r = random.Random(3)
+    if a.state == 'plot':                                                   # the scheme goes on: more streets with lamps, then the villages that stand around it in reality
+        for j, y in enumerate((117.0, 176.0, 235.0)):
+            box(f'fs_r{j}', 'coping', -260, 150, y, y + 9.4, -.05, .03, bevel=0); Batch(f'fs_k{j}', 'kerb', 0).box(-260, 150, y - .3, y, 0, .16).done()
+            for i, x in enumerate(np.arange(-150 - 13 * j, 80, 27.0)): street.lamp_post(float(x), y - .6, name=f'gl{j}_{i}')
+        q = random.Random(21); b = [Batch(f'vil{k}', m, 0) for k, m in enumerate(('plaster', 'plaster_warm', 'plaster_grey'))]; w = Batch('vilwin', 'steel_dark', 0)
+        for c in range(34):
+            cy = q.uniform(620, 2500); cx = q.uniform(-1.5, .6) * cy + 7
+            for i in range(q.randint(5, 20)):
+                x, y = cx + q.gauss(0, 60), cy + q.gauss(0, 45); L, h = q.uniform(8, 15), q.choice((3.6, 3.9, 6.8, 7.2, 7.4, 10.4)); b[q.randrange(3)].box(x, x + L, y, y + 11, -1, h).box(x + 1, x + 4.5, y + 3, y + 7, h, h + 2.2)
+                for z in ([1.1] if h < 5 else [1.1, 4.3]): u = x + q.uniform(.6, 2); [w.box(u + k * 3.1, u + 1.6 + k * 3.1, y - .03, y, z, z + 1.4) for k in range(int((L - 2) // 3.1))]
+        [p.done() for p in b]; w.done()
     if a.state != 'plot' : 
         b = [Batch(f'town{k}', m, .0) for k, m in enumerate(('plaster', 'plaster_warm', 'plaster_grey'))]; w = Batch('townwin', 'farwin', 0)
         for i in range(46):

@@ -11,7 +11,7 @@ import { setHome, mapView, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
-export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book", "plan"];
+export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
 export const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
 export const sectionOf = (h) => OLD[h] || h || "home";
 export const sitePageFor = (h) => (["account", "signin"].includes(h) ? h : "home");
@@ -24,7 +24,7 @@ const wa = (msg, num) => waHref(num || set("whatsapp"), company(), msg);
 // everything that the page shows and that can change while it is open
 export function siteModel() {
   const acc = S.account || {}, m = { company: company(), now: Date.now(), team: !!S.me };
-  for (const k of ["phone", "phone2", "whatsapp", "email", "address", "hours", "meet_link", "about", "nearby", "credits"]) m[k] = set(k);
+  for (const k of ["phone", "phone2", "whatsapp", "email", "address", "hours", "meet_link", "credits"]) m[k] = set(k);
   m.account = S.me ? `<button type="button" data-act="toApp">Sales system</button>` : S.user ? `<a href="#account">My account</a>` : S.mode && S.mode !== "public" ? `<a href="#signin">Sign in</a>` : "";
   m.form = { sent: S.siteSent || null, canSubmit: !(S.api && S.api.canSubmit === false), whatsappLink: S.mode === "public" && S.siteSent ? S.api.lastLink || "" : "", offerAccount: !S.user && S.mode !== "public",
     blocks: [...S.siteBlocks].sort(), plot: S.sitePlot || "", ans: S.bookAns || {}, time: S.bookTime || "", more: !!S.bookMore, busy: !!S.bookBusy, help: S.bookHelp || null, name: acc.full_name, phone: acc.phone, wa: acc.whatsapp, email: acc.email };
@@ -82,7 +82,7 @@ export async function closeMap() {
   layer.classList.remove("in"); await wait(300); layer.remove();
   S.mapOpen = null; S.sitePlot = null; S.planZoom = null;
   document.body.classList.remove("mapmode"); await back;
-  if (location.hash === "#plan") history.replaceState(null, "", location.pathname + location.search);
+  if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   if (before && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
 }
 // a link in the plan ("Book a call about this plot") leaves it at once
@@ -136,7 +136,7 @@ function account() {
 let waiting = null;
 export function toSection(h) {
   const id = sectionOf(h);
-  if (id === "plan") { const plot = S._openPlot; S._openPlot = null; if (G.geo) openMap(plot ? plot.split("-")[0] : "all", null, plot); else waiting = h; return; }
+  if (/^plan/.test(id)) { const plot = S._openPlot; S._openPlot = null; if (G.geo) openMap(plot ? plot.split("-")[0] : id.slice(5).toUpperCase() || "all", null, plot); else waiting = h; return; }
   goTo(id, false);
 }
 export function planReady() { if (waiting) { const h = waiting; waiting = null; toSection(h); } }

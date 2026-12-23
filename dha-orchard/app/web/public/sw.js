@@ -1,6 +1,6 @@
 // Service worker: the app opens fast and the plan image is kept on the device.
 // Data from the server is never cached here; it always comes live.
-const CACHE = "orchard-v2";
+const CACHE = "orchard-v3";
 self.addEventListener("install", (e) => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

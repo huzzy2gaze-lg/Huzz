@@ -5,7 +5,7 @@ from materials import *
 # compass: north = +y. Sun azimuth is measured clockwise from north. July sun: sets at 297 deg, left of the picture.
 # sat, top, low, sun: gentle grade of the physical sky (saturation, tint overhead, tint at the horizon, tint at the horizon toward the sun)
 SKY = {
-    'plot':  dict(el=8.5, az=291, strength=.085, dust=1.6, ozone=1.3, cloud=.62, tint=(1.0, .80, .60), haze=(.60, .62, .72), haze_w=(1.02, .76, .52), L=19000, sat=.92, top=(1, 1, 1), low=(1.02, 1, .98), sun=(1.12, 1.0, .88)),
+    'plot':  dict(el=8.5, az=291, strength=.085, dust=1.6, ozone=1.3, cloud=.62, tint=(1.0, .80, .60), haze=(.47, .565, .74), haze_w=(.98, .80, .62), L=27000, sat=.92, top=(1, 1, 1), low=(1.02, 1, .98), sun=(1.12, 1.0, .88)),
     'dusk':  dict(el=-3.3, az=300, strength=5.0, dust=1.35, ozone=1.9, cloud=1.0, tint=(1.0, .50, .36), haze=(.15, .165, .235), haze_w=(.40, .24, .20), L=12500, fill=1.7, sat=.80, top=(.27, .47, .60), low=(1.02, .98, .84), sun=(2.5, 1.12, .50), wide=1.35),
     'night': dict(el=-6.2, az=300, strength=2.3, dust=1.0, ozone=2.2, cloud=.30, tint=(.5, .45, .55), haze=(.0075, .0105, .019), haze_w=(.014, .015, .021), L=11500, fill=2.4, sat=.60, top=(.9, .9, 1.0), low=(1.15, 1.0, .95), sun=(1.7, 1.15, .85)),
 }
@@ -39,9 +39,10 @@ def _(g):
     c = g.mix(g.rng(n, .35, .65), srgb('#3d4a2c'), srgb('#6b6a45')); c = g.mix(g.rng(m, .4, .7, 0, .5), c, srgb('#2f3b22')); c = g.mix(g.rng(sl, .82, .6, 0, .5), c, srgb('#8a7a62'))
     dist = g('CameraData', None, 'View Distance'); air = g.math('SUBTRACT', 1, g.math('EXPONENT', g.math('DIVIDE', dist, -s['L']))); hgt = g.rng(g.xyz(p)[2], 0, 1300, 1.0, .80); air = g.math('MULTIPLY', air, hgt)
     a = math.radians(s['az']); d = g.vmath('NORMALIZE', g.vmath('SUBTRACT', p, (0, 0, 0))); tw = g.rng(g.vmath('DOT_PRODUCT', d, (math.sin(a), math.cos(a), 0), 'Value'), .35, 1.0, 0, 1, True)
-    g.out(g('MixShader', {0: air, 1: P(g, c, .95), 2: g('Emission', {'Color': g.mix(tw, s['haze'], s['haze_w'])})}))
+    rib = g.math('ADD', g.math('MULTIPLY', g.noise(p, .0035, 8, .62), 95), g.math('MULTIPLY', m, 26))         # gullies and forest that the height grid is too coarse for
+    g.out(g('MixShader', {0: air, 1: P(g, c, .95, g.bump(rib, 1)), 2: g('Emission', {'Color': g.mix(tw, s['haze'], s['haze_w'])})}))
 def hills():
-    Z = np.load(LAND + '/terrain-far.npz'); h = Z['h']; x0, x1, z0, z1 = Z['r']; U = 337.3; k = 2
+    Z = np.load(LAND + '/terrain-far.npz'); h = Z['h']; x0, x1, z0, z1 = Z['r']; U = 337.3; k = 1
     N = np.linspace(x0, x1, h.shape[0] if h.shape[0] < h.shape[1] else h.shape[1]); E_ = np.linspace(z0, z1, max(h.shape)); H = h if h.shape == (len(E_), len(N)) else h.T      # rows run west -> east, columns south -> north
     yy = (N + 3.0) * U; xx = (E_ + 2.6) * U; base = float(H[np.abs(xx) < 900][:, np.abs(yy) < 900].mean())
     jx = np.arange(0, len(xx), k); jy = np.flatnonzero(yy > 2500)[::k]; X, Y = np.meshgrid(xx[jx], yy[jy], indexing='ij'); V = (H[np.ix_(jx, jy)] - base) * U / 1.35 - (X ** 2 + Y ** 2) / 2 / 7.4e6

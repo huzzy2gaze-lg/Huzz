@@ -163,6 +163,8 @@ def _(g):                                                # grass and earth seen 
 @material('gravel')
 def _(g):
     r = g.xyz(g.attr('rnd')); c = g.ramp(r[0], [(0, srgb('#6e665b')), (.4, srgb('#8f867a')), (.8, srgb('#b3aa9c')), (1, srgb('#8b7a66'))]); g.out(P(g, c, .7))
+@material('goldline')
+def _(g): g.out(g('Emission', {'Color': srgb('#F2C660'), 'Strength': 1.9}))      # the edge of the plot: the gold of the website
 simple('peg', '#e9e6df', .5); simple('string', '#e4dfd2', .6)
 simple('rubber', '#121212', .6)
 

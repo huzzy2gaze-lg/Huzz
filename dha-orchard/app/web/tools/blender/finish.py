@@ -62,13 +62,18 @@ else:
     H = ST.get('scale', 900.); g = lambda z: np.exp(-np.maximum(z, -60) / H); dz = h1 - h0; mean = np.where(np.abs(dz) > 1, H * (g(h0) - g(h1)) / np.where(np.abs(dz) > 1, dz, 1), g((h0 + h1) / 2))
     tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
     land = rgb / np.maximum(al, 1e-3)
+    sky_ = bg
     if V.get('plain') is not None:                                                 # the land model ends about 21 km out: the plain goes on to the horizon, in the colour of its last kilometres
         zp = V['plain'] * M; edge = has & (al[..., 0] > .98) & (pos[..., 2] < 330) & (dist > 17000); dn = np.maximum(-d[..., 1], 1e-4); t_ = (cam[2] - zp) / dn; on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > zp)
         if edge.sum() > 400 and on.any():
             c0 = np.median(land[edge], 0); wx, wy = cam[0] + d[..., 0] * t_, cam[1] - d[..., 2] * t_; tone = (.45 + 1.1 * fbm(np.clip(wx, -4e5, 4e5) / 1900 + 311, np.clip(wy, -4e5, 4e5) / 1900 + 97, 41, 4))[..., None].astype(np.float32); hp = zp / EX
             mp = H * (g(hp) - g(h0)) / max(cam[2] / EX - hp, 1); tp = np.exp(-(np.minimum(t_, 6e5) * mp / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.)); pl = c0 * tone * tp + air * (1 - tp)
-            k_ = np.clip(-d[..., 1] / .006, 0, 1)[..., None]; bg = np.where(on[..., None], bg + (pl - bg) * k_, bg)
-    land = land * T + air * (1 - T); full = land * al + bg * (1 - al)
+            k_ = np.clip(-d[..., 1] / v.get('plain_fade', .006), 0, 1)[..., None]; k_ = k_ * k_ * (3 - 2 * k_); bg = np.where(on[..., None], bg + (pl - bg) * k_, bg)     # high cameras: dust hides the far plain, or it looks like a sea
+    land = land * T + air * (1 - T)
+    if v.get('plain_fade') and V.get('plain') is not None and edge.sum() > 400 and on.any():      # the last kilometres of the model melt into the plain, or its edge looks like a tilted horizon
+        sm = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); ab = cam[2] > zp
+        w_ = (sm(dist, 11000, 19500) * (1 - sm(pos[..., 2], 260, 430)) * (d[..., 1] < 0) * ab * (al[..., 0] > .02))[..., None]; far_ = sky_ + (pl - sky_) * k_; land = land + (far_ - land) * w_
+    full = land * al + bg * (1 - al)
     disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
     if ST['night'] > 0:                                                            # the lamp heads: small warm lights, hidden behind hills and houses
         D = np.load(LAND + '/lamps.npz'); L = D['p']; P3 = np.stack([L[:, 0], D['y'] + L[:, 2] / M * 1.0, L[:, 1]], 1) - p; zc = P3 @ f; ok = zc > .05; sx, sy = (P3 @ r)[ok] / zc[ok] / v['tx'], (P3 @ u)[ok] / zc[ok] / v['ty']; zc = zc[ok]; inn = (np.abs(sx) < 1) & (np.abs(sy) < 1); sx, sy, zc = sx[inn], sy[inn], zc[inn]; st = L[ok][inn][:, 3]; ins = D['scheme'][ok][inn]

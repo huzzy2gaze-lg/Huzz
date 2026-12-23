@@ -21,7 +21,7 @@
 <style>html.app #app>[data-home]{display:none}html.app body{background:#06252A}</style>
 <script>
 /* The home page is already in this file. People who open another page (#account ...) or who are signed in must not see it first. */
-(function(){try{var h=location.hash.slice(1),s=/^(|home|site|where|numbers|prices|dates|steps|questions|book|plan|experience|blocks|outlook|contact)$/.test(h),k=false;for(var i=0;i<localStorage.length;i++)if(/^sb-.*-auth-token$/.test(localStorage.key(i)))k=true;if(!s||(k&&!h))document.documentElement.className="app"}catch(e){}})()
+(function(){try{var h=location.hash.slice(1),s=/^(|home|site|where|numbers|prices|dates|steps|questions|book|plan(-[a-h])?|experience|blocks|outlook|contact)$/.test(h),k=false;for(var i=0;i<localStorage.length;i++)if(/^sb-.*-auth-token$/.test(localStorage.key(i)))k=true;if(!s||(k&&!h))document.documentElement.className="app"}catch(e){}})()
 </script>
 </head>
 <body data-tab="site">

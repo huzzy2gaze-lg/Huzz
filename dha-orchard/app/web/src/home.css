@@ -113,7 +113,7 @@
 /* 1 the first screen */
 .a-hero{height:262vh;height:262svh}
 .hero{position:relative;height:100vh;height:100svh;min-height:560px}
-.hm .mega{position:absolute;left:var(--m);right:var(--m);bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .2em);font:400 clamp(56px,7.35vw,136px)/.98 var(--disp);letter-spacing:-.022em;color:var(--abyss);white-space:nowrap}
+.hm .mega{position:absolute;left:var(--m);right:var(--m);bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .14em);font:400 clamp(56px,7.35vw,136px)/.98 var(--disp);letter-spacing:-.022em;color:var(--abyss);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.hm .mega{animation:rise 1.25s var(--out) both}}
 /* the hills stand in front of the headline (a strip of the same picture, with a clear sky) */
 .ridge{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;pointer-events:none;transition:opacity .6s ease}
@@ -385,7 +385,7 @@
   .hdtel,.hdbook,.hdnav a:nth-child(2),.hdnav a:nth-child(3){display:none!important}
   .hdnav{gap:20px}
   .hm .brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}
-  .hm .mega{font-size:min(13.2vw,60px);line-height:1;bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .16em)}
+  .hm .mega{font-size:min(13.2vw,60px);line-height:1;bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .04em)}
   .mega .l2 .ln{display:block}
   .a-hero{height:240vh;height:240svh}
   .heroend{bottom:calc(84px + env(safe-area-inset-bottom,0px));gap:14px;width:auto;right:20px}

@@ -21,8 +21,9 @@ const plan2 = (px, py) => [(px - 2183.5) / 436.7, (py - 1787.5) / 436.7];
 const GATE = [-3.862, 0.03, -3.898];
 const PLACES = [
   ["Main gate", ...GATE, 1], ["COMSATS University", -4.35, 0.03, -4.95, 1], ["Park Road", 0.6, 0.03, -5.97, 1], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
-  ["Rawal Lake", 12.2, 0.1, -12.6, 0], ["Margalla Hills", 37, 4.2, -11.5, 0],
+  ["Rawal Lake", 12.2, 0.1, -12.6, 0],
 ];
+const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
 
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
@@ -249,7 +250,7 @@ function sign(y) {
 function names(s) {
   const want = new Map();
   if (s.act === "gate") want.set("Main gate", { html: "Main gate", p: GATE });
-  if (s.act === "where") for (const [t, x, h, z, a] of PLACES) want.set(t, { html: t, p: [x, h, z], a });
+  if (s.act === "where") { for (const [t, x, h, z, a] of PLACES) want.set(t, { html: H.m.phone && a ? t.replace(" University", "") : t, p: [x, h, z], a }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
   const letters = s.act === "numbers" ? (G.geo ? Object.keys(G.geo.blocks) : []) : s.block ? [s.block] : [];
   for (const b of letters) { const l = G.geo && G.geo.blocks[b] && G.geo.blocks[b].label; if (l) { const [x, z] = plan2(l[0], l[1]); want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);

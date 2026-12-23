@@ -143,8 +143,9 @@ export function attachMap(wrap) {
     svg.style.transform = ""; drawn = v.slice();
     svg.setAttribute("viewBox", v.map((n) => n.toFixed(2)).join(" "));
     const sc = fitOf(v, box()).s;
-    // the plot numbers show from this scale; the public map shows them sooner, so a whole block shows them
-    svg.classList.toggle("far", !(sc >= (siteMode() ? 0.4 : 0.85)));
+    // the plot numbers show from this scale. The public map: clear blocks while most of the plan is in view, numbers from one block on
+    const part = (Math.min(v[2], G.world[2]) * Math.min(v[3], G.world[3])) / (G.world[2] * G.world[3]);
+    svg.classList.toggle("far", siteMode() ? sc < 0.4 || part > 0.55 : !(sc >= 0.85));
   };
   const show = (v, wait = 140) => {
     if (!drawn) { setVB(v); return; }

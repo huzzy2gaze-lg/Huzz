@@ -62,5 +62,5 @@ if __name__ == '__main__':
     if len(sys.argv) > 3: pictures(sys.argv[3])
     J = {'about': 'Made by tools/blender/web_data.py', 'm': 337.3143, 'ex': 1.35, 'hq': HQ,
          'terrain': {'land.bin': grids('land.bin', (('core', 97), ('near', 209), ('mid', 257), ('far', 385))), 'land-s.bin': grids('land-s.bin', (('core', 49), ('near', 105), ('mid', 129), ('far', 213)))},
-         'houses': houses(), 'views': {k: {a: o[a] for a in ('pos', 'look', 'tx', 'ty')} for k, o in V['views'].items()}, 'ortho': V['ortho'], 'sky': V['sky'], 'plain': V['plain'], 'route': V['route'], 'gate': V['gate']}
+         'houses': houses(), 'views': {k: {a: o[a] for a in ('pos', 'look', 'tx', 'ty', 'haze') if a in o} for k, o in V['views'].items()}, 'ortho': V['ortho'], 'sky': V['sky'], 'plain': V['plain'], 'route': V['route'], 'gate': V['gate']}
     json.dump(J, open(OUT + '/land.json', 'w'), separators=(',', ':')); print('land.json', os.path.getsize(OUT + '/land.json'), 'bytes')

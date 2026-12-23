@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { staticPages, TITLE } from "./tools/static-pages.js";
 
 // Link previews (WhatsApp, Facebook) need the full address of the image, so it is added only when
@@ -11,13 +11,14 @@ function ogImage(site) {
     transformIndexHtml(html) {
       if (!site) return html;
       const u = site.replace(/\/$/, "");
-      return html.replace("</head>", `<meta property="og:url" content="${u}/">\n<meta property="og:image" content="${u}/og-image.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<link rel="canonical" href="${u}/">\n</head>`);
+      return html.replace("</head>", `<meta property="og:url" content="${u}/">\n<meta property="og:image" content="${u}/og-image.jpg?v=${fileVersion("public/og-image.jpg")}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<link rel="canonical" href="${u}/">\n</head>`);
     },
   };
 }
 
-// one version number for all the files of the land (src/land.js and the still pictures): it changes when any of them changes
-const landVersion = () => { const d = "public/land/", h = createHash("sha1"); for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, 10); };
+// one version number for all the files of the land and the home (src/land.js and the still pictures): it changes when any of them changes
+const landVersion = () => { const h = createHash("sha1"); for (const d of ["public/land/", "public/home/"]) if (existsSync(d)) for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, 10); };
+const fileVersion = (f) => createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 8); // WhatsApp and Facebook keep the old share picture until its address changes
 const LAND_V = (globalThis.__LAND_V__ = landVersion()); // the HTML of the home page (src/home-view.js) also needs it at build time
 
 // "npm run build" makes the real web app (dist/).

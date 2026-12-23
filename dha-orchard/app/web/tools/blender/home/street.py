@@ -76,7 +76,7 @@ def open_plot():
     b.done(); P_ = []
     for k in range(4):
         (xa, ya), (xb, yb) = C[k], C[(k + 1) % 4]; t = np.linspace(0, 1, 30); X, Y = xa + (xb - xa) * t, ya + (yb - ya) * t; za, zb = [float(plot_z(np.array(q[0]), np.array(q[1]))) + .55 for q in (C[k], C[(k + 1) % 4])]
-        tube(f'string{k}', 'string', np.stack([X, Y, za + (zb - za) * t - .10 * 4 * t * (1 - t)], 1), .0045, 6)
+        tube(f'string{k}', 'goldline', np.stack([X, Y, za + (zb - za) * t - .02 * 4 * t * (1 - t)], 1), .020 if k != 2 else .026, 8)
     b = Batch('stakes_small', 'stake', .003)                                # mid pegs that carry the string
     for k, n in ((0, 3), (1, 4), (3, 4)):
         for i in range(1, n):

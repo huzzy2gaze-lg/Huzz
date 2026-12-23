@@ -38,14 +38,12 @@ def jaali(name, x0, x1, z0, z1, y, cell=.205, t=.036):
             poly(st)
     for i in range(1, nx):
         for j in range(1, nz):
-            c = (x0 + m + i * cx, z0 + m + j * cz); A = R * .74; h = R * .40 - b * .4; poly([(c[0] + p * A * (.707 if d else 1), c[1] + q * A * (.707 if d else 1)) if 0 else (c[0] + p, c[1] + q) for d, p, q in cross(A, h)])
+            c = (x0 + m + i * cx, z0 + m + j * cz); poly([(c[0] + p * R, c[1] + q * R * cz / cx) for p, q in CROSS])
     o = link(bpy.data.objects.new(name, cu)); cu.materials.append(mat('jaali')); o.rotation_euler = (math.pi / 2, 0, 0); o.location = (0, y, 0)
     f = Batch(name + 'f', 'jaali', .003); d = .032; [f.box(*q) for q in ((x0 - .012, x0 + .02, y - d, y + d, z0 - .012, z1 + .012), (x1 - .02, x1 + .012, y - d, y + d, z0 - .012, z1 + .012), (x0, x1, y - d, y + d, z0 - .012, z0 + .02), (x0, x1, y - d, y + d, z1 - .02, z1 + .012))]; f.done(); return o
-def cross(A, h):
-    """a four-point leaf cross between the stars"""
-    out = []
-    for q in range(8): a = math.pi / 4 + q * math.pi / 4; r = A * .95 if q % 2 == 0 else h * 1.15; out.append((0, r * math.cos(a), r * math.sin(a)))
-    return out
+# the cross that fills the place between four eight-point stars (star and cross, the old tile pattern); unit: half a cell. It keeps a web of about 1 cm to the stars
+_Q = [(.88, 0), (.69, .30), (.21, .21), (.30, .69)]
+CROSS = [(x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)) for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2) for x, y in _Q]
 
 def downlight(x, y, z, watt=14, k=2800, angle=95, name='dl'):
     lathe(f'{name}{x:.2f}{y:.2f}r', 'white', [(.036, -.002), (.047, -.004), (.05, .0)], (x, y, z), 20); lathe(f'{name}{x:.2f}{y:.2f}e', 'glow_hot', [(0, .0), (.036, .0)], (x, y, z - .0015), 16)
