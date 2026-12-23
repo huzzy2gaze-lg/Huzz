@@ -87,7 +87,7 @@ function mount(root) {
   on(root, "focusin", (e) => { if (e.target.closest(".formcard input,.formcard textarea")) H.typing = true, ask(); });
   on(root, "focusout", () => { H.typing = false; ask(); });
   on(root, "input", (e) => { const l = e.target.closest(".bad"); if (l) { l.classList.remove("bad"); const m = l.querySelector(".err"); if (m) m.remove(); } if (e.target.id === "hf_n") find(false); });
-  film(); chart(); watchButtons();
+  film(); chart(); stories(); watchButtons();
   document.fonts && document.fonts.ready.then(() => { if (H) { H.dirty = true; H.signed = null; ask(); } });
   tick();
   startLand();
@@ -444,6 +444,22 @@ function chart() {
     const w = tip.offsetWidth / 2; tip.style.left = clamp(r.left + r.width / 2 - b.left, w, b.width - w) + "px"; tip.style.top = r.top + r.height / 2 - b.top + "px";
   }, hide = () => { tip.hidden = true; };
   on("pointerover", show); on("focusin", show); on("pointerleave", hide); on("focusout", hide); on("pointerout", (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest(".pt")) hide(); });
+}
+
+// ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
+function stories() {
+  if (reduce()) return;
+  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 li,.proof")];
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.remove("wait"); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 });
+  for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
+  H.io.push(io);
+  // a pointer on a drawing (or a tap) plays it again
+  const again = (ev) => {
+    const a = ev.target.closest && ev.target.closest(".art"), li = a && a.closest("li"), whole = li && tl.contains(li) && tl.classList.contains("play") ? tl : li;
+    if (!li || li.closest(".wait") || whole.getAnimations({ subtree: true }).some((n) => n.playState === "running")) return;
+    tl.classList.toggle("play", tl.classList.contains("play") && whole !== tl); li.classList.remove("play"); void li.offsetWidth; li.style.setProperty("--d", "0s"); li.classList.add("play");
+  };
+  for (const l of [tl, H.root.querySelector(".st5")]) { l.addEventListener("pointerover", again, { signal: H.off.signal }); l.addEventListener("click", again, { signal: H.off.signal }); }
 }
 
 // ---------------------------------------------------------------- clicks

@@ -5,6 +5,7 @@
 // Only facts from FGEHA, the plan, the market and DHA's own prices. The outlook is always named as an outlook.
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, STEPS, PRICED, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO } from "./content.js";
 import { GOALS, BUDGETS, WANT_SIZES } from "./book-options.js";
+import { DATE_ART, STEP_ART } from "./home-art.js";
 
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ALL = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -180,19 +181,22 @@ function wipe() {
 }
 
 // ---------------------------------------------------------------- 7 dates, steps, questions
+const shot = (n, w, h, sizes, alt) => `<div class="ph ph-${n}"><img src="site/${n}-l.webp" srcset="site/${n}-s.webp ${n === "gate" ? 960 : 640}w, site/${n}-l.webp ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`;
 function dates(m) {
   const t0 = T(MILESTONES[0][0]), t1 = T(MILESTONES[MILESTONES.length - 1][0]), pos = (t) => Math.min(100, Math.max(0, ((t - t0) / (t1 - t0)) * 100));
   const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-  const now = pos(m.now);
+  const now = pos(m.now), at = (p) => `--at:${p.toFixed(1)}%;--d:${(0.15 + 1.6 * Math.min(1, p / Math.max(now, 1))).toFixed(2)}s`; // --d: the line reaches this date
   return `<section class="paper p-dates" id="dates" data-tone="ink"><div class="wrap">
       <h2>From development to possession.</h2>
-      <ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s]) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="--at:${p.toFixed(1)}%"><time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="--at:${now.toFixed(1)}%"><b>Today</b></li>` : ""}</ol>
+      <ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s], i) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="${at(p)}">${DATE_ART[i] || ""}<time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="${at(now)}"><b>Today</b></li>` : ""}</ol>
+      <figure class="proof">${shot("gate", 1600, 1067, "(max-width:760px) 92vw, 55vw", "The main gate of Margalla Orchards with scaffolding around it, and a painted truck on the new road")}${shot("road", 1080, 524, "(max-width:760px) 46vw, 36vw", "The wide main road inside the scheme, with kerbs and a green strip")}${shot("roller", 1080, 524, "(max-width:760px) 46vw, 36vw", "A yellow roller next to the base of a new road")}
+        <figcaption class="note">Our photos from the site, 17 November 2026.</figcaption></figure>
     </div></section>`;
 }
 function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="ink"><div class="wrap two">
-      <div class="say2 stick"><h2>From a call to your allotment letter.</h2><p class="lead">Five steps. We do them with you.</p><a class="link" href="/buying-guide">Read the buying guide</a></div>
-      <ol class="st5">${STEPS.map(([t, d]) => `<li><b>${t}</b><p>${d}</p></li>`).join("")}</ol>
+      <div class="say2 stick"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><p class="lead">Five steps. We do them with you.</p><a class="link" href="/buying-guide">Read the buying guide</a></div>
+      <ol class="st5">${STEPS.map(([t, d], i) => `<li><b>${t}</b><p>${d}</p>${STEP_ART[i] || ""}</li>`).join("")}</ol>
     </div></section>`;
 }
 function questions() {
