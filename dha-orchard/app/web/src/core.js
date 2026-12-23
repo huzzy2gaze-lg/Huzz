@@ -133,3 +133,10 @@ export function notice(text, kind, plot) {
   while (box.children.length > 4) box.lastChild.remove();
   setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 320); }, 7000);
 }
+
+// a date as "2026-12-23"
+export function dstr(v) {
+  if (!v) return "";
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  return String(v).slice(0, 10);
+}

@@ -1,11 +1,15 @@
-// Static pages for search engines and AI tools. The 3D home page is drawn by JavaScript, and many crawlers do not
-// run JavaScript. At build time this plugin uses the same facts as the site (src/content.js) to make:
-//   - readable text inside index.html (replaced by the 3D page as soon as JavaScript runs)
+// Static pages. At build time this plugin uses the same facts as the site (src/content.js) to make:
+//   - the home page inside index.html (the same HTML as in the browser, src/home-view.js): it shows before any script
+//     runs, and search engines and AI tools, which often run no JavaScript, read the same page as people
 //   - structured data (JSON-LD) in index.html: the company, the website, the scheme, the questions
 //   - /block-a, /block-b, /block-c, /buying-guide: plain pages with real facts and the ways to contact us
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, STEPS } from "../src/content.js";
+import { homeHTML, defaultModel } from "../src/home-view.js";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const PAGES_BLOCKS = ["A", "B", "C"];
 const LEGAL = "WH Ventures (Private) Limited";
@@ -42,24 +46,6 @@ function jsonLd(site) {
   const web = { "@type": "WebSite", "@id": site + "/#website", name: "WH Ventures", url: site + "/", publisher: { "@id": site + "/#company" }, inLanguage: "en" };
   const faq = { "@type": "FAQPage", "@id": site + "/#faq", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": [org, web, scheme, faq] })}</script>`;
-}
-
-// ---------------------------------------------------------------- the readable text inside the home page
-function homeText() {
-  const blocks = PAGES_BLOCKS.map((b) => `<li><a href="/block-${b.toLowerCase()}">Block ${b}</a>: ${esc(BLOCKS[b].line)} About ${BLOCKS[b].plots.toLocaleString("en-US")} plots (${esc(BLOCKS[b].sizes)}).${BLOCKS[b].price ? ` 1 Kanal asking price, October 2026: ${ask(b)}.` : ""}</li>`).join("");
-  return `<div class="ssr">
-<h1>Plots in DHA Margalla Orchard, Islamabad</h1>
-<p>1 Kanal, 14 Marla and 10 Marla plots on the official FGEHA master plan. 1 Kanal asking prices: ${KANAL_RANGE} (October and November 2026). We help you choose, buy and transfer your plot.</p>
-<p>${esc(INTRO)}</p>
-<p>The scheme has 4,781 residential plots on 8,432 kanals of land, in 8 blocks (A to H). ${possession ? `FGEHA's target for ${esc(possession[1])}: ${month(possession[0])}.` : ""}</p>
-<h2>Blocks</h2><ul>${blocks}</ul>
-<h2>How buying a plot works</h2><ol>${STEPS.map(([t, d]) => `<li><b>${esc(t)}</b>: ${esc(d)}</li>`).join("")}</ol>
-<p><a href="/buying-guide">The buying guide</a></p>
-<h2>Questions</h2><dl>${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>
-<h2>Contact WH Ventures</h2>
-<p>Phone: <a href="${tel()}">${esc(SITE_DEFAULTS.phone)}</a> or <a href="${tel(SITE_DEFAULTS.phone2)}">${esc(SITE_DEFAULTS.phone2)}</a> · WhatsApp: <a href="${wa("I want to know about plots in DHA Margalla Orchard.")}">${esc(SITE_DEFAULTS.whatsapp)}</a> or <a href="${wa("I want to know about plots in DHA Margalla Orchard.", SITE_DEFAULTS.phone2)}">${esc(SITE_DEFAULTS.phone2)}</a> · E-mail: <a href="mailto:${esc(SITE_DEFAULTS.email)}">${esc(SITE_DEFAULTS.email)}</a> · ${esc(SITE_DEFAULTS.address)} · Hours: ${esc(SITE_DEFAULTS.hours)}</p>
-<p><a href="/privacy">Privacy policy</a></p>
-</div>`;
 }
 
 // ---------------------------------------------------------------- plain pages
@@ -174,14 +160,22 @@ ${urls.map((u) => `  <url><loc>${site}${u}</loc><lastmod>${today}</lastmod></url
 
 export function staticPages(siteUrl) {
   const site = (siteUrl || "https://www.whventures.com.pk").replace(/\/$/, "");
+  let out = "dist";
   return {
     name: "static-pages",
+    configResolved(c) { out = resolve(c.root, c.build.outDir); },
+    // the security header names the small script inside index.html by its hash: no other inline script may run
+    closeBundle() {
+      const h = resolve(out, "_headers"), page = resolve(out, "index.html"); if (!existsSync(h) || !existsSync(page)) return;
+      const hashes = [...readFileSync(page, "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+      writeFileSync(h, readFileSync(h, "utf8").replace("'inline-hash'", hashes.join(" ")));
+    },
     transformIndexHtml(html) {
       return html
         .replace(/<title>[^<]*<\/title>/, `<title>${esc(TITLE)}</title>`)
         .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(DESCRIPTION)}">`)
         .replace("</head>", `${jsonLd(site)}\n</head>`)
-        .replace('<main id="app"></main>', `<main id="app">${homeText()}</main>`);
+        .replace('<div id="app"></div>', () => `<div id="app">${homeHTML(defaultModel(Date.now()))}</div>`);
     },
     generateBundle() {
       const today = new Date().toISOString().slice(0, 10);

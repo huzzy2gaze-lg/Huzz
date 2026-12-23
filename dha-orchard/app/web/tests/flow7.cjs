@@ -13,6 +13,7 @@ async function signIn(page, email) {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.clock.install({ time: Date.now() }); // time runs normally; later the test moves it forward
+  await ctx.addInitScript(() => { delete window.WebGL2RenderingContext; delete window.WebGLRenderingContext; }); // the 3D land has its own tests; without a graphics card it only slows this one down
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console ' + m.text()); });
@@ -20,7 +21,8 @@ async function signIn(page, email) {
   await page.click('.bkmore summary'); await page.click('[data-bookans="goal:invest"]');
   await page.waitForSelector('#bookForm');
   await page.fill('#bk_name', 'Usman Tariq'); await page.fill('#bk_phone', '0321 5556677');
-  await page.click('#bookForm button[type=submit]'); await page.waitForSelector('.sent h3');
+  await page.waitForFunction(() => window.__orchard && __orchard.S.api, null, { timeout: 90000 }); // the demo database starts slowly on a busy computer
+  await page.click('#bookForm button[type=submit]'); await page.waitForSelector('.sent h3', { timeout: 60000 });
   // the admin: website settings with a WhatsApp number, then the Today panel
   await signIn(page, 'owner@demo.pk');
   await page.click('[data-tab="sales"]'); await page.waitForSelector('.today');
@@ -66,8 +68,8 @@ async function signIn(page, email) {
   await page.locator('.today').screenshot({ path: OUT + '24-today-admin.png' });
   // the website: title and WhatsApp button
   const w = page;
-  await w.evaluate(() => { location.hash = 'home'; }); await w.waitForSelector('.site .xhero', { timeout: 60000 }); await w.waitForTimeout(3500);
-  log('site title:', await w.title(), '| WhatsApp button:', await w.locator('.wafloat').count());
+  await w.evaluate(() => { location.hash = 'home'; }); await w.waitForSelector('.hm .heroend', { timeout: 60000 }); await w.waitForTimeout(2500);
+  log('site title:', await w.title(), '| WhatsApp button:', await w.locator('.hm .ways a[href*="wa.me"]').count());
   await w.screenshot({ path: OUT + '23-site-whatsapp.png' });
   log('ERRORS', errors);
   await browser.close();

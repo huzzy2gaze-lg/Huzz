@@ -200,7 +200,7 @@ def boxes(name, B, m):                                                          
     return mesh(name, V, np.arange(0, 4 * len(F) + 1, 4), np.ravel(F), m)
 def cars():
     body, n = mat('car'); r = n('ShaderNodeObjectInfo', None).outputs[5]; cr = n('ShaderNodeValToRGB', None, i_0=r); e = cr.color_ramp; e.interpolation = 'CONSTANT'
-    for p_, c_ in ((0, (.62, .62, .60)), (.42, (.09, .09, .10)), (.60, (.25, .26, .27)), (.78, (.30, .04, .03)), (.86, (.05, .09, .20)), (.93, (.42, .36, .25))): q = e.elements.new(p_) if p_ else e.elements[0]; q.color = (*c_, 1)
+    for p_, c_ in ((0, (.62, .62, .60)), (.42, (.09, .09, .10)), (.60, (.25, .26, .27)), (.80, (.16, .035, .03)), (.86, (.05, .09, .20)), (.93, (.42, .36, .25))): q = e.elements.new(p_) if p_ else e.elements[0]; q.color = (*c_, 1)
     n('ShaderNodeOutputMaterial', None, i_0=night(n, cr.outputs[0], n('ShaderNodeBsdfPrincipled', i_Base_Color=cr.outputs[0], i_Roughness=.28, i_Coat_Weight=.6)))
     gl = flat_mat('carglass', (.012, .014, .016), .1); a = boxes('car', [(-2.2, 2.2, -.88, .88, .32, .86), (-1.35, .95, -.74, .74, .86, 1.02)], body); b = boxes('carcab', [(-1.25, .8, -.72, .72, .86, 1.40)], gl); t = boxes('truck', [(-3.6, 1.6, -1.15, 1.15, .7, 3.0), (1.8, 3.4, -1.1, 1.1, .5, 2.4)], body)
     def join(ms):

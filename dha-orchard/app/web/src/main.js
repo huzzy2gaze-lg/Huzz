@@ -1,28 +1,19 @@
-// Orchard Sales: app start, data loading, live updates, screen drawing and user input.
-import "./styles.css";
-import { S, G, hooks, $, esc, num, iso, isAdmin, can, toast, notice, totals, nameOf, dealsFor } from "./core.js";
+// App start, data loading, live updates, screen drawing and user input: the website and the sales system (src/team.js).
+import "./base.css";
+import { S, G, hooks, $, esc, num, iso, isAdmin, can, toast, notice, totals, nameOf, dealsFor, dstr } from "./core.js";
 import { buildGeo } from "./geo.js";
 import { createApi, TABLES } from "./api/index.js";
 import { go, focusPlot, blinkPlot, fromHash, attachMap, resetLift, setHash, siteFocus, siteZoomBlock } from "./map.js";
 import { logo } from "./brand/logo.js";
 
-// the brand fonts load after the first picture (they used to block the page for about 0.9 s on a phone)
-(() => {
-  const l = document.createElement("link");
-  l.rel = "stylesheet";
-  l.href = "https://fonts.googleapis.com/css2?family=Gloock&family=Albert+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
-  document.head.append(l);
-})();
-import { heroJump } from "./showcase.js";
-import { stopExperience } from "./experience.js";
-import { sitePage, SITE_PAGES, sitePageFor, siteAfterRender, closeMap, renderLayer, leaveMap, adSource, updateOutlookDom } from "./site.js";
-import { startTour, stopTour, tourOn, resumeTour, updateBudgetDom, bookSummary } from "./site-extras.js";
-import { allView, blockView } from "./panels.js";
-import { salesPage, approvalsPage, teamPage, PERMS, investorsCsv } from "./pages.js";
-import * as A from "./actions.js";
-import { calendarPage, dueCount, calStep, calendarAfterRender, slotFromClick } from "./calendar.js";
-import { uploadDoc, dstr } from "./deal.js";
-import { openViewer, closeViewer, viewerAction, sendDownloadRequest, refreshViewerBar, viewerOpen } from "./viewer.js";
+import { renderHome, unmountHome, geoReady } from "./home.js";
+import { waHref } from "./home-view.js";
+import { bookSummary } from "./book-options.js";
+import { sitePage, siteModel, SITE_PAGES, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, adSource } from "./site.js";
+
+let T = null; // the sales system: loaded when a team member signs in
+const A = new Proxy({}, { get: (_, k) => T.actions[k] }); // its actions: A.setPrice(...), A.saveClient(...)
+const loadTeam = async () => { if (!T) T = await import("./team.js"); };
 
 hooks.go = go;
 hooks.focusPlot = focusPlot;
@@ -141,25 +132,35 @@ function refresh(tables) {
 }
 const DEPS = { deals: ["deals", "plot_demand"], members: ["members", "people"] };
 
+// a quick visitor can send the form before the connection is there: the form waits for it (at most 25 seconds)
+let apiReady; const connected = new Promise((res) => { apiReady = res; });
+// the request does not arrive, or the network is slow: the visitor can send the same details on WhatsApp, so no one is lost
+function bookHelp(text, a, at) {
+  const m = siteModel(), msg = [["Name", a.p_name], ["Phone", a.p_phone], ["Block", a.p_blocks.join(", ")], ["Plot", a.p_plot_id], ["Best time to call", a.p_best_time], ["Details", a.p_message]].filter((r) => r[1]).map((r) => r.join(": "));
+  S.bookHelp = { text, at, link: waHref(m.whatsapp || m.phone, m.company, ["please call me.", ...msg].join("\n")) }; render();
+  const o = document.querySelector(".oops"); if (o) o.scrollIntoView({ block: "nearest" });
+}
 let unsub = null;
 async function startSession() {
   if (unsub) { unsub(); unsub = null; }
-  S.user = await S.api.getUser();
+  const user = await S.api.getUser(), who = user ? user.id || user.email : null;
+  const other = S._who !== undefined && S._who !== who; // another person; not only the first answer to "who is here?"
+  S._who = who; S.user = user;
   S.me = null;
   S.loaded = false;
   S._lastAct = null;
-  S.draft = {}; // typed text never carries over to the next person
+  if (other) { S.draft = {}; S.sitePlot = null; S.siteSent = false; } // typed text and an open plot never carry over to the next person
   S.ui = {};
   S.salesQ = "";
   S.salesAgent = "all";
   S.plots = {}; S.clients = {}; S.deals = []; S.requests = []; S.activity = []; S.members = []; S.owners = {};
   S.documents = []; S.events = []; S.fileUrls = {}; S.calAgent = "all"; S.downloadRequests = [];
-  closeViewer();
-  S.account = null; S.myLeads = []; S.leads = []; S.siteSent = false; S.sitePlot = null;
+  if (T) T.closeViewer();
+  S.account = null; S.myLeads = []; S.leads = [];
   if (S.user) {
     try { S.me = await S.api.rpc("me"); } catch (e) { S.bootErr = e.message; }
     if (S.me) {
-      await refresh(TABLES);
+      await Promise.all([loadTeam(), refresh(TABLES)]);
       unsub = S.api.subscribe((t) => refresh(t === "*" ? TABLES : DEPS[t] || [t]), (st) => { S.live = st; renderHeader(); });
     } else {
       // a client: the website account and their own enquiries
@@ -192,7 +193,7 @@ function renderHeader() {
   if (!S.me || S.area === "site") { bar.hidden = true; $("#tabs").hidden = true; return; }
   bar.hidden = false;
   const pend = S.requests.filter((r) => r.status === "pending").length + (isAdmin() ? S.downloadRequests.filter((r) => r.status === "pending").length + S.leads.filter((l) => l.status === "new").length : 0);
-  const due = dueCount();
+  const due = T.dueCount();
   const tabs = [["map", "Map"], ["sales", isAdmin() ? "Sales" : "My sales"], ["calendar", "Calendar" + (due ? ` <b class="badge">${due}</b>` : "")]];
   if (isAdmin()) tabs.push(["approvals", "Approvals" + (pend ? ` <b class="badge">${pend}</b>` : "")], ["team", "Team"]);
   else if (pend) tabs[1][1] += ` <b class="badge">${pend}</b>`;
@@ -214,29 +215,57 @@ function renderHeader() {
   $("#who").innerHTML = `<a class="webbtn" href="#home" title="Open the WH Ventures website">${logo()}<span>Website</span></a><span class="sync">${live}</span><span class="me"><span class="av sm" style="background:${S.me.color}">${esc((S.me.full_name || S.me.email)[0].toUpperCase())}</span><span class="mename">${esc(S.me.full_name || S.me.email)}<small>${S.me.role === "admin" ? "Admin" : "Sales agent"}</small></span></span>${S.mode === "artifact" ? "" : `<button class="out" data-act="${S.mode === "demo" ? "switchUser" : "signOut"}">${S.mode === "demo" ? "Switch person" : "Sign out"}</button>`}`;
 }
 
+// the fonts of the sales system (the public pages bring their own, so a visitor's browser asks nobody else for a font)
+function teamFonts() {
+  if (document.getElementById("teamfonts")) return;
+  const l = document.createElement("link"); l.id = "teamfonts"; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
+  document.head.append(l);
+}
+// the home page shows at once, before the plan and the session are loaded; not for a signed-in team member (they go to the sales system)
+const homeFirst = () => S.sitePage === "home" && !document.documentElement.classList.contains("app");
+function drawHome(app) {
+  app.removeAttribute("role"); document.body.dataset.tab = "site";
+  renderHome(app, siteModel());
+  for (const id in S.draft) { const el = document.getElementById(id); if (el && "value" in el && el.value !== S.draft[id]) el.value = S.draft[id]; }
+}
+
+const START = `<div class="bootscreen"><div class="bootlogo">${logo()}</div><span>One moment</span></div>`;
 function render() {
   const app = $("#app");
+  if ((S.booting || !G.geo) && homeFirst()) {
+    if (S.mapOpen && G.geo && document.querySelector(".xmaplayer")) return renderLayer(); // a quick visitor opened the plan before the session is ready
+    return drawHome(app);
+  }
   if (S.booting || !G.geo) {
-    // the first screen has the same dark teal as the 3D home, so the opening is one smooth start
-    app.innerHTML = `<div class="bootscreen"><div class="bootlogo">${logo()}</div><span>${S.bootErr ? esc(S.bootErr) : "DHA Margalla Orchard · Loading the official master plan"}</span></div>`;
+    app.innerHTML = S.bootErr ? START.replace("One moment", esc(S.bootErr)) : START;
     return;
   }
-  document.title = S.area === "site" ? (typeof __SITE_TITLE__ === "string" ? __SITE_TITLE__ : "WH Ventures · Plots in DHA Margalla Orchard") : "Orchard Sales";
+  document.documentElement.classList.remove("app");
+  const site = S.area === "site" || !S.me;
+  document.title = site ? (typeof __SITE_TITLE__ === "string" ? __SITE_TITLE__ : "WH Ventures · Plots in DHA Margalla Orchard") : "Orchard Sales";
   renderHeader();
-  document.body.dataset.tab = S.area === "site" ? "site" : S.tab;
+  // while the numbered plan is open over the home page, only it changes: draw only it
+  if (site && S.mapOpen && isHome() && document.querySelector(".xmaplayer")) { renderLayer(); return; }
+  if (site && isHome()) return drawHome(app);
+  unmountHome();
+  if (site) app.removeAttribute("role");
+  else {
+    if (!T) { app.innerHTML = START; loadTeam().then(render); return; }
+    app.setAttribute("role", "main"); teamFonts();
+  }
+  document.body.dataset.tab = site ? "site" : S.tab;
   const ae = document.activeElement;
   const focusId = ae && ae.id && app.contains(ae) ? ae.id : null;
   const caret = focusId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null;
   const keepScroll = [...app.querySelectorAll(".scroll,.page")].map((e) => e.scrollTop);
   resetLift();
-  // while the zoom view is open on the home page, only it changes: draw only it
-  if (S.area === "site" && S.mapOpen && ["home", "book"].includes(S.sitePage) && document.querySelector(".xmaplayer")) { renderLayer(); return; }
-  if (S.area === "site" || !S.me) app.innerHTML = sitePage();
-  else if (S.tab === "sales") app.innerHTML = salesPage();
-  else if (S.tab === "calendar") app.innerHTML = calendarPage();
-  else if (S.tab === "approvals" && isAdmin()) app.innerHTML = approvalsPage();
-  else if (S.tab === "team" && isAdmin()) app.innerHTML = teamPage();
-  else { S.tab = "map"; app.innerHTML = S.view === "block" && S.block ? blockView() : allView(); }
+  if (site) app.innerHTML = sitePage();
+  else if (S.tab === "sales") app.innerHTML = T.salesPage();
+  else if (S.tab === "calendar") app.innerHTML = T.calendarPage();
+  else if (S.tab === "approvals" && isAdmin()) app.innerHTML = T.approvalsPage();
+  else if (S.tab === "team" && isAdmin()) app.innerHTML = T.teamPage();
+  else { S.tab = "map"; app.innerHTML = S.view === "block" && S.block ? T.blockView() : T.allView(); }
   const wrap = app.querySelector(".mapwrap");
   if (wrap) attachMap(wrap);
   for (const id in S.draft) { const el = document.getElementById(id); if (el && "value" in el && el.value !== S.draft[id]) el.value = S.draft[id]; }
@@ -245,13 +274,7 @@ function render() {
   [...app.querySelectorAll(".scroll,.page")].forEach((e, i) => { if (keepScroll[i] != null && !S._resetScroll) e.scrollTop = keepScroll[i]; });
   S._resetScroll = false;
   fillThumbs();
-  refreshViewerBar();
-  calendarAfterRender();
-  if (S.area === "site" || !S.me) {
-    siteAfterRender();
-    if (S._startTour && document.querySelector(".explore")) { S._startTour = false; document.querySelector(".explore").scrollIntoView({ block: "center" }); setTimeout(startTour, 400); }
-    else resumeTour();
-  } else stopExperience();
+  if (T) { T.refreshViewerBar(); T.calendarAfterRender(); }
   if (S._focusFind) { S._focusFind = false; const q = $("#q"); if (q) q.focus(); }
 }
 // photos of documents: the address of each file is asked once, then kept
@@ -284,14 +307,13 @@ function setTab(t) {
 window.addEventListener("hashchange", () => {
   if (S._hashLock) { S._hashLock = false; return; }
   const h = location.hash.slice(1);
-  if (tourOn()) stopTour(false);
   if (SITE_PAGES.includes(h) || !S.me) {
-    const was = S.sitePage;
-    if (S.mapOpen) leaveMap(); // a link from the plot map (for example "Book a call") leaves it
+    const here = S.area === "site" && isHome();
+    if (S.mapOpen) leaveMap(); // a link from the plan (for example "Book a call") leaves it
     S.area = "site"; S.sitePage = SITE_PAGES.includes(h) ? sitePageFor(h) : "home"; S.ui = {};
-    // "Book a call" stays on the home page and moves down to the form; other pages open at the top
-    if (!(S.sitePage === "book" && ["home", "book"].includes(was))) window.scrollTo(0, 0);
-    render(); return;
+    render();
+    if (isHome()) toSection(SITE_PAGES.includes(h) || !here ? h : "home"); else window.scrollTo(0, 0);
+    return;
   }
   S.area = "app"; fromHash();
 });
@@ -305,18 +327,10 @@ const selIds = () => [...S.sel].filter((id) => G.geo.plots[id] && G.geo.plots[id
 
 document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("bkmore")) S.bookMore = e.target.open; }, true); // the optional questions stay open after a tap on a chip
 document.addEventListener("click", async (e) => {
-  if (e.target.closest(".explore [data-sblock]")) {
-    // the block map: the first tap shows a block and adds it to the call; a tap on the shown block removes it
-    const b = e.target.closest("[data-sblock]").dataset.sblock;
-    if (S.siteFocus === b && S.siteBlocks.has(b)) S.siteBlocks.delete(b); else S.siteBlocks.add(b);
-    S.siteFocus = b; S.siteSent = false;
-    return render();
-  }
-  const t = e.target.closest("button,[data-agent],[data-calslot],a[data-act],a[data-siteplot],a[data-planblock]");
+  const t = e.target.closest("button,[data-agent],[data-calslot],a[data-act],a[data-siteplot]");
   if (!t || t.closest("svg")) return;
   const d = t.dataset;
-  if (d.planblock) { S.planBlock = d.planblock; return; } // the link opens the plot map on that block
-  if (d.planzoom) return siteZoomBlock(d.planzoom);
+  if (d.mapopen && !isHome()) { location.hash = "plan"; return; } // on the home page src/home.js opens the plan
   if (d.tab) return setTab(d.tab);
   if (d.nav === "all") return go("all");
   if (d.nav === "block") return go("block", d.b);
@@ -352,11 +366,11 @@ document.addEventListener("click", async (e) => {
   if (d.opendeal) { const x = S.deals.find((y) => y.id === d.opendeal); if (x) { focusPlot(x.plot_id); S.ui.dealOpen = x.id; render(); } return; }
   if (d.stage && t.classList.contains("stephead")) { S.ui.stageOpen = d.stage; return render(); }
   if (d.setstage) { S.ui.stageOpen = d.setstage; return A.updateDeal(d.deal, d.setstage, {}); }
-  if (d.opendoc) return openViewer(d.opendoc);
+  if (d.opendoc) return T.openViewer(d.opendoc);
   if (d.askdeldoc) return ui({ delDoc: d.askdeldoc });
   if (d.deldoc) { S.ui.delDoc = null; return A.deleteDocument(d.deldoc); }
   if (d.calview) { S.calView = d.calview; S._calJump = true; S.ui = {}; return render(); }
-  if (d.calgo) { calStep(d.calgo); S._calJump = true; return render(); }
+  if (d.calgo) { T.calStep(d.calgo); S._calJump = true; return render(); }
   if (d.calday) { S.calDate = d.calday; S.calView = "day"; S._calJump = true; S.ui = {}; return render(); }
   if (d.calnew != null && t.tagName === "BUTTON") {
     const ev = d.calnew.startsWith("e:") ? d.calnew.slice(2) : null;
@@ -364,20 +378,15 @@ document.addEventListener("click", async (e) => {
     render(); return focusSoon("ev_t");
   }
   if (d.calitem) return ui({ calItem: d.calitem, delEvent: null });
-  if (d.calslot && t === e.target) { S.ui = { eventOpen: slotFromClick(t, e) }; render(); return focusSoon("ev_t"); }
+  if (d.calslot && t === e.target) { S.ui = { eventOpen: T.slotFromClick(t, e) }; render(); return focusSoon("ev_t"); }
   if (d.evdone) { const ev = S.events.find((x) => x.id === d.evdone); return ev && A.saveEvent(ev.id, { ...ev, done: !ev.done }); }
   if (d.askdelevent) return ui({ delEvent: d.askdelevent });
   if (d.delevent) { S.ui = {}; return A.deleteEvent(d.delevent); }
   if (d.dlapprove) return A.decideDownload(d.dlapprove, true);
   if (d.dlreject) return A.decideDownload(d.dlreject, false);
-  if (d.siteplot) { siteFocus(d.siteplot); return; }
-  if (d.sizepick) { S.sizePick = d.sizepick; return render(); }
+  if (d.siteplot) { S._openPlot = d.siteplot; return; } // the link (#plan) opens the plan at this plot
   if (d.bookans) { const [k, v] = d.bookans.split(":"); S.bookAns = { ...(S.bookAns || {}), [k]: v }; return render(); }
-  if (d.herostep) return heroJump(Number(d.herostep));
-  if (d.togglesblock) { const b = d.togglesblock; if (S.siteBlocks.has(b)) S.siteBlocks.delete(b); else S.siteBlocks.add(b); S.siteFocus = b; S.siteSent = false; return render(); }
-  if (d.outlookblock) { S.inv = { ...S.inv, block: d.outlookblock, price: null }; location.hash = "outlook"; return; }
-  if (d.invblock) { S.inv = { ...S.inv, block: d.invblock, price: null }; return render(); }
-  if (d.invn) { S.inv = { ...S.inv, n: Math.min(10, Math.max(1, S.inv.n + Number(d.invn))) }; return render(); }
+  if (d.togglesblock) { const b = d.togglesblock; if (S.siteBlocks.has(b)) S.siteBlocks.delete(b); else S.siteBlocks.add(b); S.siteSent = false; return render(); }
   if (d.booktime != null && t.closest("#bookForm")) { S.bookTime = d.booktime; return render(); }
   if (d.acblock) { const cur = new Set(S.ui.acInterests || (S.account && S.account.interests) || []); if (cur.has(d.acblock)) cur.delete(d.acblock); else cur.add(d.acblock); S.ui.acInterests = [...cur]; return render(); }
   if (d.saveplot) {
@@ -429,24 +438,16 @@ document.addEventListener("click", async (e) => {
     case "cancelMember": ui({ memberEdit: null, memberRole: null }); break;
     case "keepDoc": ui({ delDoc: null }); break;
     case "loadInvestors": try { S.investors = (await S.api.rpc("investor_list")) || []; render(); } catch (err) { toast(err.message, "err"); } break;
-    case "exportInvestors": try { await S.api.saveBlob("investor-list-" + new Date().toISOString().slice(0, 10) + ".csv", new Blob(["\ufeff" + investorsCsv(S.investors || [])], { type: "text/csv" })); } catch (err) { toast(err.message || "The file was not saved.", "err"); } break;
-    case "tour": {
-      if (tourOn()) { stopTour(); break; }
-      const ex = document.querySelector(".explore");
-      if (!ex) { S._startTour = true; location.hash = "blocks"; break; }
-      ex.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-      setTimeout(startTour, 500);
-      break;
-    }
+    case "exportInvestors": try { await S.api.saveBlob("investor-list-" + new Date().toISOString().slice(0, 10) + ".csv", new Blob(["\ufeff" + T.investorsCsv(S.investors || [])], { type: "text/csv" })); } catch (err) { toast(err.message || "The file was not saved.", "err"); } break;
     case "mapClose": closeMap(); break;
     case "toApp": S.area = "app"; setHash(S.plot ? "plot-" + S.plot : S.block ? "block-" + S.block : ""); S._resetScroll = true; render(); break;
     case "siteAgain": S.siteSent = false; render(); break;
     case "closePlot": S.sitePlot = null; render(); break;
-    case "askPlot": S.siteSent = false; if (d.block) S.siteBlocks.add(d.block); break;
+    case "askPlot": S.siteSent = false; if (d.block) S.siteBlocks.add(d.block); if (!S.mapOpen) render(); break;
     case "cancelEvent": clearDraft("ev_t", "ev_d", "ev_h", "ev_e", "ev_p", "ev_n"); ui({ eventOpen: null }); break;
     case "calClose": ui({ calItem: null, delEvent: null }); break;
-    case "closeViewer": closeViewer(); break;
-    case "dlAsk": case "dlNow": case "dlUse": viewerAction(d.act, d); break;
+    case "closeViewer": T.closeViewer(); break;
+    case "dlAsk": case "dlNow": case "dlUse": T.viewerAction(d.act, d); break;
   }
 });
 
@@ -455,18 +456,14 @@ document.addEventListener("input", (e) => {
   if (!el.id || el.type === "file") return;
   S.draft[el.id] = el.value;
   if (el.id === "salesQ") { S.salesQ = el.value; render(); }
-  if (el.id === "budgetRange") { S.budget = Number(el.value); updateBudgetDom(); }
-  if (el.id === "invPrice") { S.inv = { ...S.inv, price: Number(el.value) }; updateOutlookDom(); }
-  if (el.id === "bk_phone" && document.getElementById("bk_same") && document.getElementById("bk_same").checked) { const w = document.getElementById("bk_wa"); w.value = el.value; S.draft.bk_wa = el.value; }
 });
 document.addEventListener("change", (e) => {
   const el = e.target;
   if (el.id && el.type !== "file") S.draft[el.id] = el.value;
   if (el.id === "cpick") syncClientPick();
-  if (el.id === "bk_same" && el.checked) { const w = document.getElementById("bk_wa"); w.value = val("bk_phone"); S.draft.bk_wa = w.value; }
   if (el.id === "salesAgent") { S.salesAgent = el.value; render(); }
   if (el.id === "calAgent") { S.calAgent = el.value; render(); }
-  if (el.type === "file" && el.dataset.upkind) uploadDoc(el).then(() => refresh(["documents"]));
+  if (el.type === "file" && el.dataset.upkind) T.uploadDoc(el).then(() => refresh(["documents"]));
   if (el.dataset && el.dataset.perm) {
     const m = S.members.find((x) => x.id === el.dataset.mid);
     if (m) A.saveMember(m.id, { email: m.email, name: m.full_name, phone: m.phone, role: m.role, active: m.active, perms: { [el.dataset.perm]: el.checked } });
@@ -480,7 +477,7 @@ document.addEventListener("submit", async (e) => {
     case "searchForm": {
       const b = val("qb"), n = val("q").replace(/[^0-9]/g, "");
       S.findBlock = b;
-      if (!n) return toast("Type a plot number");
+      if (!n) return S.area === "site" ? siteZoomBlock(b) : toast("Type a plot number");
       const v = b + "-" + parseInt(n, 10);
       if (!G.geo.plots[v]) return toast("No plot " + v + " on the map. Check the number.", "err");
       clearDraft("q");
@@ -513,17 +510,23 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     case "bookForm": {
-      const blocks = [...S.siteBlocks].sort();
+      if (S.bookBusy) return;
+      const at = e.submitter && e.submitter.closest(".bkmore") ? "more" : "top", a = { p_name: val("bk_name").trim(), p_phone: val("bk_phone").trim(), p_whatsapp: val("bk_wa"), p_email: val("bk_email"), p_blocks: [...S.siteBlocks].sort(),
+        p_best_time: S.bookTime || "", p_message: [bookSummary(S.bookAns || {}), val("bk_msg")].filter(Boolean).join(" · "), p_opt_in: !!(document.getElementById("bk_optin") || {}).checked,
+        p_source: adSource(), p_plot_id: S.sitePlot || null, p_website: val("bk_web") };
+      S.bookBusy = true; S.bookHelp = null; render();
+      const slow = setTimeout(() => bookHelp("The connection is slow. You can also send your details on WhatsApp.", a, at), 9000);
       try {
-        await S.api.rpc("book_call", { p_name: val("bk_name"), p_phone: val("bk_phone"), p_whatsapp: val("bk_wa"), p_email: val("bk_email"), p_blocks: blocks,
-          p_best_time: S.bookTime || "", p_message: [bookSummary(), val("bk_msg")].filter(Boolean).join(" · "), p_opt_in: !!(document.getElementById("bk_optin") || {}).checked,
-          p_source: adSource(), p_plot_id: S.sitePlot || null, p_website: val("bk_web") });
-        S.siteSent = { name: val("bk_name"), phone: val("bk_phone"), time: S.bookTime, blocks };
-        S.bookMore = false; S.bookAns = {};
+        if (!S.api) await Promise.race([connected, new Promise((res) => setTimeout(res, 25000))]);
+        if (!S.api) throw new Error("fetch");
+        await S.api.rpc("book_call", a);
+        S.siteSent = { name: a.p_name, phone: a.p_phone, time: S.bookTime, blocks: a.p_blocks };
+        S.bookMore = false; S.bookAns = {}; S.bookHelp = null; S.bookBusy = false;
         clearDraft("bk_name", "bk_phone", "bk_wa", "bk_email", "bk_msg");
         if (S.user && !S.me) await refresh(["leads"]); else render();
-        const f2 = document.querySelector(".formcard"); if (f2) f2.scrollIntoView({ block: "center" });
-      } catch (e) { toast(e.message || "The request did not send. Try again.", "err"); }
+        const f2 = document.querySelector(".formcard .sent h3"); if (f2) { f2.tabIndex = -1; f2.focus({ preventScroll: true }); f2.closest(".formcard").scrollIntoView({ block: "center" }); }
+      } catch (err) { S.bookBusy = false; if (!S.siteSent) bookHelp(/fetch|network|load failed|timeout/i.test(err.message || "fetch") ? "Your request did not arrive. Try again, or send it on WhatsApp." : err.message, a, at); }
+      finally { clearTimeout(slow); }
       return;
     }
     case "leadNoteForm": { const r = await A.updateLead(f.dataset.id, "contacted", val("ln_" + f.dataset.id)); if (r && r.ok) clearDraft("ln_" + f.dataset.id); return; }
@@ -573,7 +576,7 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     case "rejectForm": { const r = await A.decide(f.dataset.id, false, val("rr")); if (r && r.ok) { clearDraft("rr"); S.ui.rejectFor = null; render(); } return; }
-    case "dlForm": return sendDownloadRequest(val("dl_reason"));
+    case "dlForm": return T.sendDownloadRequest(val("dl_reason"));
     case "stageForm": {
       const fields = {};
       f.querySelectorAll("[data-f]").forEach((i) => { fields[i.dataset.f] = i.dataset.f === "token_amount" ? i.value.replace(/[^0-9]/g, "") : i.value; });
@@ -591,7 +594,7 @@ document.addEventListener("submit", async (e) => {
     case "memberForm": {
       const role = S.ui.memberRole || (f.dataset.id ? (S.members.find((m) => m.id === f.dataset.id) || {}).role : "agent") || "agent";
       const perms = {};
-      if (role === "agent") for (const [k] of PERMS) { const c = document.getElementById("mp_" + k); if (c) perms[k] = c.checked; }
+      if (role === "agent") for (const [k] of T.PERMS) { const c = document.getElementById("mp_" + k); if (c) perms[k] = c.checked; }
       const old = S.members.find((m) => m.id === f.dataset.id);
       const r = await A.saveMember(f.dataset.id || null, { email: val("me_e"), name: val("me_n"), phone: val("me_p"), role, active: old ? old.active : true, perms });
       if (r && r.ok) { S.ui.memberEdit = null; S.ui.memberRole = null; render(); }
@@ -600,7 +603,8 @@ document.addEventListener("submit", async (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && viewerOpen()) { closeViewer(); return; }
+  if (!T) return;
+  if (e.key === "Escape" && T && T.viewerOpen()) { T.closeViewer(); return; }
   if (e.key !== "Escape" || S.tab !== "map") return;
   if (S.plot) go("block", S.block);
   else if (S.view === "block") go("all");
@@ -610,18 +614,21 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 // ---------------------------------------------------------------- start
 (async function boot() {
+  { const h = decodeURIComponent(location.hash.slice(1)); if (SITE_PAGES.includes(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
   render();
+  if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (h !== "plan") document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
   try {
-    const r = await fetch("plotdata.json");
+    const r = await fetch("plotdata.json", { priority: "low" });
     G.raw = await r.json();
     G.world = [0, 0, G.raw.w, G.raw.h];
     G.geo = buildGeo(G.raw, {});
+    geoReady(); planReady();
   } catch (e) {
     S.bootErr = "The layout plan did not load. Reload the page to try again.";
     return render();
   }
   try {
-    S.api = await createApi();
+    S.api = await createApi(); apiReady();
     S.mode = S.api.mode;
     S.api.onSettings = () => { if (S.area === "site" && S.sitePage === "signin") render(); };
     document.body.classList.toggle("demo", S.mode === "demo");

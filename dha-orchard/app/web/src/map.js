@@ -84,7 +84,7 @@ function plotCls(p, mode) {
 }
 export function mapSVG(mode) {
   const geo = G.geo, blk = S.block, W = G.world[2], H = G.world[3];
-  let s = `<rect x="${-W}" y="${-H}" width="${W * 3}" height="${H * 3}" style="fill:${siteMode() && S.mapOpen ? "#061414" : "var(--ground)"}"/>`;
+  let s = `<rect x="${-W}" y="${-H}" width="${W * 3}" height="${H * 3}" style="fill:${siteMode() && S.mapOpen ? "#F3F5F5" : "var(--ground)"}"/>`;
   const hulls = Object.values(geo.blocks).flatMap((b) => b.hull).map((h) => ptsStr(h));
   s += `<defs><clipPath id="bclip-${mode}">${hulls.map((h) => `<polygon points="${h}"/>`).join("")}</clipPath></defs>`;
   // flown into from the 3D home: the whole plan picture, as the 3D shows it (no cut-out: it also draws faster)
@@ -110,7 +110,7 @@ export function mapSVG(mode) {
       const hi = st || selId() === p.id || S.sel.has(p.id);
       if (p.num != null && !hi) lab += pnText(p, false, false);
       s += `<polygon class="${cls}" data-p="${p.id}" points="${ptsStr(p.pts)}"/>`;
-      if (hi) labOn += pnText(p, !!st, selId() === p.id);
+      if (hi) labOn += pnText(p, !!st || (siteMode() && selId() === p.id), selId() === p.id);
     }
   }
   s += `<g class="labels">${lab}</g><g class="labels-on">${labOn}</g>`;

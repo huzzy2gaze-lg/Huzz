@@ -37,7 +37,7 @@ The same codebase holds the internal sales system ("Orchard Sales") for the admi
 
 ## Capabilities and Constraints
 
-- Public website: a 3D master plan (three.js) as the home page; tap a block to fly into the numbered official plan; block cards with asking prices (dated) and the team's outlook; rendered videos and pictures of a home on a plot; timeline; how buying works; questions; a 4-step booking form; static pages for Block A, B, C and a buying guide; privacy policy.
+- Public website: the home page is a flight over the real land (Blender pictures on live 3D terrain, `src/land.js`): the scheme, the site film, where it is with road distances, the plot finder, prices of Blocks A, B and C with the team's outlook, DHA's own price in Margalla Enclave, the plot sizes to scale, who does what, the plot that becomes a home (illustration), dates, steps, questions and the booking form. A tap on a block opens the official numbered plan. Client accounts, block pages and a buying guide for search engines.
 - Phones first: tap-to-call, a fixed Call / WhatsApp / Book a call bar.
 - All site facts live in `dha-orchard/app/web/src/content.js`; the static pages, structured data and `llms.txt` are built from the same file.
 - Copy follows ASD-STE100 (Simplified Technical English): short sentences, simple words.
@@ -55,7 +55,7 @@ The same codebase holds the internal sales system ("Orchard Sales") for the admi
 
 - The official FGEHA layout plan and the traced plot geometry (`public/plan.webp`, `public/plan-site.webp`, `public/plotdata.json`).
 - Dated facts: FGEHA progress (50% development, October 2026), DHA Margalla Enclave published prices (March 2025 to September 2026), market asking prices (October 2026).
-- Rendered home videos and pictures made in Blender (`public/renders/`); they are illustrations, not DHA or FGEHA designs.
+- Blender pictures of the land (`public/land/`) and of a home on a 1 Kanal plot (`public/home/`), and the team's own site film (`public/site/`). The home is an illustration, not a DHA or FGEHA design.
 - **Absent, never to be fabricated:** customer reviews, testimonials, ratings, sales counts, awards, guaranteed returns.
 
 ## Product Principles

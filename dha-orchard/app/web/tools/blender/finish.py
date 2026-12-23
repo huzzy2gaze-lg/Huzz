@@ -39,18 +39,36 @@ def sky(d, clouds=True):
         lit = hz * .55 + np.float32(ST.get('cloud', (1.0, .72, .50))) * hz.mean(-1, keepdims=True) * (.75 + 1.3 * np.clip(cs, 0, 1)[..., None] ** 3); c = c + (lit - c) * (den * .62)[..., None]
     return c, hz, cs
 
-ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
+PANO = opt('pano')                                                                 # --pano bottom,top (degrees): a strip of the sky all around, the middle looks north, west is on the left (for the live scene)
+if PANO:
+    e0, e1 = map(float, PANO.split(',')); w = int(opt('w', 2048)); h = round(w * (e1 - e0) / 360); al = np.zeros((h, w, 1), np.float32); a_, e_ = np.meshgrid(((np.arange(w) + .5) / w - .5) * 2 * np.pi, np.radians(e1 - (np.arange(h) + .5) / h * (e1 - e0)))
+    d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1).astype(np.float32); rgb = np.zeros((h, w, 3), np.float32); pos = rgb
+else:
+    ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
 rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0)
 if opt('ortho'): full = rgb; dist = None
+elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
     v = V['views'][opt('view', 'hero-w')]; p, q = np.array(v['pos'], float), np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)
     b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
     d = f + ((X * 2 - 1) * v['tx'])[..., None] * r + ((1 - 2 * Y) * v['ty'])[..., None] * u; d = (d / np.linalg.norm(d, axis=-1, keepdims=True)).astype(np.float32)
     bg, hz, cs = sky(d); cam = np.array([p[0] * M, -p[2] * M, p[1] * M]); has = al[..., 0] > .02
-    dist = np.where(has, np.linalg.norm(pos - cam, axis=-1), 0); h0, h1 = cam[2] / EX, np.where(has, pos[..., 2] / EX, 0)          # true heights above the scheme
+    lost = has & ((np.abs(pos).sum(-1) < 1e-3) | (al[..., 0] < .995)); ok_ = has & ~lost; dist = np.where(ok_, np.linalg.norm(pos - cam, axis=-1), 0).astype(np.float32); pz = np.where(ok_, pos[..., 2], 0).astype(np.float32)
+    for _ in range(4):                                                             # pixels on an edge have no exact place: they take the distance of the land beside them
+        need = lost & (dist == 0)
+        if not need.any(): break
+        dd, zz = cv2.dilate(dist, np.ones((3, 3), np.uint8)), cv2.dilate(pz, np.ones((3, 3), np.uint8)); dist = np.where(need, dd, dist); pz = np.where(need, zz, pz)
+    h0, h1 = cam[2] / EX, np.where(has, pz / EX, 0)                                 # true heights above the scheme
     H = ST.get('scale', 900.); g = lambda z: np.exp(-np.maximum(z, -60) / H); dz = h1 - h0; mean = np.where(np.abs(dz) > 1, H * (g(h0) - g(h1)) / np.where(np.abs(dz) > 1, dz, 1), g((h0 + h1) / 2))
-    tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
-    land = rgb / np.maximum(al, 1e-3); land = land * T + air * (1 - T); full = land * al + bg * (1 - al)
+    tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
+    land = rgb / np.maximum(al, 1e-3)
+    if V.get('plain') is not None:                                                 # the land model ends about 21 km out: the plain goes on to the horizon, in the colour of its last kilometres
+        zp = V['plain'] * M; edge = has & (al[..., 0] > .98) & (pos[..., 2] < 330) & (dist > 17000); dn = np.maximum(-d[..., 1], 1e-4); t_ = (cam[2] - zp) / dn; on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > zp)
+        if edge.sum() > 400 and on.any():
+            c0 = np.median(land[edge], 0); wx, wy = cam[0] + d[..., 0] * t_, cam[1] - d[..., 2] * t_; tone = (.45 + 1.1 * fbm(np.clip(wx, -4e5, 4e5) / 1900 + 311, np.clip(wy, -4e5, 4e5) / 1900 + 97, 41, 4))[..., None].astype(np.float32); hp = zp / EX
+            mp = H * (g(hp) - g(h0)) / max(cam[2] / EX - hp, 1); tp = np.exp(-(np.minimum(t_, 6e5) * mp / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.)); pl = c0 * tone * tp + air * (1 - tp)
+            k_ = np.clip(-d[..., 1] / .006, 0, 1)[..., None]; bg = np.where(on[..., None], bg + (pl - bg) * k_, bg)
+    land = land * T + air * (1 - T); full = land * al + bg * (1 - al)
     disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
     if ST['night'] > 0:                                                            # the lamp heads: small warm lights, hidden behind hills and houses
         D = np.load(LAND + '/lamps.npz'); L = D['p']; P3 = np.stack([L[:, 0], D['y'] + L[:, 2] / M * 1.0, L[:, 1]], 1) - p; zc = P3 @ f; ok = zc > .05; sx, sy = (P3 @ r)[ok] / zc[ok] / v['tx'], (P3 @ u)[ok] / zc[ok] / v['ty']; zc = zc[ok]; inn = (np.abs(sx) < 1) & (np.abs(sy) < 1); sx, sy, zc = sx[inn], sy[inn], zc[inn]; st = L[ok][inn][:, 3]; ins = D['scheme'][ok][inn]
@@ -62,7 +80,9 @@ hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = 
 cfg = ocio.Config.CreateFromFile('/usr/local/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio'); t = ocio.DisplayViewTransform(src='Linear Rec.709', display='sRGB', view='AgX')
 lv = ocio.LegacyViewingPipeline(); lv.setDisplayViewTransform(t); lv.setLooksOverrideEnabled(True); lv.setLooksOverride(ST.get('look', 'AgX - Medium High Contrast')); pr = lv.getProcessor(cfg).getDefaultCPUProcessor()
 o = np.ascontiguousarray(img.astype(np.float32)); pr.applyRGB(o); o = np.clip(o, 0, 1)
-sat = ST.get('sat', 1.08); l = (o @ np.float32([.2126, .7152, .0722]))[..., None]; o = np.clip(l + (o - l) * sat, 0, 1)
+# the grade: a soft S curve around a pivot, a little more colour, cool shade and warm light (split tone)
+k_, pv = ST.get('contrast', 1.18), ST.get('pivot', .44); l = (o @ np.float32([.2126, .7152, .0722]))[..., None]; l2 = np.clip(np.where(l < pv, pv * (l / pv) ** k_, 1 - (1 - pv) * ((1 - l) / (1 - pv)) ** k_), 0, 1); o = o * (l2 / np.maximum(l, 1e-4)); l = l2
+sat = ST.get('sat', 1.14); o = l + (o - l) * sat; sh, hl = np.float32(ST.get('shadow_tint', (-.012, .004, .010))), np.float32(ST.get('light_tint', (.014, .004, -.016))); o = np.clip(o + sh * (1 - l) ** 2 * 1.2 + hl * l ** 1.5, 0, 1)
 W = int(opt('w', w)); o = cv2.resize(o, (W, round(h * W / w)), interpolation=cv2.INTER_AREA) if W < w else o
 o8 = np.clip(o * 255 + np.random.default_rng(1).uniform(-.5, .5, o.shape) + .0, 0, 255).round().astype(np.uint8)[..., ::-1]     # a little dither: no bands in the sky
 q = int(opt('q', 90)); cv2.imwrite(OUT, o8, [cv2.IMWRITE_JPEG_QUALITY, q] if OUT.endswith('jpg') else [cv2.IMWRITE_WEBP_QUALITY, q] if OUT.endswith('webp') else []); print(OUT, o8.shape, os.path.getsize(OUT) // 1024, 'KB', 'mean', o8.mean(axis=(0, 1)).round(1))

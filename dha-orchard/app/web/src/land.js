@@ -1,0 +1,240 @@
+// The live land of the home page: pictures of the real land (made in Blender Cycles) lie on light, live geometry.
+// At a pose the canvas shows exactly the picture. Between two poses the camera flies through real 3D and the shader goes
+// from one picture to the next. The page uses only makeLand(); what the functions do stands next to them.
+// The files come from tools/blender/web_data.py (public/land). Tests: tests/land/. Colours and air: src/land-shaders.js.
+import { pose, between, rise, above, eye, matrix, shift, coverTan, spring, tween, bezier, clamp, smooth, lerp } from "./land-path.js";
+import { M, unzip, readHeights, heightAt, terrainMesh, readHouses, boxMesh, planMap, inside, plotEdges, lineBuffer, ribbon, outline, soften, blockMask } from "./land-data.js";
+import * as SH from "./land-shaders.js";
+import { program, mesh, texture, picture } from "./land-gl.js";
+
+const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
+const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
+const HAZE = { "where-w": 0.72, "where-p": 0.5 };                                  // these stills were made with thinner air (land.json `haze` wins)
+const EASE = bezier(0.77, 0, 0.175, 1), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+
+export async function makeLand(o) {
+  if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
+  const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
+  const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
+  const best = (d) => min(d || window.devicePixelRatio || 1, small ? 1.75 : 2), url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+  if (!gl || gl.isContextLost()) throw new Error("no WebGL2");
+  const stop = new AbortController(), trash = [];                                  // trash: what dispose() has to free
+  const P = Object.fromEntries(["ground", "house", "sky", "sign", "line", "ribbon", "groundDepth", "houseDepth", "diff"].map((k) => [k, program(gl, SH[(k === "diff" ? "sky" : k) + "VS"], (o.debug ? (s) => s.replace("precision", "#define SHOW\nprecision") : (s) => s)(SH[k.endsWith("Depth") ? "depthFS" : k + "FS"]))]));       // debug (tests only): shows which source each dot uses
+
+  // ---- the state
+  const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false };
+  const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
+  const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, done: null };
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
+  const groundAt = (x, z) => heightAt(tiles, x, z);
+
+  // ---- the files
+  const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
+  const loadStill = async (s, first) => {
+    if (s.state) return; s.state = "loading";
+    try {
+      const b = await picture(url(`shot-${s.name}.webp`), { signal: stop.signal, priority: first ? "high" : "auto", limit: gl.getParameter(gl.MAX_TEXTURE_SIZE) });
+      if (!first) await calm(needed(s) ? 0 : 900); if (S.dead) return b.close(); room(s);
+      const t = texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }); b.close(); Object.assign(s, t, { state: "ready" }); s.on.set(0); first ? s.on.set(1) : s.on.to(1, reduced ? 0 : FADE); wake();
+    } catch (e) { s.state = first || stop.signal.aborted ? "" : "missing"; if (first) throw e; }
+  };
+  const loadBase = async (k) => {
+    if (pics[k]) return; pics[k] = { state: "loading" };
+    try {
+      const b = await picture(url(k === "sky" ? "sky.webp" : `base-${k}.webp`), { signal: stop.signal, limit: small ? 2048 : 4096 }); await calm(900); if (S.dead) return b.close();
+      Object.assign(pics[k], texture(gl, b, { mip: k !== "sky", soft: k === "sky" ? 1 : 4 }), { state: "ready" }); b.close(); have[k].to(1, FADE); for (const a of pool) a.soft = null; wake();
+    } catch { pics[k].state = "missing"; }
+  };
+  const calm = async (ms) => { const t = performance.now(); while (S.moving && !S.dead && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 60)); }; // big pictures go to the graphics card while the camera rests
+  const needed = (s) => abs(s.i - way.x) < 1 || abs(s.i - way.goal) < 1;
+  function room(s) { // not more than 4 stills in the memory of a phone, 7 on a laptop: the one farthest away goes
+    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? 4 : 7)) return;
+    const q = on.sort((a, b) => abs(b.i - way.goal) - abs(a.i - way.goal)).find((q) => q !== s && !needed(q)); if (!q) return; gl.deleteTexture(q.t); q.t = null; q.state = ""; q.on.set(0); for (const a of pool) if (a.of === q) a.of = null;
+  }
+  let jobs = 0;
+  function feed() { // what comes next, best first; two at a time
+    if (S.dead || !ground) return; const i = round(way.goal), near = [floor(way.goal), ceil(way.goal), i + 1, i - 1], q = (k) => stills[k] && !stills[k].state && (() => loadStill(stills[k]));
+    const list = [q(near[0]), q(near[1]), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), q(i + 1), q(i - 1), !pics.near && (() => loadBase("near")), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
+    while (jobs < 2 && list.length) { jobs++; list.shift()().finally(() => { jobs--; feed(); }); }
+  }
+
+  // ---- what a still could see: a depth map from its camera, and the base as its camera sees it (small, for the soft colour correction)
+  const pool = [0, 1, 2].map(() => ({ of: null, used: 0, depth: null, soft: null }));
+  function aux(s) {
+    let a = pool.find((q) => q.of === s); if (!a) { a = pool.slice().sort((m, n) => m.used - n.used)[0]; a.of = s; a.depth = a.soft = null; } a.used = S.frames;
+    if (!a.t) {
+      const v = s.v, r = v.tx / v.ty, area = small ? 7e5 : 1.1e6; a.w = round(Math.sqrt(area * r)); a.h = round(a.w / r); a.t = texture(gl, { w: a.w, h: a.h, format: gl.DEPTH_COMPONENT24 }).t; a.f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, a.t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      a.vw = r > 1 ? 256 : round(256 * r); a.vh = round(a.vw / r); a.v = texture(gl, { w: a.vw, h: a.vh }, { mip: true }).t; a.d = texture(gl, { w: a.vw, h: a.vh * 2 }, { mip: true }).t; a.g = gl.createFramebuffer(); a.e = gl.createFramebuffer(); a.r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, a.r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, a.vw, a.vh);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.g); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a.v, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, a.r);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.e); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, a.d, 0);
+      trash.push(() => { gl.deleteFramebuffer(a.f); gl.deleteFramebuffer(a.g); gl.deleteFramebuffer(a.e); gl.deleteRenderbuffer(a.r); gl.deleteTexture(a.t); gl.deleteTexture(a.v); gl.deleteTexture(a.d); });
+    }
+    solid();
+    if (!a.depth) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.f); gl.viewport(0, 0, a.w, a.h); gl.clear(gl.DEPTH_BUFFER_BIT);
+      P.groundDepth.use({ uVP: s.m }); drawGround(); P.houseDepth.use({ uVP: s.m }); drawHouses(); a.depth = true;
+    }
+    if (!a.soft && !s.night) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.g); gl.viewport(0, 0, a.vw, a.vh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      scene({ vp: s.m, eye: s.eye, tx: s.v.tx, ty: s.v.ty, hz: [s.haze, 0, 0], A: null, B: null, mix: [0, 0, 0, 0], flat: 0, focus: 0, gain: 1 }); const mips = (t) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }; mips(a.v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a.e); gl.viewport(0, 0, a.vw, a.vh * 2); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(empty); P.diff.use({ tT: s.t, tV: a.v, uLod: log2(s.w / a.vw) }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); mips(a.d); a.soft = true;
+    }
+    return a;
+  }
+
+  // ---- drawing
+  const solid = () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); };
+  const count = (n) => { calls++; tris += n / 3; };
+  const drawGround = () => { gl.enable(gl.CULL_FACE); gl.bindVertexArray(ground.vao); gl.drawElements(gl.TRIANGLES, ground.n, ground.type, 0); count(ground.n); };
+  const drawHouses = () => { gl.enable(gl.CULL_FACE); gl.bindVertexArray(homes.vao); gl.drawElementsInstanced(gl.TRIANGLES, homes.n, homes.type, 0, houses.n); count(homes.n * houses.n); };
+  const tex = (p) => (p && p.t ? p.t : blank), rect = (r) => (r ? [r[0], r[2], 1 / (r[1] - r[0]), 1 / (r[3] - r[2])] : [0, 0, 1, 1]);
+  function scene(c) { // land, houses, sky for one camera. c.A, c.B: the stills in use
+    const { A, B } = c, K = (s, hold) => (s ? [(s.w / (2 * s.v.tx)) / ((S.h * S.dpr) / (2 * s.ty)), hold, log2(s.w / s.a.vw) + 1.5] : [1, 0, 0]), F = foci.map((q) => (c.focus ? q.x : 0)), sum = min(1, F.reduce((a, b) => a + b, 0));
+    const u = {
+      uVP: c.vp, uCam: c.eye.pos, uCA: A ? A.eye.pos : c.eye.pos, uCB: B ? B.eye.pos : c.eye.pos, uHz: c.hz, uFlat: c.flat, uMix: c.mix, uGain: c.gain, uFocal: pool[0].h ? pool[0].h / (2 * stills[0].v.ty) : 800,
+      tA: tex(A), tB: tex(B), dA: A ? A.a.t : blank, dB: B ? B.a.t : blank, vA: A ? A.a.d : blank, vB: B ? B.a.d : blank, uMA: A ? A.m : c.vp, uMB: B ? B.m : c.vp, uKA: K(A, c.ha), uKB: K(B, c.hb),
+      tCore: tex(pics.core), tNear: tex(pics.near), tFar: tex(pics.far), uRc: rect(J.ortho.core), uRn: rect(J.ortho.near), uRf: rect(J.ortho.far), uHave: [have.core.x, have.near.x, have.far.x],
+      tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.28], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9),
+    };
+    P.house.use(u); drawHouses(); P.ground.use(u); drawGround();
+    const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, f[0], f[1], f[2]], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
+    gl.disable(gl.CULL_FACE); gl.bindVertexArray(empty); P.sky.use({ ...u, uDir: d, tSky: tex(pics.sky), uSky: [e[0], e[1] - e[0], have.sky.x] }); gl.drawArrays(gl.TRIANGLES, 0, 3); count(3);
+  }
+  const empty = gl.createVertexArray(), foci = Array.from({ length: 9 }, () => tween(0)), rims = Array.from({ length: 9 }, () => ({ draw: tween(0), on: tween(0), col: hex("#E58AA0") })); trash.push(() => gl.deleteVertexArray(empty));
+
+  function look() { // the camera of this moment
+    const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, fly.f);
+    if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
+    let flat = 0, off = 0;
+    if (fly.f > 0 || fly.a) { c = rise(fly.a || c, above(fly.vb, S.w, S.h), fly.f); flat = lerp(fly.flat, 1, smooth(0.55, 1, fly.f)); off = lerp(fly.off, 1, smooth(0.1, 0.6, fly.f)); }
+    let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
+    const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h;
+    now = { c, eye: e, p, i, t, flat, off, tx, ty: c.ty, near, far, vp: matrix(e, tx, c.ty, near, far) }; return now;
+  }
+  function draw() {
+    calls = tris = 0; const n = look(), W = canvas.width, H = canvas.height, ready = (s) => s && s.state === "ready" && n.off < 1 && !S.noStill; // DEBUG noStill
+    let A = stills[n.i], B = stills[n.i + 1];
+    let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
+    A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
+    const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
+    const night = stills[n.i].night ? 2 : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) * ob : 0;
+    solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (sign && sign.r) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
+    const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)] };
+    if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
+      gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
+    }
+    if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
+    if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
+    gl.bindVertexArray(null); S.frames++;
+  }
+  const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of [glow, 0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
+  const ropeMesh = (r) => { const m = mesh(gl, r.data, null, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.FLOAT, false, 16, 32], [2, 3, gl.FLOAT, false, 16, 64]]); m.count = r.n * 2; return m; };
+
+  // ---- the clock: a frame is drawn only when something moves or changed
+  const everything = () => [lines, road.draw, road.on, ...Object.values(have), ...foci, ...rims.flatMap((r) => [r.draw, r.on]), ...stills.map((s) => s.on)];
+  function wake() { S.dirty = true; if (!raf && !S.asleep && !S.dead && ground) raf = requestAnimationFrame(tick); }
+  function tick(t) {
+    raf = 0; if (S.dead || S.asleep) return;
+    const gap = clock ? t - clock : 0, dt = clock ? clamp(gap / 1000, 0, o.step || 0.05) : 1 / 60; // step: longest step of time in one frame (the tests use a long one)
+    clock = t; let go = false;
+    for (const s of [way, px, py]) go = s.step(dt) || go; const travel = go; for (const s of everything()) go = s.step(dt) || go;
+    if (wave.t >= 0) { wave.t += dt / 2.6; wave.r = -0.4 + (plan ? plan.far + 3.4 : 12) * (0.35 * wave.t + 0.65 * wave.t * wave.t * (3 - 2 * wave.t)); if (wave.t >= 1) wave.t = -1; go = true; }
+    if (fly.t < 1) { fly.t = min(1, fly.t + (dt * 1000) / fly.ms); fly.f = lerp(fly.from, fly.to, EASE(fly.t)); go = true; if (fly.t >= 1) landed(); }
+    S.moving = go; pace(gap, travel || fly.t < 1);
+    try { draw(); S.dirty = false; o.onFrame && o.onFrame(land); } catch (e) { return fail(e); }
+    if (go || S.dirty) raf = raf || requestAnimationFrame(tick); else { clock = 0; slow = []; sharp(); feed(); }
+  }
+  let rest = 0;
+  function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again in the same flight)
+    clearTimeout(rest); if (S.dpr !== S.top && flying) size(S.top); if (!flying || !gap || gap > 250) return; slow.push(gap); if (slow.length < 24) return;
+    const mean = slow.reduce((a, b) => a + b, 0) / slow.length; S.ms = mean; slow = slow.slice(12); const next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); if (mean > 22 && next) { S.top = next; slow = []; size(next); }
+  }
+  function sharp() { if (S.dpr < S.full - 0.01) rest = setTimeout(() => { if (raf || S.asleep || S.dead) return; size(S.full); draw(); o.onFrame && o.onFrame(land); }, 380); } // at rest: one frame with all dots
+  function size(d) { S.dpr = d; const w = max(1, round(S.w * d)), h = max(1, round(S.h * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
+  function landed() { const d = fly.done; fly.done = null; if (fly.to === 0) { fly.f = 0; fly.a = null; } d && d(); }
+  function fail(e) { if (S.dead || S.lost) return; S.lost = true; cancelAnimationFrame(raf); raf = 0; S.asleep = true; console.warn("live land:", e && e.message); fly.t = 1; landed(); o.onLost && o.onLost(); }
+  const onLost = (e) => { e.preventDefault(); fail(new Error("graphics context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
+
+  // ---- the plan on the land: lines, outlines, the mask of the blocks
+  function setGeo(g) {
+    if (!g || S.dead || !tiles.length) { geo = g || geo; return; } geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
+    const names = Object.keys(g.blocks).slice(0, 9), edges = plotEdges(g, names), data = lineBuffer(edges, map, groundAt), r = map.toScene(map.rect[0], map.rect[1]), q = map.toScene(map.rect[2], map.rect[3]), c = blockMask(g, names, map, small ? 768 : 1024);
+    const st = 28, vao = mesh(gl, null, null, [], { data, layout: [[0, 3, gl.FLOAT, false, st, 0], [1, 3, gl.FLOAT, false, st, 12], [2, 1, gl.FLOAT, false, st, 24]] }); let far = 0; for (let i = 0; i < data.length; i += 7) far = max(far, hypot(data[i] - GATE[0], data[i + 2] - GATE[1]));
+    plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => g.blocks[b].hull.map((h) => ropeMesh(ribbon(outline(h).map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), true, groundAt)))) };
+    c.width = c.height = 0; wake();
+  }
+  function freePlan() { if (!plan) return; plan.lines.free(); plan.rims.flat().forEach((m) => m.free()); gl.deleteTexture(plan.mask); plan = null; }
+
+  // ---- points of the stage and points of the land
+  const at = () => now || look();
+  function ray(x, y) { // the point of the ground under a point of the stage, or null for the sky
+    const n = at(), a = ((x / S.w) * 2 - 1) * n.tx, b = (1 - (y / S.h) * 2) * n.ty, { pos: e, f, r, u } = n.eye, d = [0, 1, 2].map((i) => f[i] + r[i] * a + u[i] * b), k = 1 - n.flat, over = (t) => e[1] + d[1] * t - groundAt(e[0] + d[0] * t, e[2] + d[2] * t) * k;
+    if (n.flat >= 1) { const t = -e[1] / d[1]; return t > 0 ? [e[0] + d[0] * t, 0, e[2] + d[2] * t] : null; }
+    let t = 0.02, s = 0.02; while (t < 130 && over(t) > 0) { s = max(0.012, t * 0.012); t += s; } if (t >= 130) return null;
+    let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (over(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
+  }
+  const onPlan = (vb) => { const m = map || planMap(o.world || [0, 0, 4367, 3575], null), c = m.toScene(vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return [c[0], c[1], (vb[2] / 2) * m.k, (vb[3] / 2) * m.k]; };
+  function travel(from, to, vb, ms) {
+    if (fly.done) { const d = fly.done; fly.done = null; d(); } fly.vb = onPlan(vb); fly.from = from; fly.to = to; fly.f = from; fly.ms = max(1, ms || 1); fly.t = 0;
+    return new Promise((ok) => { fly.done = ok; if (reduced || !(ms > 0) || S.asleep || S.dead) { fly.t = 1; fly.f = to; look(); landed(); } wake(); });
+  }
+
+  const land = {
+    set(p) { p = clamp(+p || 0, 0, last); if (p === way.goal) return; way.goal = p; if (reduced) way.set(p); wake(); feed(); },          // progress on the path, followed softly
+    jump(p) { p = clamp(+p || 0, 0, last); if (p === way.goal && p === way.x) return; way.set(p); look(); wake(); feed(); },              // progress without the soft way
+    pointer(x, y) { if (reduced || (x === px.goal && y === py.goal)) return; px.goal = clamp(x, -1, 1); py.goal = clamp(y, -1, 1); wake(); }, // a very small move of the camera with the pointer
+    focus(b, colour) { // one block stays bright, with an outline; null: none
+      const k = plan ? plan.names.indexOf(b) : geo ? Object.keys(geo.blocks).indexOf(b) : -1, ms = reduced ? 0 : 450;
+      foci.forEach((q, i) => { const on = i === k ? 1 : 0; if (q.goal !== on) q.to(on, ms); });
+      rims.forEach((q, i) => { if (i === k) { if (colour) q.col = hex(colour); if (q.on.goal !== 1) { q.draw.set(0); q.draw.to(1, reduced ? 0 : 700); q.on.set(1); } } else if (q.on.goal !== 0) q.on.to(0, reduced ? 0 : 280); }); wake();
+    },
+    lines(v, ms = 400) { v = clamp(+v || 0); if (v !== lines.goal) { lines.to(v, reduced ? 0 : ms); wake(); } },                          // strength of all plot lines
+    wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
+    route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
+    resize(w, h, d) { if (!(w > 0 && h > 0)) return; const f = best(d); if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
+    project([x, y, z]) { const n = at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
+    ground: groundAt,
+    planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
+    blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
+    camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
+    flyTo(vb, ms = 1200) { if (fly.f > 0) { fly.a = now.c; fly.flat = now.flat; fly.off = now.off; } else { fly.a = null; fly.flat = fly.off = 0; } return travel(0, 1, vb, ms); },
+    flyBack(vb, ms = 1200) { fly.a = null; fly.flat = fly.off = 0; way.set(way.goal); return travel(1, 0, vb, ms); },
+    sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true
+      if (!source || !r) { if (sign) { gl.deleteTexture(sign.t); sign = null; wake(); } return; }
+      if (!sign || sign.source !== source || sign.w !== source.width || sign.h !== source.height || changed) { if (sign) gl.deleteTexture(sign.t); sign = { source, w: source.width, h: source.height, t: texture(gl, source, { alpha: true, mip: true }).t, r: null }; }
+      const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h }; wake(); }
+    },
+    setGeo,
+    sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clock = 0; S.moving = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
+    get busy() { return !!raf; },
+    stats: () => ({ fps: S.ms ? round(1000 / S.ms) : 0, dpr: S.dpr, tris: round(tris), ms: S.ms || 0, calls, frames: S.frames, loaded: [...stills.filter((s) => s.state === "ready").map((s) => s.name), ...Object.keys(pics).filter((k) => pics[k].state === "ready").map((k) => (k === "sky" ? k : "base-" + k))] }),
+    dispose() {
+      if (S.dead) return; S.dead = true; stop.abort(); cancelAnimationFrame(raf); clearTimeout(rest); canvas.removeEventListener("webglcontextlost", onLost); if (fly.done) { const d = fly.done; fly.done = null; d(); }
+      freePlan(); if (sign) gl.deleteTexture(sign.t); for (const s of stills) if (s.t) gl.deleteTexture(s.t); for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t);
+      for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
+    },
+  };
+  function setPoses() { poses = stills.map((s) => pose(s.v, S.w, S.h)); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
+
+  // ---- the start: the still of the first pose, the heights and the houses. The rest comes after the first frame
+  try {
+    J = await (await file("land.json")).json(); const p0 = clamp(+o.progress || 0, 0, last); way.set(p0);
+    stills = path.map((n, i) => { const name = `${n}-${set}`, v = J.views[name]; if (!v) throw new Error("no view " + name); const e = eye(pose(v, 1, 1)); return { i, name, v, eye: e, m: matrix(e, v.tx, v.ty, NEAR, FAR), haze: v.haze ?? HAZE[name] ?? 1, night: n === "night", on: tween(0), state: "", t: null }; });
+    const f1 = small ? "land-s.bin" : "land.bin", f2 = small ? "houses-s.bin" : "houses.bin", un = async (f) => unzip(await (await file(f)).arrayBuffer());
+    const [, h, b] = await Promise.all([loadStill(stills[round(p0)], true), un(f1), un(f2)]); if (S.dead) throw new Error("stopped");
+    tiles = readHeights(h, J.terrain[f1], J.hq); const t = terrainMesh(tiles); houses = readHouses(b, J.houses[f2], J.hq); box = boxMesh();
+    homes = mesh(gl, box.verts, box.index, [[0, 4, gl.BYTE, false, 4, 0]], { data: houses.data, layout: [[1, 3, gl.FLOAT, false, 24, 0], [2, 2, gl.SHORT, true, 24, 12], [3, 4, gl.UNSIGNED_SHORT, true, 24, 16]] });
+    ground = mesh(gl, t.verts, t.index, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.BYTE, true, 16, 12]]);
+    if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
+    if (!S.w) land.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); else setPoses();
+    if (o.geo) setGeo(o.geo); for (const k in P) P[k].ready(); cancelAnimationFrame(raf); raf = 0; draw(); if (gl.isContextLost()) throw new Error("graphics context lost");
+  } catch (e) { land.dispose(); throw e; }
+  window.__dbg = { gl, S, stills, pool, pics, scene, look, draw, poses, foci, wave, fly, way, lines, ray }; // DEBUG
+  o.onFrame && o.onFrame(land); feed(); return land;
+}

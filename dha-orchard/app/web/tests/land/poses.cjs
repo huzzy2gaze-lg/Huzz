@@ -1,0 +1,23 @@
+// Check 1: at each pose the canvas is the still picture (drawn like CSS object-fit: cover).
+// Limits: mean difference under 3 levels of 255, and under 1.5 % of the dots differ by more than 24 levels.
+// node tests/land/poses.cjs [w|p]
+const L = require("./lib.cjs"), sets = process.argv[2] ? [process.argv[2]] : ["w", "p"];
+(async () => {
+  let bad = 0;
+  for (const set of sets) {
+    const [w, h] = set === "w" ? [1440, 900] : [390, 760], t = await L.open(w, h, `set=${set}&nogeo=1`);
+    for (let i = 0; i < L.PATH.length; i++) {
+      const name = `${L.PATH[i]}-${set}`, r = await t.p.evaluate(async ([i, name]) => {
+        land.jump(i); await settle([name]); const a = await copy(), W = a.width, H = a.height, im = new Image(); im.src = "/land/shot-" + name + ".webp"; await im.decode();
+        const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d", { willReadFrequently: true }), s = Math.max(W / im.width, H / im.height); g.imageSmoothingQuality = "high"; g.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+        const x = a.getContext("2d").getImageData(0, 0, W, H).data, y = g.getImageData(0, 0, W, H).data; let sum = 0, off = 0, top = 0;
+        for (let k = 0; k < x.length; k += 4) { const d = [0, 1, 2].map((j) => Math.abs(x[k + j] - y[k + j])), m = Math.max(...d); sum += d[0] + d[1] + d[2]; if (m > 24) off++; if (m > top) top = m; }
+        return { mean: sum / (W * H * 3), off: (100 * off) / (W * H), top, size: im.width + "x" + im.height };
+      }, [i, name]);
+      const ok = r.mean < 3 && r.off < 1.5; if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", name.padEnd(8), `mean ${r.mean.toFixed(2)}  over 24: ${r.off.toFixed(3)} %  largest ${r.top}  (still ${r.size})`);
+      if (L.OUT) await t.save(`${L.OUT}/pose-${name}.png`);
+    }
+    if (t.errors.length) bad++; await t.b.close();
+  }
+  console.log(bad ? `${bad} BAD` : "all poses equal their stills"); process.exit(bad ? 1 : 0);
+})();

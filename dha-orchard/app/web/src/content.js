@@ -40,3 +40,37 @@ export const STEPS = [
   ["Transfer", "You and the seller go to the authority with your CNICs for biometrics."],
   ["Allotment letter", "The authority gives the receipt, then your allotment letter."],
 ];
+
+// ---------------------------------------------------------------- prices and the outlook
+// The team's outlook (client offer, Nov 2026): a 1 Kanal plot asked about 3.8 crore in October 2026; DHA sells the same
+// size in Margalla Enclave for 7.29 crore. Outlook: about 85% of that by July 2027 (6.2), level by the end of 2028 (7.3).
+// That is the growth of an average plot; each block has its own rate and starts from its own price (the owner's decision).
+export const TODAY_1K = 3.8, ENCLAVE_1K = 7.29, OUT_2027 = 6.2 / TODAY_1K, OUT_2028 = 7.3 / TODAY_1K;
+export const PRICED = ["A", "B", "C"]; // the blocks the home page shows prices for
+export function outlook(b) {
+  const x = BLOCKS[b]; if (!x || !x.price) return null;
+  const mid = (x.price[0] + x.price[1]) / 2, base = x.outlookFrom || mid;
+  return { today: x.price, mid, y27: base * OUT_2027, y28: base * OUT_2028, asOf: x.asOf || "Oct 2026" };
+}
+// DHA's own prices for 1 Kanal in DHA Margalla Enclave (crore)
+export const ENCLAVE = [["2025-03-01", 4.41], ["2025-12-01", 5.6], ["2026-09-01", 7.29]];
+
+// By road from the main gate: the shortest way on OpenStreetMap roads (December 2026), rounded to whole kilometres.
+export const DISTANCES = [
+  ["COMSATS University", "across the road"],
+  ["National Institute of Health", "5 km"],
+  ["Rawal Dam", "6 km"],
+  ["Faizabad interchange", "10 km"],
+  ["Serena Hotel, Red Zone", "10 km"],
+  ["Blue Area, Centaurus", "16 km"],
+];
+
+// The plot sizes of the scheme: [name, wide (ft), deep (ft), square yards]
+export const PLOT_SIZES = [["1 Kanal", 50, 90, 500], ["14 Marla", 40, 80, 356], ["10 Marla", 32, 70, 249]];
+
+// Who does what (facts: FGEHA and DHA Islamabad announcements of September 2025)
+export const WHO = [
+  ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved layout plan gives every plot its number."],
+  ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025."],
+  ["WH Ventures", "helps you buy", "We find the plot with you, agree the token, and go with you to the transfer."],
+];

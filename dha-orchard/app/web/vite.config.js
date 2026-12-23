@@ -16,8 +16,9 @@ function ogImage(site) {
   };
 }
 
-// one version number for all the files of the 3D land (src/ground.js): it changes when any of them changes
-const groundVersion = () => { const d = "public/ground/", h = createHash("sha1"); for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, 10); };
+// one version number for all the files of the land (src/land.js and the still pictures): it changes when any of them changes
+const landVersion = () => { const d = "public/land/", h = createHash("sha1"); for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, 10); };
+const LAND_V = (globalThis.__LAND_V__ = landVersion()); // the HTML of the home page (src/home-view.js) also needs it at build time
 
 // "npm run build" makes the real web app (dist/).
 // "npm run build:artifact" makes the claude.ai test page (dist-artifact/): one script, no service worker.
@@ -27,13 +28,14 @@ export default defineConfig(({ mode }) => {
   return {
     // the static pages for search engines and AI tools (not on the claude.ai test page)
     plugins: artifact ? [ogImage(env.VITE_SITE_URL)] : [ogImage(env.VITE_SITE_URL), staticPages(env.VITE_SITE_URL)],
-    define: { __SITE_TITLE__: JSON.stringify(TITLE), __GROUND_V__: JSON.stringify(groundVersion()) },
+    define: { __SITE_TITLE__: JSON.stringify(TITLE), __LAND_V__: JSON.stringify(LAND_V) },
     base: "./",
     publicDir: artifact ? false : "public",
     server: { fs: { allow: [".."] } },
     optimizeDeps: { exclude: ["@electric-sql/pglite"] },
     build: {
       target: "es2022",
+      cssTarget: ["chrome107", "safari16", "firefox115"], // the nested rules of src/team.css become plain rules
       chunkSizeWarningLimit: 1500,
       outDir: artifact ? "dist-artifact" : "dist",
       modulePreload: !artifact,

@@ -1,0 +1,85 @@
+// Cameras of the live land (src/land.js): the poses of the stills, the way between two poses, and the view from straight above.
+// A camera is { look, az, el, dist, ty }: the point it looks at, its direction (azimuth 0 = north = +x, elevation, radians),
+// its distance to that point, and the half tangent of the picture height. So it can never roll.
+const { cos, sin, hypot, atan2, asin, exp, log, min, max, PI } = Math;
+
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const geo = (a, b, t) => exp(lerp(log(a), log(b), t));
+const turn = (a, b) => { const d = (b - a) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }; // the short way round
+
+// the still covers the stage like CSS object-fit: cover. Returns the half tangent of the height of the stage
+export const coverTan = (v, w, h) => h / (2 * max(w / (2 * v.tx), h / (2 * v.ty)));
+
+export function pose(v, w, h) {
+  const d = v.look.map((q, i) => q - v.pos[i]), dist = hypot(...d);
+  return { look: v.look.slice(), az: atan2(d[2], d[0]), el: asin(d[1] / dist), dist, ty: coverTan(v, w, h) };
+}
+
+// the way between two poses: the look point, the angles and the logarithm of the distance change evenly. That is how a
+// pilot flies: the picture grows at an even rate. A long way gets a small hill in the middle.
+export function between(a, b, t) {
+  if (t <= 0) return a; if (t >= 1) return b;
+  const c = { look: lerp3(a.look, b.look, t), az: a.az + turn(a.az, b.az) * t, el: lerp(a.el, b.el, t), dist: geo(a.dist, b.dist, t), ty: geo(a.ty, b.ty, t) };
+  const pa = eye(a).pos, pb = eye(b).pos, way = hypot(pa[0] - pb[0], pa[2] - pb[2]);
+  return lift(c, way * 0.035 * sin(PI * t) ** 2);
+}
+
+// moves the camera (not the look point) and keeps looking at the same point
+export function shift(c, dx, dy, dz) {
+  const p = eye(c).pos, d = [c.look[0] - p[0] - dx, c.look[1] - p[1] - dy, c.look[2] - p[2] - dz], dist = hypot(...d);
+  return { ...c, az: atan2(d[2], d[0]), el: asin(clamp(d[1] / dist, -1, 1)), dist };
+}
+export const lift = (c, up) => (up ? shift(c, 0, up, 0) : c);
+
+// straight above the plan rectangle [x, z, half width, half height] (scene units). Plan-up (-z, west) is up on the screen
+export function above(r, w, h, ty = 0.24) {
+  return { look: [r[0], 0, r[1]], az: -PI / 2, el: -PI / 2, dist: max(r[3] / ty, r[2] / ((ty * w) / h)), ty };
+}
+// from a pose up to straight above: the camera climbs and tilts first, and turns to the plan on the way
+export function rise(a, b, f) {
+  if (f <= 0) return a; if (f >= 1) return b;
+  return { look: lerp3(a.look, b.look, f), az: a.az + turn(a.az, b.az) * smooth(0.02, 0.98, f), el: lerp(a.el, b.el, f), dist: geo(a.dist, b.dist, f), ty: geo(a.ty, b.ty, f) };
+}
+
+// position and axes: f forward, r right, u up
+export function eye(c) {
+  const ce = cos(c.el), se = sin(c.el), ca = cos(c.az), sa = sin(c.az), f = [ce * ca, se, ce * sa];
+  return { f, r: [-sa, 0, ca], u: [-se * ca, ce, -se * sa], pos: [c.look[0] - f[0] * c.dist, c.look[1] - f[1] * c.dist, c.look[2] - f[2] * c.dist] };
+}
+// view and projection in one matrix (column by column). tx, ty: half tangents of the picture
+export function matrix(e, tx, ty, near, far) {
+  const { r, u, f, pos } = e, dot = (a) => a[0] * pos[0] + a[1] * pos[1] + a[2] * pos[2], k = (far + near) / (far - near), q = (2 * far * near) / (far - near), R = dot(r), U = dot(u), F = dot(f);
+  return new Float32Array([
+    r[0] / tx, u[0] / ty, k * f[0], f[0], r[1] / tx, u[1] / ty, k * f[1], f[1], r[2] / tx, u[2] / ty, k * f[2], f[2], -R / tx, -U / ty, -k * F - q, -F,
+  ]);
+}
+
+// time curves
+export function bezier(x1, y1, x2, y2) { // CSS cubic-bezier(x1, y1, x2, y2)
+  const b = (a, c, t) => 3 * a * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + t ** 3;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let a = 0, c = 1; for (let i = 0; i < 26; i++) { const m = (a + c) / 2; if (b(x1, x2, m) < x) a = m; else c = m; }
+    return b(y1, y2, (a + c) / 2);
+  };
+}
+// a value that follows its goal softly: critically damped, the same at every frame rate, exact in the end
+export function spring(half) {
+  const w = 1.678 / half, s = { x: 0, v: 0, goal: 0 };
+  s.set = (x) => { s.x = s.goal = x; s.v = 0; };
+  s.step = (dt) => { // seconds. Returns true while it moves
+    const e = s.x - s.goal; if (Math.abs(e) < 2e-5 && Math.abs(s.v) < 2e-4) { s.x = s.goal; s.v = 0; return false; }
+    const a = s.v + w * e, k = exp(-w * dt); s.x = s.goal + (e + a * dt) * k; s.v = (s.v - w * a * dt) * k; return true;
+  };
+  return s;
+}
+export function tween(x = 0) { // a value that goes to its goal in a fixed time
+  const s = { x, a: x, goal: x, t: 1, ms: 1 };
+  s.to = (goal, ms) => { if (goal === s.goal && s.t < 1) return; s.a = s.x; s.goal = goal; s.t = 0; s.ms = max(1, ms || 0); if (!(ms > 0)) s.set(goal); };
+  s.set = (v) => { s.x = s.a = s.goal = v; s.t = 1; };
+  s.step = (dt) => { if (s.t >= 1) return false; s.t = min(1, s.t + (dt * 1000) / s.ms); s.x = s.t >= 1 ? s.goal : lerp(s.a, s.goal, s.t * s.t * (3 - 2 * s.t)); return true; };
+  return s;
+}

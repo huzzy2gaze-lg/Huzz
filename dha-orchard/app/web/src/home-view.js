@@ -1,0 +1,270 @@
+// The home page of WH Ventures as plain HTML: pure functions, no browser code.
+//   - the build (tools/static-pages.js) puts this HTML into index.html, so the real page shows before any script runs
+//     and search engines and AI tools read the same page as people;
+//   - src/home.js wires it in the browser, and src/site.js gives it the live settings and the state of the form.
+// Only facts from FGEHA, the plan, the market and DHA's own prices. The outlook is always named as an outlook.
+import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, STEPS, PRICED, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO } from "./content.js";
+import { GOALS, BUDGETS, WANT_SIZES } from "./book-options.js";
+
+export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ALL = ["A", "B", "C", "D", "E", "F", "G", "H"];
+// round half up (3.825 shows 3.83 everywhere)
+export const f2 = (v) => (Math.round(v * 100 + 1e-6) / 100).toFixed(2);
+const int = (v) => v.toLocaleString("en-US");
+
+// ---------------------------------------------------------------- links
+export function telHref(v) { const d = String(v || "").replace(/[^0-9+]/g, ""); return "tel:" + (d.startsWith("+") ? d : d.startsWith("00") ? "+" + d.slice(2) : d.startsWith("0") ? "+92" + d.slice(1) : "+" + d); }
+export function waHref(num, company, msg) {
+  const n = String(num || "").replace(/[^0-9]/g, ""); if (!n) return "";
+  const intl = n.startsWith("0") && !n.startsWith("00") ? "92" + n.slice(1) : n.replace(/^00/, "");
+  return `https://wa.me/${intl}?text=${encodeURIComponent("Hello " + company + ", " + (msg || "I want to know about plots in DHA Margalla Orchard."))}`;
+}
+// the page before anything is known about the visitor (the build uses it)
+export function defaultModel(now) {
+  return { ...SITE_DEFAULTS, company: "WH Ventures", now, account: "", form: { blocks: [], ans: {}, time: "", canSubmit: true } };
+}
+const wa = (m, msg, num) => waHref(num || m.whatsapp, m.company, msg);
+
+// ---------------------------------------------------------------- small icons (one weight, 24 px grid)
+const I = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  phone: I('<path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>'),
+  chat: I('<path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.4-4.3a8.5 8.5 0 1 1 15.6-4.6z"/><path d="M9 9.2c0 3.2 2.6 5.8 5.8 5.8l1-1.6-2-1-.9.8a4.4 4.4 0 0 1-2.1-2.1l.8-.9-1-2z"/>'),
+  play: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z" fill="currentColor"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>',
+  out: I('<path d="M7 17 17 7M9 7h8v8"/>'),
+};
+
+// ---------------------------------------------------------------- header
+export function head(m) {
+  const link = (h, l) => `<a href="#${h}">${l}</a>`;
+  return `<div class="hd"><a href="#home" class="brand" aria-label="${esc(m.company)}, to the top">${LOGO}<span>${esc(m.company)}</span></a>
+    <nav class="hdnav" aria-label="Sections">${link("prices", "Prices")}${link("site", "The site")}${link("steps", "How to buy")}<button type="button" data-mapopen="all">Find a plot</button>${m.team ? `<button type="button" data-act="toApp">Sales system</button>` : ""}</nav>
+    <a class="hdtel" href="${telHref(m.phone)}">${esc(m.phone)}</a><a href="#book" class="btn rose hdbook">Book a call</a></div>`;
+}
+const LOGO = '<img src="emblem.svg" alt="" width="40" height="38">';
+
+// ---------------------------------------------------------------- 1 the first screen, and the flight down to the gate
+// (the same rule as in src/home.js: a stage narrower than 19:20 takes the tall pictures)
+const ver = () => (typeof __LAND_V__ === "string" ? "?v=" + __LAND_V__ : globalThis.__LAND_V__ ? "?v=" + globalThis.__LAND_V__ : "");
+export const still = (k, first) => `<picture class="still${first ? " on" : ""}" data-still="${k}"><source media="(max-aspect-ratio: 19/20)" srcset="land/shot-${k}-p.webp${ver()}"><img src="land/shot-${k}-w.webp${ver()}" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="2592" height="1080"></picture>`;
+function hero() {
+  const all = PRICED.flatMap((b) => outlook(b).today);
+  return `<section class="act a-hero" id="home" data-tone="ink">
+    <div class="hero">
+      <h1 class="mega"><span class="ln">Your plot in</span> <span class="l2"><span class="ln">DHA Margalla</span> <span class="ln">Orchard.</span></span></h1>
+      <div class="heroend">
+        <p class="lead">1 Kanal, 14 Marla and 10 Marla plots on Park Road, Islamabad. 1 Kanal asking prices: ${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore <span class="when">(October and November 2026)</span>.</p>
+        <div class="row"><a href="#book" class="btn rose big hidep">Book a call</a><button type="button" class="btn line big" data-mapopen="all">See the plan</button></div>
+        <p class="truth">3D picture of the finished plan on the real land. Site work is in progress.</p>
+      </div>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- 2 the film from the site: it opens from the gate
+export const CHAPTERS = [["The main gate", 0], ["Earthwork", 5.55], ["The new road", 13.55]];
+function film() {
+  return `<section class="film" id="site" data-tone="light"><div class="filmpin">
+      <div class="filmbox"><video class="filmv" muted loop playsinline preload="none" aria-label="Film from the site in November 2026: the main gate, excavators and earthwork inside the scheme, and a new road"></video></div>
+      <div class="filmsay"><div><h2>On the site, November 2026.</h2><p>Our team filmed the main gate, the earthwork and the new roads. The work is still in progress.</p></div>
+        <div class="filmbar"><button type="button" class="round" data-film="toggle" aria-label="Pause the film">${ICON.play}</button>
+          <ol>${CHAPTERS.map(([t], i) => `<li><button type="button" data-film="${i}"><i></i>${t}</button></li>`).join("")}</ol></div></div>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- 3 where it is, and every plot by its number
+function where() {
+  return `<section class="act a-where" id="where" data-tone="light">
+    <div class="col"><h2>On Park Road, opposite COMSATS University.</h2>
+      <table class="dist"><caption>By road from the main gate</caption><tbody>${DISTANCES.map(([p, d]) => `<tr><th scope="row">${p}</th><td>${d}</td></tr>`).join("")}</tbody></table>
+      <p class="note">The shortest way on OpenStreetMap roads, in whole kilometres.</p></div>
+    <div class="col" id="numbers"><h2>Every plot has a number.</h2>
+      <p class="lead">4,781 residential plots in 8 blocks, on FGEHA's approved layout plan. Do you know your plot number? Find it on the plan.</p>
+      <form class="find" id="homeFind" novalidate><label><span>Block</span><select id="hf_b">${ALL.map((b) => `<option>${b}</option>`).join("")}</select></label><label><span>Plot number</span><input id="hf_n" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="120"></label><button class="btn gold" type="submit">Find</button><p class="ferr" id="hf_err" role="alert" hidden></p></form>
+      <button type="button" class="link" data-mapopen="all">Open the whole plan</button>
+      <dl class="facts"><div><dt>Land</dt><dd>8,432 kanals</dd></div><div><dt>Development</dt><dd>50% done</dd></div><div><dt>Block A possession</dt><dd>July 2027, target</dd></div></dl>
+      <p class="note">FGEHA, October 2026.</p></div>
+  </section>`;
+}
+
+// ---------------------------------------------------------------- 4 the prices of A, B and C: one card, the camera flies from block to block
+export function pricePanel(b, m) {
+  const o = outlook(b), x = BLOCKS[b], gain = Math.round((o.y28 / o.mid - 1) * 100), max = 8.4;
+  const range = o.today[1] > o.today[0] ? `${f2(o.today[0])} to ${f2(o.today[1])}` : "";
+  const bar = (label, v, cls, extra = "") => `<tr class="${cls}" style="--v:${(v / max).toFixed(4)}"><th scope="row">${label}</th><td><i></i><b>${f2(v)}</b>${extra}</td></tr>`;
+  return `<article class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
+      <h3 class="sr">Block ${b}</h3>
+      <p class="fig"><b>${f2(o.mid)}</b><span>crore today<small>${range ? `Average. Plots ask ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
+      <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
+      <p class="say">${esc(x.line)} About ${int(x.plots)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</p>
+      <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button></div>
+    </article>`;
+}
+function prices(m) {
+  return `<section class="act a-prices" id="prices" data-tone="light"><div class="pin"><div class="pcol">
+      <h2>1 Kanal prices by block</h2>
+      <div class="tabs3" role="tablist" aria-label="Blocks">${PRICED.map((b, i) => `<button type="button" role="tab" id="tab-${b}" aria-controls="pr-${b}" aria-selected="${!i}" data-tab3="${b}"${i ? ' tabindex="-1"' : ""}>Block ${b}</button>`).join("")}</div>
+      <div class="pans">${PRICED.map((b, i) => pricePanel(b, m).replace('class="pan"', `class="pan${i ? "" : " on"}"`)).join("")}</div>
+      <p class="note">Crore for one 1 Kanal plot. Today is the market asking price. 2027 and 2028 are our team's outlook, not a promise. For Blocks D to H, ask us.</p>
+    </div></div></section>`;
+}
+
+// ---------------------------------------------------------------- 5 DHA's price next to Orchard's price
+const T = (d) => Date.parse(d);
+export function enclaveChart(phone) {
+  const orch = PRICED.reduce((a, b) => a + outlook(b).mid, 0) / PRICED.length, at = "2026-11-01";
+  const W = phone ? 350 : 760, H = phone ? 384 : 400, L = phone ? 36 : 4, R = phone ? 12 : 190, top = 34, bot = 40, t0 = T(phone ? "2025-02-01" : "2025-01-01"), t1 = T(at), max = 8;
+  const x = (d) => L + ((T(d) - t0) / (t1 - t0)) * (W - L - R), y = (v) => top + (1 - v / max) * (H - top - bot);
+  const pts = ENCLAVE.map(([d, v]) => [x(d), y(v)]), gap = ENCLAVE[2][1] - orch, gx = x(at);
+  const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+  const grid = [0, 2, 4, 6, 8].map((v) => `<line class="g" x1="${phone ? 0 : L}" x2="${phone ? W : W - R + 10}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>${v ? `<text class="ax" x="${phone ? 0 : L}" y="${(y(v) - 5).toFixed(1)}">${v}${phone && v < max ? "" : " crore"}</text>` : ""}`).join("");
+  const dot = (cx, cy, c, d, v, name) => `<g class="pt" tabindex="0" role="img" aria-label="${name}, ${mon(d)}: ${f2(v)} crore" data-tip="${name}|${mon(d)}|${f2(v)} crore"><circle class="hit" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="22"/><circle class="dot ${c}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6"/></g>`;
+  return `<svg class="ec ${phone ? "ec-p" : "ec-w"}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Price of a 1 Kanal plot in crore. DHA Margalla Enclave: 4.41 in March 2025, 5.60 in December 2025, 7.29 in September 2026. DHA Margalla Orchard, Blocks A to C on average: ${f2(orch)} in October and November 2026.">
+    ${grid}
+    <path class="ln-e" pathLength="1" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" L")} L${gx.toFixed(1)},${pts[2][1].toFixed(1)}"/>
+    <g class="gap"><line x1="${gx.toFixed(1)}" x2="${gx.toFixed(1)}" y1="${(pts[2][1] + 12).toFixed(1)}" y2="${(y(orch) - 12).toFixed(1)}"/>${phone
+      ? `<text x="${(gx - 10).toFixed(1)}" y="${y(5.36).toFixed(1)}" text-anchor="end"><tspan class="gb">${f2(gap)}</tspan><tspan x="${(gx - 10).toFixed(1)}" dy="18">crore lower</tspan></text>`
+      : `<text x="${(gx + 12).toFixed(1)}" y="${((pts[2][1] + y(orch)) / 2 + 2).toFixed(1)}"><tspan class="gb">${f2(gap)}</tspan><tspan x="${(gx + 12).toFixed(1)}" dy="18">crore lower</tspan></text>`}</g>
+    ${ENCLAVE.map(([d, v], i) => dot(pts[i][0], pts[i][1], "e", d, v, "Margalla Enclave") + `<text class="vl" x="${(pts[i][0] + (i || phone ? 0 : 2)).toFixed(1)}" y="${(pts[i][1] - 12).toFixed(1)}" text-anchor="${i || phone ? "middle" : "start"}">${f2(v)}</text><text class="ax" x="${(phone && i === 2 ? W : pts[i][0]).toFixed(1)}" y="${H - 14}" text-anchor="${phone && i === 2 ? "end" : i ? "middle" : phone ? "middle" : "start"}">${mon(d)}</text>`).join("")}
+    ${dot(gx, y(orch), "o", at, orch, "Margalla Orchard, average of Blocks A, B and C")}
+    ${phone ? `<line class="key" x1="${L}" x2="${L + 20}" y1="${y(7.05).toFixed(1)}" y2="${y(7.05).toFixed(1)}"/><text class="nm" x="${L + 28}" y="${(y(7.05) + 5).toFixed(1)}"><tspan>Margalla Enclave</tspan><tspan class="sm" x="${L + 28}" dy="18">DHA's price</tspan></text>
+    <text class="nm" x="${(gx - 14).toFixed(1)}" y="${(y(orch) + 6).toFixed(1)}" text-anchor="end"><tspan>Margalla Orchard ${f2(orch)}</tspan><tspan class="sm" x="${(gx - 14).toFixed(1)}" dy="18">asking price today</tspan></text>`
+    : `<text class="nm" x="${(gx + 14).toFixed(1)}" y="${(pts[2][1] - 2).toFixed(1)}"><tspan>Margalla Enclave</tspan><tspan class="sm" x="${(gx + 14).toFixed(1)}" dy="17">DHA's price</tspan></text>
+    <text class="nm" x="${(gx + 14).toFixed(1)}" y="${(y(orch) - 1).toFixed(1)}"><tspan>Margalla Orchard ${f2(orch)}</tspan><tspan class="sm" x="${(gx + 14).toFixed(1)}" dy="17">asking price today</tspan></text>`}</svg>`;
+}
+function enclave() {
+  const orch = PRICED.reduce((a, b) => a + outlook(b).mid, 0) / PRICED.length;
+  return `<section class="paper p-enc" data-tone="ink"><div class="wrap two">
+      <div class="say2"><h2>DHA's own price for 1 Kanal, 4 km away.</h2>
+        <p class="lead">In DHA Margalla Enclave it rose from 4.41 to 7.29 crore in 18 months: 65%.</p>
+        <p>A 1 Kanal plot in Blocks A, B and C of Margalla Orchard asks ${f2(orch)} crore on average. That is ${f2(ENCLAVE[2][1] - orch)} crore less.</p>
+        <p class="note">Enclave: DHA's published prices. Orchard: market asking prices, October and November 2026. Past prices do not tell you future prices.</p></div>
+      <figure class="chart" data-chart>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div></figure>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- the three plot sizes, drawn to scale
+function sizeDraw(phone) {
+  const k = phone ? 2.34 : 3.1, gap = phone ? 23 : 44, base = phone ? 238 : 330; let x = phone ? 1 : 8;
+  const plots = PLOT_SIZES.map(([n, w, d, yd]) => {
+    const X = x, W = w * k, H = d * k, Y = base - H; x += W + gap;
+    return `<g class="sz"><rect x="${X}" y="${Y}" width="${W}" height="${H}"/><text class="szn" x="${X + W / 2}" y="${Y + H / 2 - 4}" text-anchor="middle">${n}</text><text class="szd" x="${X + W / 2}" y="${Y + H / 2 + 20}" text-anchor="middle">${yd} sq yd</text><text class="szf" x="${X + W / 2}" y="${Y - 10}" text-anchor="middle">${w} ft</text>${phone ? `<text class="szf" text-anchor="middle" transform="translate(${X + W - 9},${Y + H * 0.8}) rotate(-90)">${d} ft</text>` : `<text class="szf" x="${X + W + 8}" y="${Y + H / 2 + 5}">${d} ft</text>`}</g>`;
+  }).join("");
+  const W = phone ? 350 : x + 18;
+  // a car (4.5 × 1.8 m) in the street in front of the plots, at the same scale
+  const car = `<g class="car" transform="translate(${phone ? 40 : 60},${base + 20})"><rect width="${14.8 * k}" height="${5.9 * k}" rx="6"/><rect class="gl" x="${3.6 * k}" y="2.5" width="${2 * k}" height="${5.9 * k - 5}" rx="2"/><rect class="gl" x="${10.6 * k}" y="2.5" width="${1.5 * k}" height="${5.9 * k - 5}" rx="2"/></g>`;
+  return `<svg class="${phone ? "sz-p" : "sz-w"}" viewBox="0 0 ${W.toFixed(0)} ${base + 54}" role="img" aria-label="The three plot sizes at the same scale: 1 Kanal is 50 by 90 feet, 14 Marla is 40 by 80 feet, 10 Marla is 32 by 70 feet"><line class="kerb" x1="0" x2="${W.toFixed(0)}" y1="${base + 8}" y2="${base + 8}"/><line class="kerb" x1="0" x2="${W.toFixed(0)}" y1="${base + 50}" y2="${base + 50}"/>${plots}${car}</svg>`;
+}
+function sizes() {
+  const has = (s) => ALL.filter((b) => BLOCKS[b].sizes.includes(s)).join(", ");
+  return `<section class="paper p-size" data-tone="ink"><div class="wrap two flip">
+      <div class="say2"><h2>Three plot sizes.</h2><p class="lead">Drawn to one scale, with a car in the street.</p>
+        <table class="sizes"><thead><tr><th scope="col">Size</th><th scope="col">Feet</th><th scope="col">Blocks</th></tr></thead><tbody>${PLOT_SIZES.map(([n, w, d]) => `<tr><th scope="row">${n}</th><td>${w} × ${d}</td><td>${has(n)}</td></tr>`).join("")}</tbody></table>
+        <p class="note">Block F: sizes as on the plan. Ask us.</p></div>
+      <figure class="szbox">${sizeDraw(false)}${sizeDraw(true)}</figure>
+    </div></section>`;
+}
+function who(m) {
+  return `<section class="paper p-who" data-tone="ink"><div class="wrap">
+      <h2>Who does what.</h2>
+      <ul class="who3">${WHO.map(([n, v, d]) => `<li><b>${n}</b><span>${v}</span><p>${d}</p></li>`).join("")}</ul>
+      <p class="plain">WH Ventures (Private) Limited is a private property company. We are not DHA or FGEHA.</p>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- 6 the plot, and the home that can stand on it
+const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp"><img src="home/${k}-w.webp" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2400" height="1350"></picture>`;
+function wipe() {
+  return `<section class="wipe" id="home-film" data-tone="light"><div class="wipepin">${homePic("plot")}${homePic("dusk")}${homePic("night")}
+      <div class="wipesay"><h2><span class="h-plot">Your plot today.</span> <span class="h-home">Your home tomorrow.</span></h2><p class="note">Illustration of a home on a 1 Kanal plot (50 × 90 ft). Not a DHA or FGEHA design.</p></div>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- 7 dates, steps, questions
+function dates(m) {
+  const t0 = T(MILESTONES[0][0]), t1 = T(MILESTONES[MILESTONES.length - 1][0]), pos = (t) => Math.min(100, Math.max(0, ((t - t0) / (t1 - t0)) * 100));
+  const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const now = pos(m.now);
+  return `<section class="paper p-dates" id="dates" data-tone="ink"><div class="wrap">
+      <h2>From development to possession.</h2>
+      <ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s]) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="--at:${p.toFixed(1)}%"><time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="--at:${now.toFixed(1)}%"><b>Today</b></li>` : ""}</ol>
+    </div></section>`;
+}
+function steps() {
+  return `<section class="paper p-steps" id="steps" data-tone="ink"><div class="wrap two">
+      <div class="say2 stick"><h2>From a call to your allotment letter.</h2><p class="lead">Five steps. We do them with you.</p><a class="link" href="/buying-guide">Read the buying guide</a></div>
+      <ol class="st5">${STEPS.map(([t, d]) => `<li><b>${t}</b><p>${d}</p></li>`).join("")}</ol>
+    </div></section>`;
+}
+function questions() {
+  return `<section class="paper p-faq" id="questions" data-tone="ink"><div class="wrap two">
+      <div class="say2 stick"><h2>What buyers ask us.</h2></div>
+      <div class="faq2">${FAQ.map(([q, a], i) => `<details${i ? "" : " open"}><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
+    </div></section>`;
+}
+
+// ---------------------------------------------------------------- 8 the scheme at night, and the form
+function meet(m, cls) { return m.meet_link ? `<a class="${cls}" href="${esc(m.meet_link)}" target="_blank" rel="noopener">Pick a time for a video call</a>` : ""; }
+export function bookCard(m) {
+  const f = m.form, first = f.sent && f.sent.name ? ", " + esc(f.sent.name.split(" ")[0]) : "";
+  if (f.sent) return f.whatsappLink
+    ? `<div class="sent"><h3>Thank you${first}. One more step.</h3><p>WhatsApp opened with your request already written. Press <b>Send</b> in WhatsApp. Then our team calls you on <b>${esc(f.sent.phone)}</b>.</p><p>WhatsApp did not open? Use this button.</p><a class="btn rose" target="_blank" rel="noopener" href="${esc(f.whatsappLink)}">Send on WhatsApp</a><p class="note">Or call us on ${esc(m.phone)}.</p>${meet(m, "btn line")}<button class="link" type="button" data-act="siteAgain">Book another call</button></div>`
+    : `<div class="sent"><h3>Thank you${first}. We will call you.</h3><p>Our team calls you on <b>${esc(f.sent.phone)}</b>${f.sent.time ? ` in the ${esc(f.sent.time)}` : ""}${f.sent.blocks && f.sent.blocks.length ? ` about Block ${esc(f.sent.blocks.join(", "))}` : ""}. We work from ${esc(m.hours)}.</p><p>Do you want to talk now?</p><div class="row"><a class="btn wa" href="${wa(m, "I booked a call on your website. My name is " + (f.sent.name || "") + ".")}" target="_blank" rel="noopener">Chat on WhatsApp</a>${meet(m, "btn line")}</div>${f.offerAccount ? `<p class="note">Do you want to follow your request online? <a href="#signin">Create a free account</a>.</p>` : ""}<button class="link" type="button" data-act="siteAgain">Book another call</button></div>`;
+  if (f.canSubmit === false) return `<div class="sent"><h3>Book a call</h3><p>On the test page, you need Contributor access to book a call. On the real website, everyone can book one.</p></div>`;
+  const chips = (key, list) => `<div class="chiprow">${list.map(([k, l]) => { const on = (f.ans[key] || "") === k && (k || f.ans[key] === ""); return `<button type="button" class="chip2${on ? " on" : ""}" aria-pressed="${!!on}" data-bookans="${key}:${k}">${l}</button>`; }).join("")}</div>`;
+  const about = [f.plot ? "Plot " + f.plot : "", f.blocks.length ? "Block " + f.blocks.join(", ") : ""].filter(Boolean).join(", ");
+  const send = (at) => `<button class="btn rose big wide" type="submit"${f.busy ? " disabled" : ""}>${f.busy ? "Sending…" : "Book my call"}</button>${f.help && f.help.at === at ? `<div class="oops" role="alert"><p>${esc(f.help.text)}</p><a class="btn wa wide" target="_blank" rel="noopener" href="${esc(f.help.link)}">Send it on WhatsApp</a></div>` : ""}`;
+  return `<form class="enq" id="bookForm" novalidate><h3>Where can we call you?</h3>
+    ${about ? `<p class="about">About ${esc(about)}</p>` : ""}
+    <label><span>Your name</span><input id="bk_name" autocomplete="name" required value="${esc(f.name || "")}"></label>
+    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, add your country code.</small></label>
+    <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    ${send("top")}
+    <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
+    <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
+      <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}
+      <div class="lbl">Your budget for one plot</div>${chips("budget", BUDGETS)}
+      <div class="lbl">Plot size</div>${chips("size", WANT_SIZES)}
+      <div class="lbl">Blocks you like</div><div class="chiprow">${ALL.map((b) => { const on = f.blocks.includes(b); return `<button type="button" class="chip2${on ? " on" : ""}" data-togglesblock="${b}" aria-pressed="${on}" aria-label="Block ${b}">${b}</button>`; }).join("")}</div>
+      <div class="lbl">Best time to call</div><div class="chiprow">${[["", "Any time"], ["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]].map(([k, l]) => { const on = (f.time || "") === k; return `<button type="button" class="chip2${on ? " on" : ""}" aria-pressed="${on}" data-booktime="${k}">${l}</button>`; }).join("")}</div>
+      <label><span>WhatsApp, if it is another number</span><input id="bk_wa" type="tel" inputmode="tel" value="${esc(f.wa || "")}"></label>
+      <label><span>E-mail</span><input id="bk_email" type="email" autocomplete="email" value="${esc(f.email || "")}"></label>
+      <label><span>Message</span><textarea id="bk_msg" rows="3" placeholder="For example: I want a 1 Kanal plot for investment.">${f.plot ? "About plot " + esc(f.plot) + ". " : ""}</textarea></label>
+      <label class="check"><input type="checkbox" id="bk_optin"><span>Send me news about new plots by WhatsApp, SMS or e-mail. I can stop this at any time.</span></label>
+      ${send("more")}</div></details></form>`;
+}
+export function ways(m) {
+  const nums = [m.phone, m.phone2].filter(Boolean);
+  const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `<dl class="ways">${row("Call", nums.map((n) => `<a href="${telHref(n)}">${esc(n)}</a>`).join(""))}${row("WhatsApp", nums.map((n) => `<a href="${wa(m, "", n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(""))}${m.email ? row("E-mail", `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`) : ""}${m.address ? row("Office", esc(m.address)) : ""}${m.hours ? row("Hours", esc(m.hours)) : ""}</dl>${meet(m, "btn line")}`;
+}
+function night(m) {
+  return `<section class="act a-night" id="book" data-tone="light"><div class="wrap nightgrid">
+      <div class="nightsay"><h2>Leave your number. We call you.</h2><p class="lead">We answer your questions about blocks, sizes and prices, and arrange a visit to the site.</p></div>
+      <div class="formcard" id="bookcard" data-part="book">${bookCard(m)}</div>
+      <div class="nightways" data-part="ways">${ways(m)}</div>
+    </div></section>`;
+}
+export function foot(m) {
+  return `<div class="wrap"><p class="ftname">${esc(m.company)}</p>
+    <nav aria-label="Pages"><a href="/block-a">Block A</a><a href="/block-b">Block B</a><a href="/block-c">Block C</a><a href="/buying-guide">Buying guide</a><button type="button" data-mapopen="all">Find a plot</button><a href="/privacy">Privacy policy</a>${m.account || ""}</nav>
+    <div class="ftfine"><p>WH Ventures (Private) Limited, Islamabad. Scheme facts: FGEHA, October 2026. Prices: market asking prices in October and November 2026, and DHA's published Margalla Enclave prices. The outlook is our team's view, not a promise: prices can go up or down.</p>
+      <p>The 3D pictures show the finished plan on the real land. The map is the official FGEHA layout plan. Buildings and roads © OpenStreetMap contributors, Overture Maps Foundation. Contains modified Copernicus Sentinel data 2026. Heights: Mapzen terrain tiles. ${m.credits || ""}</p></div></div>`;
+}
+export function callBar(m) {
+  return `<a href="${telHref(m.phone)}" class="cb">${ICON.phone}<span>Call</span></a><a href="${wa(m)}" class="cb" target="_blank" rel="noopener">${ICON.chat}<span>WhatsApp</span></a><a href="#book" class="btn rose">Book a call</a>`;
+}
+
+// ---------------------------------------------------------------- the page
+// data-part: these parts change while the page is open (settings, the form); home.js updates only them
+// a number and its unit, a block and its letter, a month and its year never stand on two lines
+const nb = (t) => t.replace(/(\d) (Kanal|Marla|crore|km|ft|sq|months|plots|blocks)\b/g, "$1\u00a0$2").replace(/\b(Blocks?) ([A-H])\b/g, "$1\u00a0$2").replace(/\b(Park) (Road)\b/g, "$1\u00a0$2").replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)([a-z]*) (20\d\d)/g, "$1$2\u00a0$3");
+export function homeHTML(m) {
+  return `<div class="site hm" data-home><a class="skip" href="#prices">Skip to the prices</a>
+    <div class="stage" aria-hidden="true"><div class="stills">${still("hero", true)}</div><div class="shade"></div><div class="tags"></div></div>
+    <picture class="ridge" aria-hidden="true"><source media="(max-aspect-ratio: 19/20)" srcset="land/ridge-p.webp${ver()}"><img src="land/ridge-w.webp${ver()}" alt="" decoding="async" width="2592" height="1080"></picture>
+    <header class="hdr" data-tone="ink" data-part="head">${head(m)}</header>
+    <main>${nb(hero() + film() + where() + prices(m) + `<div class="light">${enclave()}${sizes()}${who(m)}</div>${wipe()}<div class="light l2">${dates(m)}${steps()}${questions()}</div>`)}${night(m)}</main>
+    <footer class="ft" data-part="foot">${foot(m)}</footer>
+    <div class="cbar" data-part="bar">${callBar(m)}</div></div>`;
+}
+export const PARTS = { head, book: bookCard, ways, foot, bar: callBar };

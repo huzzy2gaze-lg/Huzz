@@ -1,6 +1,6 @@
-// Pages other than the map: sign in, My sales, Approvals, Team.
+// Pages other than the map: My sales, Approvals, Team.
 import { S, G, esc, cr, pkr, day, ago, initials, nameOf, colorOf, isAdmin, STAGES, PAYMODES, STATUS } from "./core.js";
-import { SITE_DEFAULTS } from "./site.js";
+import { SITE_DEFAULTS } from "./content.js";
 import { todayPanel, contactButtons, leadContext, lateBadge } from "./today.js";
 
 export const PERMS = [
@@ -11,30 +11,6 @@ export const PERMS = [
   ["can_upload_docs", "Upload documents"],
   ["can_export", "Export reports (phase 3)"],
 ];
-
-export function loginPage() {
-  const demo = S.mode === "demo";
-  return `<div class="center"><div class="login">
-    <div class="brand">Orchard Sales</div>
-    <p class="meta">DHA Margalla Orchard · sales team</p>
-    ${demo
-      ? `<div class="demo-note"><b>Demo mode.</b> The data stays in this browser only. Choose a person to see what they can do.</div>
-         <div class="who">${S.api.demoUsers.map((u) => `<button class="whobtn" data-demo="${esc(u.email)}"><span class="av" style="background:#0E3A2C">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><small>${esc(u.note)}</small></span></button>`).join("")}</div>
-         <button class="linkbtn" data-act="resetDemo">Reset the demo data</button>`
-      : `<button class="btn google" data-act="signIn"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M17.6 9.2c0-.6-.1-1.2-.2-1.7H9v3.3h4.8a4.1 4.1 0 0 1-1.8 2.7v2.2h2.9c1.7-1.6 2.7-3.9 2.7-6.5z"/><path fill="#34A853" d="M9 18c2.4 0 4.5-.8 6-2.2l-2.9-2.2c-.8.5-1.8.9-3.1.9-2.4 0-4.4-1.6-5.1-3.8H.9v2.3A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.9 10.7a5.4 5.4 0 0 1 0-3.4V5H.9a9 9 0 0 0 0 8z"/><path fill="#EA4335" d="M9 3.6c1.3 0 2.5.5 3.5 1.4l2.6-2.6A9 9 0 0 0 .9 5l3 2.3C4.6 5.2 6.6 3.6 9 3.6z"/></svg>Sign in with Google</button>
-         <p class="meta">Use the Gmail address that the admin added for you.</p>`}
-  </div></div>`;
-}
-
-export function noAccessPage() {
-  if (S.mode === "artifact") return `<div class="center"><div class="login"><div class="brand">Orchard Sales</div><h3>No access yet</h3><p>${esc(S.api.noAccess)}</p></div></div>`;
-  return `<div class="center"><div class="login">
-    <div class="brand">Orchard Sales</div>
-    <h3>This account is not in the team list</h3>
-    <p>You signed in as <b>${esc(S.user && S.user.email)}</b>. Ask an admin to add this e-mail, or sign in with another account.</p>
-    <button class="btn" data-act="signOut">Sign out</button>
-  </div></div>`;
-}
 
 // ---------------------------------------------------------------- My sales
 function counts(deals) {

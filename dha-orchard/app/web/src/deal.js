@@ -1,6 +1,7 @@
 // The deal file: the stages from interest to the allotment letter, the details of each stage,
 // and the documents (photos and PDFs) for each stage. Also the documents of a plot.
-import { S, esc, cr, pkr, day, ago, nameOf, isAdmin, can, PAYMODES, toast } from "./core.js";
+import { S, esc, cr, pkr, day, ago, nameOf, isAdmin, can, PAYMODES, toast, dstr } from "./core.js";
+export { dstr };
 
 export const AUTHORITIES = ["FGEHA", "CDA", "Housing Foundation", "DHA", "Other"];
 export const TRANSFER_MODES = { pay_order: "Pay order", bank_transfer: "Bank transfer", cash: "Cash", other: "Other" };
@@ -40,11 +41,6 @@ export const stageIndex = (k) => FLOW.findIndex((s) => s.k === k);
 export const PLOT_DOCS = ["lp_letter"];
 
 // a date value from either backend as YYYY-MM-DD
-export function dstr(v) {
-  if (!v) return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  return String(v).slice(0, 10);
-}
 
 const docsOf = (dealId, stage) => S.documents.filter((x) => x.deal_id === dealId && (!stage || x.stage === stage));
 
