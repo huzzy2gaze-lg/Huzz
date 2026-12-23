@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Turns a render of land_scene.py into a finished picture: sky and thin cloud, air between the camera and the hills,
+light of the street lamps, bloom, tone curve (AgX from Blender's own colour files).
+  python3 finish.py <land dir> <in.exr> <out.png|jpg|webp> --view hero-w --state gold [--ev 0.0] [--q 90] [--w 1600]
+The sky comes from land_scene.py sky (sky-<state>.exr, a full panorama), so the picture and the live scene have one sky."""
+import sys, os, json, math
+import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
+HERE = os.path.dirname(os.path.abspath(__file__)); LAND, SRC, OUT = sys.argv[1:4]; M, EX = 337.3143, 1.35
+def opt(k, d=None): return sys.argv[sys.argv.index('--' + k) + 1] if '--' + k in sys.argv else d
+V = json.load(open(opt('views', HERE + '/views.json'))); ST = V['states'][opt('state', 'gold')]; state = opt('state', 'gold')
+
+def exr(path):                                                                    # all channels of the file as one dictionary
+    return {k: np.asarray(c.pixels, np.float32) for p in OpenEXR.File(path, separate_channels=True).parts for k, c in p.channels.items() if 'Noisy' not in k}
+def pick(ch, *ends):
+    for e in ends:
+        k = [c for c in ch if c.endswith(e)]
+        if k: return ch[sorted(k, key=len)[0]]
+    raise KeyError(ends)
+def blur(a, s):                                                                   # large soft blur, fast
+    k = max(1, int(s // 4)); h, w = a.shape[:2]; b = cv2.resize(a, (max(2, w // k), max(2, h // k)), interpolation=cv2.INTER_AREA); return cv2.resize(cv2.GaussianBlur(b, (0, 0), s / k, borderType=cv2.BORDER_REPLICATE), (w, h), interpolation=cv2.INTER_CUBIC)
+
+# ---- sky: directions are (north x, up y, south z) = scene axes
+def noise2(x, y, seed):                                                          # smooth noise on any coordinates
+    r = np.random.default_rng(seed).random((256, 256)).astype(np.float32); xi, yi = np.floor(x).astype(int), np.floor(y).astype(int); u, v = x - xi, y - yi; u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v); g = lambda a, b: r[(yi + b) & 255, (xi + a) & 255]
+    return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v
+def fbm(x, y, seed, o=5):
+    s, a, t = 0., .5, 0.
+    for k in range(o): s = s + noise2(x * 2 ** k, y * 2 ** k, seed + k) * a; t += a; a *= .52
+    return s / t
+def sundir(): a, e = math.radians(ST['az'] - 357.3), math.radians(ST['el']); return np.array([math.cos(a) * math.cos(e), math.sin(e), math.sin(a) * math.cos(e)])
+def sky(d, clouds=True):
+    P = exr(f'{LAND}/sky-{state}.exr'); pan = np.stack([pick(P, 'Combined.' + c, c) for c in 'RGB'], -1); h, w = pan.shape[:2]
+    az = np.arctan2(d[..., 2], d[..., 0]); el = np.arcsin(np.clip(d[..., 1], -1, 1)); lut = lambda a, e: cv2.remap(pan, (((.5 + a / (2 * np.pi)) % 1) * w - .5).astype(np.float32), ((.5 - np.maximum(e, .024) / np.pi) * h - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    c = lut(az, el); hz = (lut(az, np.full_like(el, .026)) + lut(az, np.full_like(el, .060))) * .5; s = sundir(); cs = np.clip(d @ s, -1, 1)
+    if clouds and ST.get('cirrus', 1):                                             # thin high cloud, streaked by the wind, lit from below when the sun is low
+        up = np.maximum(d[..., 1], .02); px, py = d[..., 0] / (up + .10), d[..., 2] / (up + .10); a = .55; x, y = px * math.cos(a) + py * math.sin(a), -px * math.sin(a) + py * math.cos(a)
+        wx, wy = fbm(x * .5, y * .5, 5, 3) - .5, fbm(x * .5 + 7, y * .5, 9, 3) - .5; n = fbm(x * .34 + wx * 1.6, y * 1.35 + wy * 1.8, 21, 6); big = fbm(x * .16 + 3, y * .22 + 9, 33, 3)
+        den = np.clip((n - .50) / .30, 0, 1) ** 1.3 * np.clip((big - .36) / .26, 0, 1); den *= np.clip((d[..., 1] - .015) / .10, 0, 1) * ST.get('cirrus', 1)
+        lit = hz * .55 + np.float32(ST.get('cloud', (1.0, .72, .50))) * hz.mean(-1, keepdims=True) * (.75 + 1.3 * np.clip(cs, 0, 1)[..., None] ** 3); c = c + (lit - c) * (den * .62)[..., None]
+    return c, hz, cs
+
+ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
+rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0)
+if opt('ortho'): full = rgb; dist = None
+else:
+    v = V['views'][opt('view', 'hero-w')]; p, q = np.array(v['pos'], float), np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)
+    b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
+    d = f + ((X * 2 - 1) * v['tx'])[..., None] * r + ((1 - 2 * Y) * v['ty'])[..., None] * u; d = (d / np.linalg.norm(d, axis=-1, keepdims=True)).astype(np.float32)
+    bg, hz, cs = sky(d); cam = np.array([p[0] * M, -p[2] * M, p[1] * M]); has = al[..., 0] > .02
+    dist = np.where(has, np.linalg.norm(pos - cam, axis=-1), 0); h0, h1 = cam[2] / EX, np.where(has, pos[..., 2] / EX, 0)          # true heights above the scheme
+    H = ST.get('scale', 900.); g = lambda z: np.exp(-np.maximum(z, -60) / H); dz = h1 - h0; mean = np.where(np.abs(dz) > 1, H * (g(h0) - g(h1)) / np.where(np.abs(dz) > 1, dz, 1), g((h0 + h1) / 2))
+    tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
+    land = rgb / np.maximum(al, 1e-3); land = land * T + air * (1 - T); full = land * al + bg * (1 - al)
+    disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
+    if ST['night'] > 0:                                                            # the lamp heads: small warm lights, hidden behind hills and houses
+        D = np.load(LAND + '/lamps.npz'); L = D['p']; P3 = np.stack([L[:, 0], D['y'] + L[:, 2] / M * 1.0, L[:, 1]], 1) - p; zc = P3 @ f; ok = zc > .05; sx, sy = (P3 @ r)[ok] / zc[ok] / v['tx'], (P3 @ u)[ok] / zc[ok] / v['ty']; zc = zc[ok]; inn = (np.abs(sx) < 1) & (np.abs(sy) < 1); sx, sy, zc = sx[inn], sy[inn], zc[inn]; st = L[ok][inn][:, 3]; ins = D['scheme'][ok][inn]
+        ix, iy = ((sx + 1) / 2 * w).astype(int), ((1 - sy) / 2 * h).astype(int); md = dist[iy, ix]; vis = (md == 0) | (md > zc * M * .985); I = np.zeros((h, w, 3), np.float32); pw = ST['night'] * st * (w / 2592) ** 2 * np.clip(30 / zc ** 2, .02, 6) * np.exp(-zc * M / 9000); np.add.at(I, (iy[vis], ix[vis]), (np.where(ins[:, None], np.float32([1, .68, .36]), np.float32([1, .60, .28])) * pw[:, None])[vis])
+        k = w / 2592; full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * 5 + cv2.GaussianBlur(I, (0, 0), 5 * k) * 14 + blur(I, 26 * k) * 60) * ST.get('lampgain', 1.)
+
+ev = 2 ** (ST.get('ev', 0) + float(opt('ev', 0))); img = np.maximum(full, 0) * ev * np.float32(ST.get('wb', (1, 1, 1)))
+hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / 2592; img = img + (blur(hi, 10 * k) * .06 + blur(hi, 60 * k) * .05)
+cfg = ocio.Config.CreateFromFile('/usr/local/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio'); t = ocio.DisplayViewTransform(src='Linear Rec.709', display='sRGB', view='AgX')
+lv = ocio.LegacyViewingPipeline(); lv.setDisplayViewTransform(t); lv.setLooksOverrideEnabled(True); lv.setLooksOverride(ST.get('look', 'AgX - Medium High Contrast')); pr = lv.getProcessor(cfg).getDefaultCPUProcessor()
+o = np.ascontiguousarray(img.astype(np.float32)); pr.applyRGB(o); o = np.clip(o, 0, 1)
+sat = ST.get('sat', 1.08); l = (o @ np.float32([.2126, .7152, .0722]))[..., None]; o = np.clip(l + (o - l) * sat, 0, 1)
+W = int(opt('w', w)); o = cv2.resize(o, (W, round(h * W / w)), interpolation=cv2.INTER_AREA) if W < w else o
+o8 = np.clip(o * 255 + np.random.default_rng(1).uniform(-.5, .5, o.shape) + .0, 0, 255).round().astype(np.uint8)[..., ::-1]     # a little dither: no bands in the sky
+q = int(opt('q', 90)); cv2.imwrite(OUT, o8, [cv2.IMWRITE_JPEG_QUALITY, q] if OUT.endswith('jpg') else [cv2.IMWRITE_WEBP_QUALITY, q] if OUT.endswith('webp') else []); print(OUT, o8.shape, os.path.getsize(OUT) // 1024, 'KB', 'mean', o8.mean(axis=(0, 1)).round(1))
