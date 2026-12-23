@@ -66,11 +66,14 @@ Look find(mat4 M, vec4 p, float hold) {
   return Look(vec2(.5 + .5 * n.x, .5 - .5 * n.y), c.w > .02 ? smoothstep(mix(0., -.05, hold), mix(.1, 0., hold), min(e.x, e.y)) : 0., w);
 }
 // what the model of light and air misses at this place, as a soft difference of colours: it makes the base and the still meet without a
-// seam. The lower half of the map is for the land, the upper half for the sky (part: 0 or 1). Where the soft level knows too little, a softer one helps
-vec3 miss(sampler2D V, Look k, float part) {
-  if (k.w < .02) return vec3(0.); vec2 o = max(abs(k.uv - .5) - .5, 0.), q = clamp(vec2(k.uv.x, 1. - k.uv.y), .03, .97); q.y = (q.y + part) * .5;
-  vec4 d = textureLod(V, q, 2.6) + .2 * textureLod(V, q, 4.3); return (d.rgb - .502 * 1.2) * .5 / max(d.a, .06) * exp(-6. * (o.x + o.y));
+// seam. The lower half of the map is for the land, the upper half for the sky (part: 0 or 1). Where the soft level knows too little, a softer one helps.
+// on: how far the still is loaded. alpha: how far this place lies outside the still
+vec4 miss(sampler2D V, Look k, float part, float on) {
+  if (k.w < .02 || on <= 0.) return vec4(0., 0., 0., 9.); vec2 o = max(abs(k.uv - .5) - .5, 0.), q = clamp(vec2(k.uv.x, 1. - k.uv.y), .03, .97); q.y = (q.y + part) * .5;
+  vec4 d = textureLod(V, q, 2.6) + .2 * textureLod(V, q, 4.3); return vec4((d.rgb - .502 * 1.2) * .5 / max(d.a, .06) * on, o.x + o.y + 9. * (1. - on));
 }
+// the corrections of both stills: at the edge of a still only its own counts, so no line shows between them; far from both they fade
+vec3 meet(vec4 a, vec4 b, float s, float fade) { return mix(a.rgb, b.rgb, (a.a + .01 * s) / (a.a + b.a + .01)) * exp(-fade * min(a.a, b.a)); }
 // a day colour in the evening, where the night still shows nothing (or is not loaded yet, on: how far it is): dark and blue, and a part of the soft colour of the night still
 vec3 dim(vec3 c, sampler2D T, vec2 uv, float on) { return mix(c * vec3(.24, .27, .38), textureLod(T, clamp(uv, .01, .99), 3.).rgb, on); }
 // smallest number of picture dots for one dot of the screen, in any direction: under 1 the picture looks soft
@@ -180,8 +183,7 @@ void main() {
 #endif
     l *= mix(vec3(1.), exp((PH0 + PH1 * vF.x) * ob), s);
     l = vAir + (l * uGain - vAir) * exp(-BETA * vS.x); vec3 e = toShow(l);
-    vec3 ma = uMix.y > 0. ? miss(vA, ka, 0.) * uMix.y : vec3(0.), mb = uMix.z > 0. && !dusk ? miss(vB, kb, 0.) * uMix.z : ma;
-    e = clamp(e + mix(ma, mb, uMix.y > 0. ? smoothstep(.1, .9, uMix.x) : 1.), 0., 1.);
+    e = clamp(max(e + meet(miss(vA, ka, 0., uMix.y), miss(vB, kb, 0., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 5.), e * .42), 0., 1.); // a dark place in a shadow of the clouds stays dark green, not blue
     // what no still saw and no ground picture shows (or a wall between soft pictures) takes the soft colour that a still has at this place: no dark or light strokes
     float D = distance(uCam, vP), no = 1. - g0.a, qa = ka.in_ * uMix.y, qb = dusk ? 0. : kb.in_ * uMix.z, wa = qa * (1. - tt.y * qb), wb = qb * (1. - (1. - tt.y) * qa);
 #ifdef HOUSE
@@ -223,8 +225,7 @@ void main() {
   if (r > .003) {
     float e = asin(clamp(d.y, -1., 1.)); vec3 g = mix(vec3(.87, .87, .84), vec3(.24, .43, .63), pow(clamp(e / 1.05, 0., 1.), .55)); // without the sky picture
     if (uSky.z > 0.) g = mix(g, textureLod(tSky, vec2(atan(d.z, d.x) / 6.2831853 + .5, clamp(1. - (e - uSky.x) / uSky.y, .002, .998)), 0.).rgb, uSky.z);
-    vec3 ma = uMix.y > 0. ? miss(vA, ka, 1.) * uMix.y : vec3(0.), mb = uMix.z > 0. && !dusk ? miss(vB, kb, 1.) * uMix.z : ma;
-    g = clamp(g + mix(ma, mb, uMix.y > 0. ? smoothstep(.1, .9, uMix.x) : 1.), 0., 1.);
+    g = clamp(g + meet(miss(vA, ka, 1., uMix.y), miss(vB, kb, 1., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 1.5), 0., 1.);
     if (dark) g = dim(g, tA, ka.uv, uMix.y);
     c += g * r;
   }

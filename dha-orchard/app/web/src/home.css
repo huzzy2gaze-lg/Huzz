@@ -19,7 +19,7 @@
   --disp:"Gloock","Gloock R",Georgia,serif;--body:"Instrument Sans","Instrument R",system-ui,-apple-system,"Segoe UI",sans-serif;
   --out:cubic-bezier(.23,1,.32,1);--enter:cubic-bezier(.16,1,.3,1);--move:cubic-bezier(.77,0,.175,1);--sheet:cubic-bezier(.32,.72,0,1);
   --m:max(clamp(20px,4.6vw,88px),(100vw - 1760px)/2); /* the page margin, the same for every section */
-  --hdr:80px;--ridge:.355;              /* where the ridge of the hills stands in the first picture (share of the height) */
+  --hdr:80px;--ry:calc(50vh - .145*max(100vh,41.67vw));   /* the ridge of the hills in the first picture: its place on the screen, also where the picture is cropped (41.67vw: the height of the picture when it is as wide as the screen) */
   color:var(--abyss);background:var(--abyss);font:400 17px/1.55 var(--body);font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased;
   display:block;min-height:0;position:relative;isolation:isolate
 }
@@ -113,8 +113,8 @@
 .act .pcol,.act .col,.act .heroend{pointer-events:auto} /* a tap on the words is not a tap on the land behind them */
 /* 1 the first screen */
 .a-hero{height:262vh;height:262svh}
-.hero{position:relative;height:100vh;height:100svh;min-height:560px}
-.hm .mega{position:absolute;left:var(--m);right:var(--m);bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .14em);font:400 clamp(56px,7.35vw,136px)/.98 var(--disp);letter-spacing:-.022em;color:var(--abyss);white-space:nowrap}
+.hero{position:relative;height:100vh;height:100svh}
+.hm .mega{position:absolute;left:var(--m);right:var(--m);bottom:calc(100svh - var(--ry) - .14em);font:400 clamp(40px,min(7.35vw,(var(--ry) - var(--hdr))/1.9),136px)/.98 var(--disp);letter-spacing:-.022em;color:var(--abyss);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.hm .mega{animation:rise 1.25s var(--out) both}}
 /* the hills stand in front of the headline (a strip of the same picture, with a clear sky) */
 .ridge{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;pointer-events:none;transition:opacity .6s ease}
@@ -381,17 +381,17 @@
 
 /* ---------------------------------------------------------------- phones: their own layout, the picture above and the text below */
 @media (max-width:760px){
-  .hm{--hdr:60px;--m:20px;--ridge:.418;padding-bottom:0}
+  .hm{--hdr:60px;--m:20px;--ry:calc(50vh - .082*max(100vh,229.7vw));padding-bottom:0}
   .hidep{display:none!important}
   .hdtel,.hdbook,.hdnav a:nth-child(2),.hdnav a:nth-child(3){display:none!important}
   .hdnav{gap:20px}
   .hm .brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}
-  .hm .mega{font-size:min(13.2vw,60px);line-height:1;bottom:calc(100lvh*(1 - var(--ridge)) - (100lvh - 100svh) - .04em)}
+  .hm .mega{font-size:min(13.2vw,60px,(var(--ry) - var(--hdr))/3.05);line-height:1;bottom:calc(100svh - var(--ry) - .04em)}
   .mega .l2 .ln{display:block}
   .a-hero{height:240vh;height:240svh}
   .heroend{bottom:calc(84px + env(safe-area-inset-bottom,0px));gap:14px;width:auto;right:20px}
   .hm .heroend .lead{font-size:18px;line-height:1.45}
-  .stage .shade::before{background:linear-gradient(0deg,rgba(6,37,42,0.97) 18%,rgba(6,37,42,0.937) 22.7%,rgba(6,37,42,0.848) 27.3%,rgba(6,37,42,0.719) 32%,rgba(6,37,42,0.566) 36.7%,rgba(6,37,42,0.404) 41.3%,rgba(6,37,42,0.251) 46%,rgba(6,37,42,0.122) 50.7%,rgba(6,37,42,0.033) 55.3%,rgba(6,37,42,0) 60%)}
+  .stage .shade::before{background:linear-gradient(0deg,rgba(6,37,42,0.97) 18%,rgba(6,37,42,0.937) 22.7%,rgba(6,37,42,0.848) 27.3%,rgba(6,37,42,0.719) 32%,rgba(6,37,42,0.566) 36.7%,rgba(6,37,42,0.36) 41.3%,rgba(6,37,42,0.17) 46%,rgba(6,37,42,0.055) 50.7%,rgba(6,37,42,0.012) 54%,rgba(6,37,42,0) 57%)}
   .stage[data-shade="side"] .shade::after{opacity:0}
   .stage[data-shade="night"] .shade::after{background:linear-gradient(0deg,rgba(6,37,42,0.930) 34.0%,rgba(6,37,42,0.912) 38.3%,rgba(6,37,42,0.861) 42.7%,rgba(6,37,42,0.785) 47.0%,rgba(6,37,42,0.689) 51.3%,rgba(6,37,42,0.580) 55.7%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.350) 64.3%,rgba(6,37,42,0.241) 68.7%,rgba(6,37,42,0.145) 73.0%,rgba(6,37,42,0.069) 77.3%,rgba(6,37,42,0.018) 81.7%,rgba(6,37,42,0.000) 86.0%)}
   .stage[data-shade="side"] .shade::before{opacity:0}
@@ -465,7 +465,9 @@
   .hm .plotcard:has([data-saveplot]) .row{flex-wrap:wrap}.hm .plotcard:has([data-saveplot]) .row .btn{flex:1}.hm .plotcard:has([data-saveplot]) .row .rose{flex:1 0 100%}
   .xmaplayer:has(.plotcard) .zoom{display:none}
 }
-@media (max-width:360px){.hm .brand span{font-size:20px}.hm .cb{min-width:66px}.cbar .btn{padding:0 12px}}
+@media (max-width:345px){.hdnav button{display:none!important}}
+@media (max-width:374px){.hdnav{gap:14px}.hm .brand{gap:7px}}
+@media (max-width:360px){.hm .brand span{font-size:19px}.hm .cb{min-width:66px}.cbar .btn{padding:0 12px}}
 /* large screens: the text grows with the picture */
 @media (min-width:1680px) and (min-height:860px){
   .hm{font-size:19px;--hdr:88px}
@@ -486,8 +488,11 @@
   .pcol{width:min(720px,100vw - 2*var(--m));padding:calc(var(--hdr) + 2px) 0 6px;gap:6px}.pcol h2{display:none}
   .hm .tabs3 button{min-height:40px}.pan{grid-template-columns:auto minmax(0,1fr);gap:6px 28px;align-items:center}.pan .row{grid-column:1/-1}
   .fig b{font-size:52px}.fig small{max-width:9em}.outl th{width:190px;padding:2px 0}.outl th small{display:inline}.outl td{height:30px}.hm .pan .btn{min-height:42px}.pcol .note{line-height:1.35}}
+@media (min-width:761px) and (max-height:480px){.hm .mega{font-size:min(5.7vw,(var(--ry) - var(--hdr))/1.15)}.mega .ln{display:inline}.heroend{gap:10px}.hm .heroend .lead{font-size:16px;line-height:1.4}.hm .heroend .btn{min-height:44px}.hm .truth{font-size:14px}}
+@media (max-width:760px) and (max-height:530px){.heroend{gap:10px;bottom:76px}.hm .heroend .lead{font-size:16px;line-height:1.35}.hm .heroend .btn{min-height:44px}.hm .truth{font-size:14px;line-height:1.35}}
 @media (max-width:760px) and (max-height:530px){.pcol h2{display:none}.pcol,.pan{gap:6px}.fig b{font-size:44px}.outl th{padding:0}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
-@supports not (height:100lvh){.hm .mega{bottom:calc(100vh*(1 - var(--ridge)) - .1em)}} /* browsers before 2022 */
+@supports (height:100lvh){.hm{--ry:calc(50lvh - .145*max(100lvh,41.67vw))}@media (max-width:760px){.hm{--ry:calc(50lvh - .082*max(100lvh,229.7vw))}}}
+@supports not (height:100lvh){.hm .mega{bottom:calc(100vh - var(--ry) - .1em)}} /* browsers before 2022 */
 
 /* ---------------------------------------------------------------- less motion: the pictures change by a soft fade, nothing flies */
 @media (prefers-reduced-motion:reduce){.hm *,.hm *::before,.hm *::after{transition-duration:.01ms!important;animation:none!important}.stage .still{transition:opacity .4s ease!important}}

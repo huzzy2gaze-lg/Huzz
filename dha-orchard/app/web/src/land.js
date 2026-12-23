@@ -223,7 +223,7 @@ export async function makeLand(o) {
     setGeo,
     sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
     get busy() { return !!raf; },
-    has(p) { const i = floor(clamp(+p || 0, 0, last)), ok = (s) => !s || s.state === "ready"; return S.dead || S.lost || (!!pics.core && pics.core.state === "ready" && ok(stills[i]) && ok(stills[i + 1])); }, // are the pictures for this place there?
+    has(p) { const i = floor(clamp(+p || 0, 0, last)), ok = (s) => !s || s.state === "ready"; return S.dead || S.lost || (!!pics.core && pics.core.state === "ready" && ok(stills[i]) && (p - i < 0.01 || ok(stills[i + 1]))); }, // are the pictures for this place there?
     redraw() { if (!S.lost) wake(); },                                                                                                 // after the visitor comes back from another app
     stats: () => ({ fps: S.ms ? round(1000 / S.ms) : 0, dpr: S.dpr, tris: round(tris), ms: S.ms || 0, calls, frames: S.frames, loaded: [...stills.filter((s) => s.state === "ready").map((s) => s.name), ...Object.keys(pics).filter((k) => pics[k].state === "ready").map((k) => (k === "sky" ? k : "base-" + k))] }),
     dispose() {

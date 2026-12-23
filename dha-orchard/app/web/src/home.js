@@ -95,17 +95,19 @@ function mount(root) {
 
 // ---------------------------------------------------------------- the frame: read the scroll position once, then set everything
 const ask = () => { if (H && !H.raf) H.raf = requestAnimationFrame(tick); };
+const marks = (m) => [0, m.f0, m.w0, m.p0, m.l0, m.z0, m.m0, m.n0, m.end];
 function measure() {
-  const y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
+  const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), c2 = at(H.cols[1])[0];
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
-    vw, vh, sv, phone, set, sw, sh, calm, hdr: H.hdr.offsetHeight, f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
+    vw, vh, sv, phone, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
     w0, c2: phone ? c2 - parseFloat(getComputedStyle(H.cols[1]).marginTop) : c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path, with a rest at every block
-    knots: [[w0, 2], [p0 - 0.8 * sv, 2.08], [p0 + 0.05 * sv, 3], [p0 + 0.2 * PL, 3], [p0 + 0.42 * PL, 4], [p0 + 0.6 * PL, 4], [p0 + 0.82 * PL, 5], [1e9, 5]],
-    rest: { A: p0 + 0.1 * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
+    // (a phone: the window with the land slides in on the overview, then the camera flies to Block A in it)
+    knots: [[w0, 2], ...(phone ? [[p0 - 0.32 * sv, 2.02], [p0 + 0.09 * PL, 3]] : [[p0 - 0.8 * sv, 2.08], [p0 + 0.05 * sv, 3]]), [p0 + 0.2 * PL, 3], [p0 + 0.42 * PL, 4], [p0 + 0.6 * PL, 4], [p0 + 0.82 * PL, 5], [1e9, 5]],
+    rest: { A: p0 + (phone ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
     colR: phone ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
   };
@@ -117,6 +119,10 @@ function measure() {
   for (const e of H.night.querySelectorAll(".nightsay,.formcard,.nightways")) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
   H.gate = place(GATE, 1);
   if (H.signed && (H.signed.sw !== sw || H.signed.sh !== sh)) H.signed = null; // the headline has a new size and place
+  if (touch && old && old.vw !== vw && H.y > 0) { // the phone was turned: stay at the same place of the same section
+    const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
+    const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
+  }
   if (L) { L.resize(sw, sh, devicePixelRatio); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
 }
 function along(y) {
@@ -129,7 +135,7 @@ function tick() {
   H.raf = 0;
   if (!H.root.isConnected) return unmountHome();
   if (H.dirty) { H.dirty = false; measure(); }
-  const y = Math.max(0, scrollY), m = H.m, { sv, vh } = m, s = {};
+  const y = (H.y = Math.max(0, scrollY)), m = H.m, { sv, vh } = m, s = {};
   // where are we?
   const fk = m.calm ? (y > m.full ? 1 : 0) : clamp((y - m.f0) / (0.5 * sv));
   s.zone = y < m.full ? 0 : y < m.l0 ? 1 : 2;
@@ -138,8 +144,11 @@ function tick() {
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - 3, 0, 2)] : null;
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
   camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
-  const fade = 1 - clamp((y - 0.22 * sv) / (0.34 * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
-  if (touch) { const o = H.live ? 1 - clamp((y - 0.2 * sv) / (0.2 * sv)) : 1; if (o !== H.h1o) { H.h1o = o; H.h1.style.opacity = o < 1 ? o.toFixed(3) : ""; } }
+  const fade = 1 - clamp((y - (m.phone ? 0.12 : 0.22) * sv) / ((m.phone ? 0.24 : 0.34) * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
+  if (touch) { // the words dissolve just before they reach the header (its text would lie on them)
+    const cut = Math.round(clamp(y + m.hdr - m.h1[0] + 6, -48, m.h1[1] + 8)), soft = Math.round(clamp(y, 0, 48)), k = y > 1 && cut > -48 ? cut + " " + soft : "";
+    if (k !== H.cut) { H.cut = k; H.h1.style.webkitMaskImage = H.h1.style.maskImage = k ? `linear-gradient(transparent ${cut}px,#000 ${cut + soft}px)` : ""; }
+  }
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
@@ -150,7 +159,7 @@ function tick() {
 }
 
 // the bar on a phone says which block the call is about
-function barName(b) { const e = H.bar.querySelector(".rose"), t = b && H.m && H.m.phone ? "Book a call: Block\u00a0" + b : "Book a call"; if (e && e.textContent !== t) e.textContent = t; }
+function barName(b) { const e = H.bar.querySelector(".rose"), t = b && H.m && H.m.phone && H.m.vw > 366 ? "Book a call: Block\u00a0" + b : "Book a call"; if (e && e.textContent !== t) e.textContent = t; }
 // ---------------------------------------------------------------- the camera and the pictures
 function camera(s) {
   const o = H.s;
@@ -190,6 +199,11 @@ function place(p, i) {
 }
 const spot = (p) => (H.live && L ? L.project(p) : place(p, H.pic || 0));
 
+// the first picture is on the screen (or three seconds are over)
+const painted = () => new Promise((f) => {
+  const is = (l) => l.some((e) => e.name === "first-contentful-paint"); if (is(performance.getEntriesByType("paint"))) return f(); setTimeout(f, 3000);
+  try { new PerformanceObserver((l, o) => { if (is(l.getEntries())) { o.disconnect(); setTimeout(f, 60); } }).observe({ type: "paint", buffered: true }); } catch {}
+});
 // the live land: it comes after the first picture, never in the way of it
 function startLand() {
   fetchViews();
@@ -212,7 +226,7 @@ function startLand() {
       attach();
     })().catch((e) => { console.warn("The live land did not start:", e && e.message); lost(); });
   };
-  const idle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 400));
+  const idle = () => painted().then(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 400)));
   if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
 }
 function attach() {
@@ -335,7 +349,7 @@ function bar() { // the three lines under the film show the position in it
 }
 function filmTick(y, k) {
   const m = H.m, F = H.film, c = H.filmsec.classList, v = H.video;
-  if (!v.poster && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${m.phone ? "p" : "w"}.webp${FV}`; // the first picture of the film that this screen gets
+  if (!v.poster && document.readyState === "complete" && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${m.phone ? "p" : "w"}.webp${FV}`; // the first picture of the film that this screen gets
   if (H.film.want && y > m.f0 - 1.3 * m.sv && y < m.filmEnd) filmLoad();
   if (k !== F.k || F.g !== H.gate) {
     F.k = k; F.g = H.gate;
@@ -492,7 +506,11 @@ export function goTo(id, byClick) {
   if (!far) { glide(to); setTimeout(done, reduce() ? 0 : 900); return; }
   if (reduce()) { scrollTo({ top: to, behavior: "instant" }); return done(); }
   const v = document.createElement("div"); v.className = "dip"; document.body.append(v); void v.offsetWidth; v.classList.add("on");
-  setTimeout(() => { scrollTo({ top: to, behavior: "instant" }); tick(); done(); requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.remove("on"); setTimeout(() => v.remove(), 420); })); }, 170);
+  setTimeout(() => { scrollTo({ top: to, behavior: "instant" }); tick(); done();
+    const t = performance.now(), up = () => { // the land of the new place must be there, but nobody waits longer than a second
+      if (L && H && H.live && !H.s.covered && !L.has(H.s.p) && performance.now() - t < 900) return setTimeout(up, 60);
+      requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.remove("on"); setTimeout(() => v.remove(), 420); }));
+    }; up(); }, 170);
 }
 
 // ---------------------------------------------------------------- the numbered plan: the camera flies down to it
