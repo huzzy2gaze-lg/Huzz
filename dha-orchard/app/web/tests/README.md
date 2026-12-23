@@ -11,7 +11,7 @@ npx vite preview --port 4173 --outDir /tmp/dist-t
 
 | File | What it tests | Needs |
 | --- | --- | --- |
-| `flow-home.cjs` | The home page: every section on laptop and phone, the price blocks, the site film, the home film, keys, small and very large screens, reduced motion, the booking form, a booking without a connection. `node tests/flow-home.cjs [desk\|phone\|sizes\|calm\|book] [port] [gl]` (`gl`: with the live 3D, slow without a graphics card) | the test build |
+| `flow-home.cjs` | The home page: every section on laptop and phone, the price blocks, the site film, the home film, keys, small and very large screens, reduced motion, the booking form, a booking without a connection; `weak`: the Back button, a slow or missing plan, a plot without a number, a form sent before the script. `node tests/flow-home.cjs [desk\|phone\|sizes\|calm\|book\|weak] [port] [gl]` (`gl`: with the live 3D, slow without a graphics card) | the test build |
 | `flow-plotmap.cjs` | The official numbered plan: open it, open a block, tap a plot, search, go back | the test build |
 | `flow-public.cjs` | A visitor on the real build: links, share links, old links, no text of the sales system | a build with `--mode bare` on port 4176 |
 | `flow7.cjs` | A booked call from the website arrives with the admin, is assigned and becomes a client | the test build |

@@ -17,7 +17,7 @@ const saver = () => !!(navigator.connection && navigator.connection.saveData);
 const fine = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 const FV = typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : "";
 const touch = matchMedia("(pointer: coarse)").matches; // a finger scrolls the page on another thread than this script: there the headline stays normal text
-const plan2 = (px, py) => [(px - 2183.5) / 436.7, (py - 1787.5) / 436.7];
+const UNIT = 4367 / 2096.1, plan2 = (x, y) => [(x * UNIT - 2183.5) / 436.7, (y * UNIT - 1787.5) / 436.7]; // a point of the traced plan (plotdata.json, 2096 units wide) on the land
 
 // names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right]
 const GATE = [-3.862, 0.03, -3.898];
@@ -113,7 +113,8 @@ function measure() {
   };
   const kids = (e, from) => { const r = [...e.children].map((k) => k.getBoundingClientRect()).filter((b) => b.height); if (r.length) H.m.texts.push([from + Math.min(...r.map((b) => b.top)), from + Math.max(...r.map((b) => b.bottom))]); };
   for (const c of H.cols) kids(c, y);
-  const pin = H.prices.querySelector(".pin").getBoundingClientRect().top; kids(H.prices.querySelector(".pcol"), p0 + PL - pin);
+  const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
+  H.m.win = phone ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
   for (const e of H.night.querySelectorAll(".nightsay,.formcard,.nightways")) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
@@ -275,12 +276,29 @@ function sign(y) {
 }
 
 // ---------------------------------------------------------------- names on the land
+// where the name of a block stands: on a plot in the middle of the part that a visitor sees beside the card.
+// i: the stop of the camera (2: all blocks, 3 to 5: one block). A list of [x, z] by block, worked out once for a screen size.
+function middles(i) {
+  const m = H.m; if (m.mid[i]) return m.mid[i];
+  const one = i > 2, low = one ? m.win : m.sh, left = m.phone ? 0 : m.colR, spots = [];
+  for (const b of one ? [PRICED[i - 3]] : Object.keys(G.geo.blocks)) {
+    const g = G.geo.blocks[b]; let seen = [];
+    for (const p of g.plots) { const [x, z] = plan2(p.cx, p.cy), q = place([x, 0.02, z], i); if (q && !q.behind && q.x > left + 24 && q.x < m.sw - 24 && q.y > 10 && q.y < low - 14) seen.push([q.x, q.y, x, z]); }
+    if (!seen.length) { const [x, z] = plan2(g.label[0], g.label[1]), q = place([x, 0.02, z], i); seen = [[q ? q.x : 0, q ? q.y : 0, x, z]]; }
+    const mean = (k) => seen.reduce((a, e) => a + e[k], 0) / seen.length;
+    spots.push({ b, seen, x: mean(0), y: one ? clamp(mean(1) + 14, 124, low - 24) : mean(1), lo: Math.min(...seen.map((e) => e[0])), hi: Math.max(...seen.map((e) => e[0])) }); // one block: its plate needs room above
+  }
+  // all letters: every one gets a column of its own, so that the line of one never runs through the plate of another
+  const gap = m.phone ? 27 : 48; for (let n = 0; n < 60; n++) for (const a of spots) for (const c of spots) if (a !== c && a.x <= c.x && c.x - a.x < gap) { const d = (gap - c.x + a.x) / 2; a.x = Math.max(a.lo, a.x - d); c.x = Math.min(c.hi, c.x + d + 0.01); }
+  const out = {}; for (const t of spots) { const far = (e) => ((e[0] - t.x) * (one ? 1 : 4)) ** 2 + (e[1] - t.y) ** 2; out[t.b] = t.seen.reduce((a, e) => (far(e) < far(a) ? e : a)).slice(2); }
+  return (m.mid[i] = out);
+}
 function names(s) {
   const want = new Map();
   if (s.act === "gate") want.set("Main gate", { html: "Main gate", p: GATE });
   if (s.act === "where") { for (const [t, x, h, z, a] of PLACES) want.set(t, { html: H.m.phone && a ? t.replace(" University", "") : t, p: [x, h, z], a }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
   const letters = s.act === "numbers" ? (G.geo ? Object.keys(G.geo.blocks) : []) : s.block ? [s.block] : [];
-  for (const b of letters) { const l = G.geo && G.geo.blocks[b] && G.geo.blocks[b].label; if (l) { const [x, z] = plan2(l[0], l[1]); want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
+  for (const b of letters) { if (G.geo && G.geo.blocks[b]) { const [x, z] = middles(s.block ? 3 + PRICED.indexOf(b) : 2)[b]; want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);
   for (const [k, t] of H.tags) if (!want.has(k)) { t.want = false; t.el.classList.remove("on"); }
   for (const [k, w] of want) {
@@ -299,14 +317,14 @@ function moved() { // after every drawn frame of the land
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;
-    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y > 100 && q.y < B - 8;
+    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y > 96 && q.y < B - 8;
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
   list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line
   const done = [];
   for (const t of list) {
     const { q, w, h } = t, x0 = clamp(q.x + (t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2), Math.max(8, side), W - w - 8); let stem = t.stem0;
-    for (let i = 0; i < 6; i++) { const y1 = q.y - stem; if (!done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4)) break; stem += h * 0.55; }
+    for (let i = 0; i < 8; i++) { const y1 = q.y - stem; if (!done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !list.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6)) break; stem += h * 0.55; } // it covers no other plate and no other point
     done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem });
     const st = t.el.style; st.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
     if (t.s1 !== stem) { t.s1 = stem; st.setProperty("--st", stem.toFixed(0) + "px"); }
