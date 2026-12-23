@@ -38,10 +38,10 @@ export function texture(gl, src, { mip = false, wrap = gl.CLAMP_TO_EDGE, soft = 
   const x = soft > 1 && gl.getExtension("EXT_texture_filter_anisotropic"); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(soft, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   return { t, w, h };
 }
-// a picture file as a bitmap, decoded away from the main thread where the browser can. limit: longest side
-export async function picture(url, { signal, priority, limit = 8192 } = {}) {
+// a picture file as a bitmap, decoded away from the main thread where the browser can. limit: longest side; wait: a good moment for the work
+export async function picture(url, { signal, priority, limit = 8192, wait } = {}) {
   const r = await fetch(url, { signal, priority }); if (!r.ok || !/^image\//.test(r.headers.get("content-type") || "image/")) throw new Error("no picture " + url);
-  const blob = await r.blob(), opt = { premultiplyAlpha: "none", colorSpaceConversion: "none" }; let b;
+  const blob = await r.blob(), opt = { premultiplyAlpha: "none", colorSpaceConversion: "none" }; let b; if (wait) await wait();                       // Safari unpacks a picture on the main thread: not while the camera flies
   try { b = await createImageBitmap(blob, opt); } catch { try { b = await createImageBitmap(blob); } catch { b = new Image(); b.src = URL.createObjectURL(blob); await b.decode(); URL.revokeObjectURL(b.src); b.close = () => {}; } }
   const long = Math.max(b.width, b.height);
   if (long > limit) try { const k = limit / long, s = await createImageBitmap(b, { ...opt, resizeWidth: Math.round(b.width * k), resizeHeight: Math.round(b.height * k), resizeQuality: "high" }); if (Math.max(s.width, s.height) <= limit) { b.close(); b = s; } else s.close(); } catch { /* the full picture then */ }

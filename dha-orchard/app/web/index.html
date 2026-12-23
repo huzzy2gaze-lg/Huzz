@@ -21,7 +21,9 @@
 <style>html.app #app>[data-home]{display:none}html.app body{background:#06252A}</style>
 <script>
 /* The home page is already in this file. People who open another page (#account ...) or who are signed in must not see it first. */
-(function(){try{var h=location.hash.slice(1),s=/^(|home|site|where|numbers|prices|dates|steps|questions|book|plan(-[a-h])?|experience|blocks|outlook|contact)$/.test(h),k=false;for(var i=0;i<localStorage.length;i++)if(/^sb-.*-auth-token$/.test(localStorage.key(i)))k=true;if(!s||(k&&!h))document.documentElement.className="app"}catch(e){}})()
+(function(){try{var h=location.hash.slice(1),s=/^(|home|site|where|numbers|prices|dates|steps|questions|book|plan(-[a-h])?|experience|blocks|outlook|contact)$/.test(h),k=false;for(var i=0;i<localStorage.length;i++)if(/^sb-.*-auth-token$/.test(localStorage.key(i)))k=true;if(!s||(k&&!h))document.documentElement.className="app"}catch(e){}})();
+/* A slow connection: the booking form is on the screen before the script. Then it opens WhatsApp with the name and the number. */
+addEventListener("submit",function(e){if(window.__orchard)return;e.preventDefault();var f=e.target,v=function(i){var x=f.querySelector("#"+i);return x?x.value.trim():""};if(f.id==="bookForm")location.href="https://wa.me/923315223726?text="+encodeURIComponent("Hello WH Ventures, please call me about plots in DHA Margalla Orchard. Name: "+v("bk_name")+". Phone: "+v("bk_phone")+".")},true)
 </script>
 </head>
 <body data-tab="site">

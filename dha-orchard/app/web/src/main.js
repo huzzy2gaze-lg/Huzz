@@ -9,7 +9,7 @@ import { logo } from "./brand/logo.js";
 import { renderHome, unmountHome, geoReady } from "./home.js";
 import { waHref } from "./home-view.js";
 import { bookSummary } from "./book-options.js";
-import { sitePage, siteModel, SITE_PAGES, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, adSource } from "./site.js";
+import { sitePage, siteModel, SITE_PAGES, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, adSource, plotNo } from "./site.js";
 
 let T = null; // the sales system: loaded when a team member signs in
 const A = new Proxy({}, { get: (_, k) => T.actions[k] }); // its actions: A.setPrice(...), A.saveClient(...)
@@ -312,7 +312,7 @@ window.addEventListener("hashchange", () => {
     if (S.mapOpen) leaveMap(); // a link from the plan (for example "Book a call") leaves it
     S.area = "site"; S.sitePage = SITE_PAGES.includes(h) ? sitePageFor(h) : "home"; S.ui = {};
     render();
-    if (isHome()) toSection(SITE_PAGES.includes(h) || !here ? h : "home"); else window.scrollTo(0, 0);
+    if (isHome()) { if (h || !here) toSection(SITE_PAGES.includes(h) || !here ? h : "home"); } else window.scrollTo(0, 0); // Back to an address without a section: the browser keeps the place itself
     return;
   }
   S.area = "app"; fromHash();
@@ -513,7 +513,7 @@ document.addEventListener("submit", async (e) => {
       if (S.bookBusy) return;
       const at = e.submitter && e.submitter.closest(".bkmore") ? "more" : "top", a = { p_name: val("bk_name").trim(), p_phone: val("bk_phone").trim(), p_whatsapp: val("bk_wa"), p_email: val("bk_email"), p_blocks: [...S.siteBlocks].sort(),
         p_best_time: S.bookTime || "", p_message: [bookSummary(S.bookAns || {}), val("bk_msg")].filter(Boolean).join(" · "), p_opt_in: !!(document.getElementById("bk_optin") || {}).checked,
-        p_source: adSource(), p_plot_id: S.sitePlot || null, p_website: val("bk_web") };
+        p_source: adSource(), p_plot_id: plotNo() || null, p_website: val("bk_web") };
       S.bookBusy = true; S.bookHelp = null; render();
       const slow = setTimeout(() => bookHelp("The connection is slow. You can also send your details on WhatsApp.", a, at), 9000);
       try {
@@ -617,19 +617,19 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
   { const h = decodeURIComponent(location.hash.slice(1)); if (SITE_PAGES.includes(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
   render();
   if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (!/^plan/.test(h)) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
+  const conn = createApi().then((a) => { S.api = a; S.mode = a.mode; apiReady(); }); conn.catch(() => {}); // the booking form works without the plan
+  const plan = async () => { for (let i = 1; ; i++) try { const r = await fetch("plotdata.json", { priority: "low" }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 1500 * i)); } };
   try {
-    const r = await fetch("plotdata.json", { priority: "low" });
-    G.raw = await r.json();
+    G.raw = await plan();
     G.world = [0, 0, G.raw.w, G.raw.h];
     G.geo = buildGeo(G.raw, {});
     geoReady(); planReady();
   } catch (e) {
     S.bootErr = "The layout plan did not load. Reload the page to try again.";
-    return render();
+    adSource(); return render();
   }
   try {
-    S.api = await createApi(); apiReady();
-    S.mode = S.api.mode;
+    await conn;
     S.api.onSettings = () => { if (S.area === "site" && S.sitePage === "signin") render(); };
     document.body.classList.toggle("demo", S.mode === "demo");
     S.api.onAuthChange(() => startSession());

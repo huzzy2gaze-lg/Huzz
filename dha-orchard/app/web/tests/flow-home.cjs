@@ -1,5 +1,5 @@
 // The home page: every way through it, on a laptop, a phone, small screens, with reduced motion and without WebGL.
-//   node tests/flow-home.cjs [desk|phone|sizes|calm|book] [port]     (a test build on "vite preview", default port 4173; no name = all, one after the other)
+//   node tests/flow-home.cjs [desk|phone|sizes|calm|book|weak] [port]     (a test build on "vite preview", default port 4173; no name = all, one after the other)
 // "gl" after the port keeps the live 3D on (slow without a graphics card); without it the page shows its still pictures.
 const { chromium } = require('playwright');
 const [, , part = 'all', port = '4173', gl] = process.argv; const URL = `http://localhost:${port}/?demo`; let bad = 0;
@@ -65,6 +65,36 @@ const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more);
     await q.fill('#bk_name', 'Test Visitor'); await q.fill('#bk_phone', '0300 1234567'); await q.tap('#bookForm button[type=submit]'); await q.waitForSelector('.oops a', { timeout: 20000 });
     const help = decodeURIComponent(await q.getAttribute('.oops a', 'href')); ok(/wa\.me\/92/.test(help) && /Test Visitor/.test(help) && /0300 1234567/.test(help), 'no connection: the same details go to WhatsApp', help.slice(0, 140).replace(/\n/g, ' | '));
     ok(await q.inputValue('#bk_name') === 'Test Visitor' && await q.isEnabled('#bookForm button[type=submit]'), 'no connection: the form keeps the details and can be sent again'); await q.screenshot({ path: __dirname + '/home-oops.png' });
+  }
+  if (part === 'weak' || part === 'all') {
+    console.log('the Back button, a weak network, and plots without a number');
+    const opened = (p) => p.waitForSelector('.xmaplayer.in svg', { timeout: 20000 }), closed = (p) => p.waitForFunction(() => !document.querySelector('.xmaplayer') && !document.body.classList.contains('mapmode'), null, { timeout: 8000 });
+    { // the Back button of a phone closes the plan and stays on the page
+      const p = await open(390, 844, phone); await p.waitForFunction(() => __orchard.G.geo); await p.evaluate(() => { location.hash = '#prices'; }); await p.waitForTimeout(1200); const y = await p.evaluate(() => scrollY);
+      await p.evaluate(() => document.querySelector('.pan.on [data-mapopen]').click()); await opened(p); await p.waitForTimeout(700); await p.goBack(); await closed(p); await p.waitForTimeout(400);
+      ok(await p.evaluate((y) => !!document.querySelector('.hm .heroend') && location.hash === '#prices' && Math.abs(scrollY - y) < 4, y), 'the Back button closes the plan, the page stays at the same place');
+      const n = await p.evaluate(() => history.length); await p.evaluate(() => document.querySelector('.pan.on [data-mapopen]').click()); await opened(p); await p.waitForTimeout(700); await p.tap('.xmapback'); await closed(p); await p.waitForTimeout(400);
+      ok(await p.evaluate(([y, n]) => location.hash === '#prices' && Math.abs(scrollY - y) < 4 && history.length <= n + 1, [y, n]), 'the button "Back" in the plan does the same');
+      await p.evaluate(() => document.querySelector('.pan.on [data-mapopen]').click()); await opened(p); await p.waitForTimeout(900); const c = await p.evaluate(() => { const { G } = __orchard, id = Object.keys(G.geo.plots).find((k) => k.startsWith('A-') && G.geo.plots[k].num == null); return id; });
+      await p.evaluate((id) => { const { S, G } = __orchard, q = G.geo.plots[id]; document.querySelector('.xmaplayer .mapwrap').__map.animateTo([q.cx - 40, q.cy - 60, 80, 120], 1); }, c); await p.waitForTimeout(700); const at = await p.evaluate((id) => { const r = document.querySelector(`.xmaplayer [data-p="${id}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, c); await p.touchscreen.tap(at[0], at[1]);
+      await p.waitForSelector('.plotcard h3', { timeout: 6000 }).catch(() => {}); ok(/^A plot in Block A$/.test(await p.textContent('.plotcard h3').catch(() => '')), 'a plot without a clear number has no false number', c);
+      await p.waitForTimeout(900); await p.tap('.plotcard .rose'); await closed(p); await p.waitForTimeout(1200); ok(await p.evaluate(() => location.hash === '#book' && (document.querySelector('.about') || {}).textContent.trim().replace(/\u00a0/g, ' ') === 'About Block A'), 'a call from its card names only the block');
+      await p.goBack(); await p.waitForTimeout(700); ok(await p.evaluate((y) => location.hash === '#prices' && Math.abs(scrollY - y) < 30, y), 'Back from the form goes to the place before, not to the top', await p.evaluate(() => location.hash + ' ' + scrollY) + ' / ' + y); await done(p, 'Back button');
+    }
+    { // the plan is slow, and then it does not come at all: the page and the booking work
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...phone }), p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message)); await p.addInitScript(() => { delete window.WebGL2RenderingContext; });
+      let hold; const wait = new Promise((r) => (hold = r)); await p.route('**/plotdata.json', async (r) => { await wait; await r.continue(); }); await p.goto(URL + '&fresh'); await p.waitForSelector('.hm .heroend', { state: 'attached' }); await p.waitForTimeout(800);
+      await p.tap('.heroend [data-mapopen]'); await p.waitForTimeout(300); ok(/plan is loading/i.test(await p.textContent('#toast')), 'the plan is not there yet: a clear message'); hold(); await opened(p); ok(true, 'and it opens as soon as it is there'); await done(p, 'slow plan');
+      const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...phone }), q = await c2.newPage(); q.errs = []; q.on('pageerror', (e) => q.errs.push(e.message)); await q.addInitScript(() => { delete window.WebGL2RenderingContext; });
+      await q.route('**/plotdata.json', (r) => r.abort()); await q.goto(URL + '&fresh#book'); await q.waitForFunction(() => window.__orchard && __orchard.S.api, null, { timeout: 60000 });
+      await q.fill('#bk_name', 'Test Visitor'); await q.fill('#bk_phone', '0300 1234567'); await q.tap('#bookForm button[type=submit]'); await q.waitForSelector('.sent h3', { timeout: 20000 }).catch(() => {}); ok(/Thank you, Test/.test(await q.textContent('.sent h3').catch(() => '')), 'the plan does not load: a call can still be booked');
+      await q.waitForFunction(() => __orchard.S.bootErr, null, { timeout: 20000 }); await q.waitForTimeout(300); ok(await q.evaluate(() => !!document.querySelector('.hm .heroend')), 'the home page stays'); await q.evaluate(() => document.querySelector('.heroend [data-mapopen]').click()); await q.waitForTimeout(300); ok(/did not load/.test(await q.textContent('#toast')), '"See the plan" says what is wrong'); await done(q, 'no plan');
+    }
+    { // the form is on the screen before the script
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...phone }), p = await c.newPage(); let to = ''; await p.route('**/assets/*.js', (r) => new Promise((f) => setTimeout(() => f(r.abort().catch(() => {})), 9000))); await p.route('https://wa.me/**', (r) => { to = decodeURIComponent(r.request().url()); r.abort(); });
+      await p.goto(URL + '#book', { waitUntil: 'commit' }); await p.waitForSelector('#bk_name', { state: 'attached' }); await p.evaluate(() => { document.querySelector('#bk_name').value = 'Test Visitor'; document.querySelector('#bk_phone').value = '0300 1234567'; document.querySelector('#bookForm').requestSubmit(); }); await p.waitForTimeout(800);
+      ok(/wa\.me\/92/.test(to) && /Test Visitor/.test(to) && /0300 1234567/.test(to), 'before the script is there, the form opens WhatsApp with the details', to.slice(0, 160)); await c.close();
+    }
   }
   console.log(bad ? `${bad} BAD` : 'all ok'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('FAILED', e.message); process.exit(1); });

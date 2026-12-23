@@ -136,11 +136,11 @@ export function attachMap(wrap) {
   // scales (a CSS transform, done by the graphics chip). The map is drawn again, sharp, when the movement stops.
   // Drawing thousands of plots and numbers on every movement was what made the zoom slow.
   const box = () => wrap.getBoundingClientRect(); // the svg itself is transformed during a movement
-  let drawn = null, commitT = 0;
+  let drawn = null, drawnAt = 0, commitT = 0;
   const fitOf = (v, r) => { const s = Math.min(r.width / v[2], r.height / v[3]); return { s, ox: (r.width - v[2] * s) / 2, oy: (r.height - v[3] * s) / 2 }; };
   const setVB = (v) => {
     clearTimeout(commitT);
-    svg.style.transform = ""; drawn = v.slice();
+    svg.style.transform = ""; drawn = v.slice(); drawnAt = performance.now();
     svg.setAttribute("viewBox", v.map((n) => n.toFixed(2)).join(" "));
     const sc = fitOf(v, box()).s;
     // the plot numbers show from this scale. The public map: clear blocks while most of the plan is in view, numbers from one block on
@@ -152,6 +152,8 @@ export function attachMap(wrap) {
     const r = box(), a = fitOf(drawn, r), b = fitOf(v, r), k = b.s / a.s;
     // where the corner of the drawn view is now on the screen
     const tx = (drawn[0] - v[0]) * b.s + b.ox - k * a.ox, ty = (drawn[1] - v[1]) * b.s + b.oy - k * a.oy;
+    // a long drag (or zoom out) shows a wide empty strip beside the drawn picture: draw it again now, at most four times in a second
+    if (wait < 200 && Math.max(tx, ty, r.width - tx - r.width * k, r.height - ty - r.height * k) > 0.2 * Math.min(r.width, r.height) && performance.now() - drawnAt > 250) { setVB(v); return; }
     svg.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(5)})`;
     clearTimeout(commitT);
     commitT = setTimeout(() => { if (svg.isConnected) setVB(vb); }, wait);
@@ -282,7 +284,7 @@ function hoverAt(e, wrap) {
   let html;
   if (p && siteMode()) {
     const pl = G.geo.plots[p];
-    html = `<span class="k">Block ${b}</span><b>Plot ${esc(p)}</b><span class="meta">${sizeLabel(pl.size)} · tap for details</span>`;
+    html = `<span class="k">Block ${b}</span><b>${pl.num == null ? "Plot number not clear" : "Plot " + esc(p)}</b><span class="meta">${sizeLabel(pl.size)} · tap for details</span>`;
   } else if (!p && siteMode()) {
     html = `<span class="k">Block ${b}</span><b>${G.geo.blocks[b].plots.length} plots</b><span class="meta">tap a plot for details</span>`;
   } else if (p) {
@@ -329,13 +331,12 @@ function clickMap(el, ev) {
     // closer in, the plot numbers show and a tap opens the plot
     const b = d.p ? d.p.split("-")[0] : d.b || null;
     const far = el.closest && el.closest("svg") && el.closest("svg").classList.contains("far");
-    if (S.mapOpen && S.mapOpen !== "all") {
-      // the map flown into from the 3D home: a tap outside the block goes back to the 3D plan
-      if (!b || b !== S.planZoom) { hooks.mapClose(); return; }
-      if (!d.p) { hooks.siteClick(null); return; }
-      hooks.siteClick(d.p); return;
+    if (S.mapOpen && !b) { if (S.sitePlot) hooks.siteClick(null); return; } // a tap beside the blocks closes only the card of a plot
+    if (S.mapOpen && S.mapOpen !== "all") { // the plan of one block: a tap on another block goes there
+      if (b !== S.planZoom) { S.findBlock = b; siteZoomBlock(b); return; }
+      if (d.p || S.sitePlot) hooks.siteClick(d.p || null);
+      return;
     }
-    if (S.mapOpen === "all" && !b) { hooks.mapClose(); return; }
     if (b && G.geo.blocks[b] && (far || !d.p)) { siteZoomBlock(b); return; }
     hooks.siteClick(d.p || null); return;
   }

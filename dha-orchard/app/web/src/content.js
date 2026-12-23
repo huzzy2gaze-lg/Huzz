@@ -3,18 +3,20 @@
 // search engines and AI tools read (block pages, buying guide, structured data, llms.txt). No browser code here.
 export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223726", phone2: "+92 333 8563838", email: "info@whventures.com.pk", address: "Islamabad, Pakistan", hours: "9 am to 9 pm (Pakistan time)", meet_link: "https://calendar.google.com/calendar/appointments/schedules/AcZssZ3fJrpSQrbjtCjWar9-Euh_bRuAiqhFrJla9YK5Il5KtPk8GtRNPnyUEXdUvjzdnYFPcoqnH6rM" };
 
+// plots, sizes: counted on FGEHA's layout plan (public/plotdata.json, 4,762 plots read; FGEHA gives 4,781). A size stands here when
+// at least one plot in ten has it. With the corner plots, the sum of each size fits FGEHA's totals (3,104 / 900 / 777).
 // price: market asking price for one plot (crore), on the date asOf (Oct 2026 if not given).
 // outlookFrom: when the price moves, the outlook targets stay where the team set them (from the October 2026 price),
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
-  A: { plots: 906, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Next to the Margalla Orchards Walk commercial area, near the main entrance.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
-  B: { plots: 737, sizes: "1 Kanal · 14 Marla", line: "Numbered 1 Kanal and 14 Marla plots in the core of the scheme.", price: [3.75, 4.55], size: "1 Kanal" },
-  C: { plots: 467, sizes: "1 Kanal", line: "The premium 1 Kanal block, with wide roads and firm natural ground.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
-  D: { plots: 373, sizes: "14 Marla · 1 Kanal", line: "At the centre of the scheme, with 14 Marla and 1 Kanal plots.", price: null },
-  E: { plots: 1128, sizes: "10 Marla", line: "The largest block. 10 Marla plots (32 × 70 ft): the most affordable way into DHA Margalla Orchard.", price: [2.6, 2.8], size: "10 Marla" },
-  F: { plots: 228, sizes: "As on the plan", line: "A smaller block on the official master plan. Ask us about plots here.", price: null },
-  G: { plots: 538, sizes: "1 Kanal", line: "A 1 Kanal block on higher ground with Margalla views. The best-value 1 Kanal in the scheme today.", price: [3.3, 3.3], size: "1 Kanal" },
-  H: { plots: 167, sizes: "14 Marla · 1 Kanal", line: "A compact block with 14 Marla and 1 Kanal plots. Ask us about plots here.", price: null },
+  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Next to the Margalla Orchards Walk commercial area, near the main entrance.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
+  B: { plots: 763, sizes: "1 Kanal", line: "Numbered 1 Kanal plots in the core of the scheme.", price: [3.75, 4.55], size: "1 Kanal" },
+  C: { plots: 466, sizes: "1 Kanal", line: "The premium 1 Kanal block, with wide roads and firm natural ground.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
+  D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
+  E: { plots: 870, sizes: "10 Marla · 1 Kanal", line: "10 Marla plots (32 × 70 ft): the most affordable way into DHA Margalla Orchard.", price: [2.6, 2.8], size: "10 Marla" },
+  F: { plots: 473, sizes: "1 Kanal · 14 Marla", line: "1 Kanal and 14 Marla plots. Ask us about plots here.", price: null },
+  G: { plots: 561, sizes: "14 Marla · 1 Kanal", line: "14 Marla and 1 Kanal plots on higher ground with Margalla views.", price: [3.3, 3.3], size: "1 Kanal" },
+  H: { plots: 169, sizes: "1 Kanal", line: "A compact block with 1 Kanal plots. Ask us about plots here.", price: null },
 };
 
 export const MILESTONES = [

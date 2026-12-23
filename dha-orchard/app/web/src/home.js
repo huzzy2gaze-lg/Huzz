@@ -1,7 +1,7 @@
 // The home page in the browser. The HTML comes from src/home-view.js (the build already puts it into index.html); this file
 // gives it its behaviour. One idea: the page is one flight over the real land. The scroll position moves the camera:
 //   hero -> the main gate -> (the film opens from the gate) -> where it is -> Block A -> Block B -> Block C -> ... -> night.
-// The land is drawn by src/land.js (three.js, loaded after the first picture). Without it (an old phone, data saver, or
+// The land is drawn by src/land.js (WebGL2, loaded after the first picture). Without it (an old phone, data saver, or
 // "reduce motion") the same views are still pictures, and the page works the same.
 import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
@@ -15,6 +15,8 @@ const ease = (t) => t * t * (3 - 2 * t), easeIO = (t) => (t < 0.5 ? 4 * t * t * 
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const saver = () => !!(navigator.connection && navigator.connection.saveData);
 const fine = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
+const FV = typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : "";
+const touch = matchMedia("(pointer: coarse)").matches; // a finger scrolls the page on another thread than this script: there the headline stays normal text
 const plan2 = (px, py) => [(px - 2183.5) / 436.7, (py - 1787.5) / 436.7];
 
 // names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right]
@@ -27,7 +29,8 @@ const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };               
 
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
-let canvas = null, starting = null, dead = false, views = null, route = null;
+const tooSlow = () => { try { return sessionStorage.getItem("wh_still") === "1"; } catch { return false; } };
+let canvas = null, starting = null, dead = tooSlow(), views = null, route = null, landSet = "";
 let api = { openMap: () => {}, leaveMap: () => {}, toast: () => {} };
 export const setHome = (o) => { api = { ...api, ...o }; };
 
@@ -76,7 +79,8 @@ function mount(root) {
   root.classList.add("js");
   on(window, "scroll", ask, { passive: true });
   on(window, "resize", () => { H.dirty = true; ask(); });
-  on(document, "visibilitychange", () => { if (document.hidden) H.video.pause(); else { H.film.k = -1; ask(); } });
+  on(document, "visibilitychange", () => { if (document.hidden) H.video.pause(); else { H.film.k = -1; if (L && H.live) L.redraw(); ask(); } });
+  on(window, "pageshow", (e) => { if (e.persisted && L && H.live) L.redraw(); });
   const ro = new ResizeObserver(() => { if (H) { H.dirty = true; ask(); } }); ro.observe(H.main); H.io.push(ro);
   on(root, "click", click); on(root, "keydown", keys); on(root, "submit", submit, { capture: true });
   on(H.main, "pointermove", hover); on(H.main, "pointerleave", () => { if (L) L.pointer(0, 0); setHover(null); });
@@ -112,7 +116,8 @@ function measure() {
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
   for (const e of H.night.querySelectorAll(".nightsay,.formcard,.nightways")) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
   H.gate = place(GATE, 1);
-  if (L) L.resize(sw, sh, devicePixelRatio);
+  if (H.signed && (H.signed.sw !== sw || H.signed.sh !== sh)) H.signed = null; // the headline has a new size and place
+  if (L) { L.resize(sw, sh, devicePixelRatio); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
 }
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
@@ -128,12 +133,13 @@ function tick() {
   // where are we?
   const fk = m.calm ? (y > m.full ? 1 : 0) : clamp((y - m.f0) / (0.5 * sv));
   s.zone = y < m.full ? 0 : y < m.l0 ? 1 : 2;
-  s.p = s.zone === 0 ? ease(clamp((y - 0.03 * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 6;
+  s.p = s.zone === 0 ? ease(clamp((y - (touch ? 0.12 : 0.03) * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 6; // touch: the camera waits until the headline has left the hills
   s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > 2.5 ? "prices" : y + 0.55 * sv > m.c2 ? "numbers" : "where";
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - 3, 0, 2)] : null;
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
   camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
   const fade = 1 - clamp((y - 0.22 * sv) / (0.34 * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
+  if (touch) { const o = H.live ? 1 - clamp((y - 0.2 * sv) / (0.2 * sv)) : 1; if (o !== H.h1o) { H.h1o = o; H.h1.style.opacity = o < 1 ? o.toFixed(3) : ""; } }
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
@@ -197,7 +203,10 @@ function startLand() {
       canvas = document.createElement("canvas"); canvas.setAttribute("aria-hidden", "true"); H.stage.insertBefore(canvas, H.stage.querySelector(".shade"));
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
-      const l = await makeLand({ canvas, geo: G.geo, world: G.world, set: H.m.set, path: PATH, version: V, baseUrl: "land/", reduced: false, onFrame: moved, onLost: lost });
+      landSet = H.m.set;
+      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, onFrame: moved, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
+      if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
       if (new URLSearchParams(location.search).has("test")) window.__land = L;
       attach();
@@ -209,15 +218,20 @@ function startLand() {
 function attach() {
   if (canvas.parentNode !== H.stage) H.stage.insertBefore(canvas, H.stage.querySelector(".shade"));
   canvas.style.cssText = ""; H.s = {}; H.dirty = true; H.live = true; H.signed = null;
-  if (G.geo) L.setGeo(G.geo);
-  tick();
-  requestAnimationFrame(() => { if (H) H.stage.classList.add("live"); });
+  tick(); later(() => { if (L && H && G.geo) L.setGeo(G.geo); }); // the plan on the land is a longer sum: in a quiet moment
+  requestAnimationFrame(() => { if (H && H.live) H.stage.classList.add("live"); });
 }
-function lost() {
-  dead = true; try { if (L) L.dispose(); } catch (e) {} L = null; if (canvas) canvas.remove(); canvas = null;
+const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 500));
+function turned() { // the phone was turned: the other set of pictures
+  if (!H || !L || H.typing || H.m.set === landSet || document.body.classList.contains("mapopen")) return;
+  L.dispose(); L = null; canvas.remove(); canvas = null; starting = null;
+  H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); startLand();
+}
+function lost(e) {
+  dead = true; if (e && e.message === "too slow") try { sessionStorage.setItem("wh_still", "1"); } catch {} // the next page load starts with the still pictures try { if (L) L.dispose(); } catch (e) {} L = null; if (canvas) canvas.remove(); canvas = null;
   if (H) { H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); }
 }
-export function geoReady() { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }
+export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
 function fetchViews() {
   if (views) return;
   fetch("land/land.json" + (V ? "?v=" + V : "")).then((r) => r.json()).then((j) => { views = j.views; route = j.route; if (H) { H.dirty = true; ask(); } }).catch(() => {});
@@ -225,7 +239,7 @@ function fetchViews() {
 
 // the headline stands in the sky behind the hills: the live land draws the same words behind the ridge
 function sign(y) {
-  const m = H.m, h1 = H.h1; if (!H.live || !L) { if (H.signed) { H.signed = null; H.stage.classList.remove("sign"); } return; }
+  const m = H.m, h1 = H.h1; if (!H.live || !L || touch) { if (H.signed) { H.signed = null; H.stage.classList.remove("sign"); } return; }
   if (H.signed && y > H.signed.gone) { if (!H.signed.off) { H.signed.off = true; L.sign(null); } return; }
   if (!H.signed) {
     if (y > m.sv || (document.fonts && !document.fonts.check("40px Gloock"))) return;
@@ -240,7 +254,7 @@ function sign(y) {
       const x = b.left - r.left + pad, yy = b.top - r.top + pad + up;
       if (own) g.fillText(t, x, yy); else for (let i = 0; i < t.length; i++) g.fillText(t[i], x + g.measureText(t.slice(0, i + 1)).width - g.measureText(t[i]).width + i * ls, yy);
     }
-    H.signed = { c, x: r.left - pad, y: r.top + scrollY - pad, w: r.width + pad * 2, h: r.height + pad * 2, gone: r.bottom + scrollY + pad };
+    H.signed = { c, sw: m.sw, sh: m.sh, x: r.left - pad, y: r.top + scrollY - pad, w: r.width + pad * 2, h: r.height + pad * 2, gone: r.bottom + scrollY + pad };
     H.stage.classList.add("sign");
   }
   const s = H.signed; s.off = false; L.sign(s.c, { x: s.x, y: s.y - y, w: s.w, h: s.h });
@@ -287,7 +301,7 @@ function moved() { // after every drawn frame of the land
 }
 
 // ---------------------------------------------------------------- the pointer over the land
-const onLand = (e) => e.target === H.main || (e.target.closest && !e.target.closest("a,button,input,select,textarea,label,table,dl,.formcard,.film,.light,.wipe,.pcol,.col") && e.target.closest("main"));
+const onLand = (e) => e.target === H.main || (e.target.closest && !e.target.closest("a,button,input,select,textarea,label,table,dl,.formcard,.film,.light,.wipe,.pcol,.col,.heroend") && e.target.closest("main"));
 function hover(e) {
   if (!L || !H.live || e.pointerType === "touch" || H.s.covered) return;
   L.pointer((e.clientX / H.m.vw) * 2 - 1, (e.clientY / H.m.vh) * 2 - 1);
@@ -310,7 +324,7 @@ function film() {
   const btn = H.root.querySelector('[data-film="toggle"]'), show = () => { btn.classList.toggle("paused", v.paused); btn.setAttribute("aria-label", v.paused ? "Play the film" : "Pause the film"); };
   on("play", show); on("pause", show); on("playing", bar); H.film.want = !saver() && !reduce(); show();
 }
-function filmLoad() { const v = H.video, p = H.m.phone; if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = p ? "site/film-p960.mp4" : saver() ? "site/film-w720.mp4" : "site/film-w1080.mp4"; v.preload = "auto"; v.load(); }
+function filmLoad() { const v = H.video, p = H.m.phone; if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = `site/film-${p ? "p960" : saver() ? "w720" : "w1080"}.mp4${FV}`; v.preload = "auto"; v.load(); }
 const CH_W = [0, 4.4, 12.3], CH_P = [0, 3.8, 10.85]; // where the three parts start: the wide film, and the square cut for phones
 const ch = () => (H.video.dataset.src === "p" ? CH_P : CH_W);
 function bar() { // the three lines under the film show the position in it
@@ -321,7 +335,7 @@ function bar() { // the three lines under the film show the position in it
 }
 function filmTick(y, k) {
   const m = H.m, F = H.film, c = H.filmsec.classList, v = H.video;
-  if (!v.poster && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${m.phone ? "p" : "w"}.webp`; // the first picture of the film that this screen gets
+  if (!v.poster && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${m.phone ? "p" : "w"}.webp${FV}`; // the first picture of the film that this screen gets
   if (H.film.want && y > m.f0 - 1.3 * m.sv && y < m.filmEnd) filmLoad();
   if (k !== F.k || F.g !== H.gate) {
     F.k = k; F.g = H.gate;
@@ -410,8 +424,8 @@ function click(e) {
   if (a && SECTIONS.includes(a.hash.slice(1)) && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
     if (a.classList.contains("rose") && H.s.block && H.m.phone && api.pick) api.pick(H.s.block); // the bar on a phone: the call is about the block on the screen
-    api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan
-    if (location.hash !== a.hash) history.pushState(null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
+    const was = api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan; its step in the history is used again
+    if (location.hash !== a.hash) history[was ? "replaceState" : "pushState"](null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
     return goTo(a.hash.slice(1), true);
   }
   // a tap or a click on a block of the land opens its numbered plan

@@ -189,7 +189,7 @@ export function leadsForAgent() {
 }
 const SITE_FIELDS = [["company", "Company name"], ["phone", "Phone"], ["whatsapp", "WhatsApp"], ["email", "E-mail"], ["address", "Office address"], ["hours", "Office hours"]];
 export function siteSettingsCard() {
-  return `<form class="add" id="siteSettingsForm"><div class="k">Website details</div><span class="meta">These show on the public website. Empty fields do not show.</span>
+  return `<form class="add" id="siteSettingsForm"><div class="k">Website details</div><span class="meta">These show on the home page. Empty fields do not show. The block pages, the buying guide and the privacy page keep the old details until the website is built again: tell your developer.</span>
     <div class="grid2">${SITE_FIELDS.map(([k, l]) => `<label class="fl"><span>${l}</span><input id="ss_${k}" value="${esc(S.site[k] || "")}"${SITE_DEFAULTS[k] ? ` placeholder="${esc(SITE_DEFAULTS[k])} (used now)"` : ""} autocomplete="off"></label>`).join("")}</div>
     <button class="btn forest" type="submit">Save website details</button></form>`;
 }

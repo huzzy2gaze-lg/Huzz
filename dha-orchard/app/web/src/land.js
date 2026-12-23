@@ -17,7 +17,7 @@ export async function makeLand(o) {
   const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
   const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
   const best = (d) => min(d || window.devicePixelRatio || 1, small ? 1.75 : 2), url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
   if (!gl || gl.isContextLost()) throw new Error("no WebGL2");
   const stop = new AbortController(), trash = [];                                  // trash: what dispose() has to free
   const P = Object.fromEntries(["ground", "house", "sky", "sign", "line", "ribbon", "groundDepth", "houseDepth", "diff"].map((k) => [k, program(gl, SH[(k === "diff" ? "sky" : k) + "VS"], (o.debug ? (s) => s.replace("precision", "#define SHOW\nprecision") : (s) => s)(SH[k.endsWith("Depth") ? "depthFS" : k + "FS"]))]));       // debug (tests only): shows which source each dot uses
@@ -32,20 +32,22 @@ export async function makeLand(o) {
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
+  const tries = {}, again = (k, clear) => { tries[k] = (tries[k] || 0) + 1; if (tries[k] > 8 || stop.signal.aborted) return; setTimeout(() => { if (S.dead) return; clear(); feed(); }, min(30000, 1000 * 2 ** tries[k])); }; // the network was away for a moment: try again, with longer and longer pauses
+  const limited = () => { const c = new AbortController(), end = () => c.abort(), t = setTimeout(end, 90000); stop.signal.addEventListener("abort", end, { once: true }); return { signal: c.signal, done: () => { clearTimeout(t); stop.signal.removeEventListener("abort", end); } }; }; // a download that hangs does not block the next one for ever
   const loadStill = async (s, first) => {
-    if (s.state) return; s.state = "loading";
+    if (s.state) return; s.state = "loading"; const lim = limited();
     try {
-      const b = await picture(url(`shot-${s.name}.webp`), { signal: stop.signal, priority: first ? "high" : "auto", limit: gl.getParameter(gl.MAX_TEXTURE_SIZE) });
+      const b = await picture(url(`shot-${s.name}.webp`), { signal: lim.signal, priority: first ? "high" : "auto", limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: first ? null : () => calm(needed(s) ? 400 : 1500) });
       if (!first) await calm(needed(s) ? 0 : 900); if (S.dead) return b.close(); room(s);
       const t = texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }); b.close(); Object.assign(s, t, { state: "ready" }); s.on.set(0); first ? s.on.set(1) : s.on.to(1, reduced ? 0 : FADE); wake();
-    } catch (e) { s.state = first || stop.signal.aborted ? "" : "missing"; if (first) throw e; }
+    } catch (e) { s.state = first || stop.signal.aborted ? "" : "missing"; if (first) throw e; again(s.name, () => { if (s.state === "missing") s.state = ""; }); } finally { lim.done(); }
   };
   const loadBase = async (k) => {
-    if (pics[k]) return; pics[k] = { state: "loading" };
+    if (pics[k]) return; pics[k] = { state: "loading" }; const lim = limited();
     try {
-      const b = await picture(url(k === "sky" ? "sky.webp" : `base-${k}.webp`), { signal: stop.signal, limit: small ? 2048 : 4096 }); await calm(900); if (S.dead) return b.close();
+      const b = await picture(url(k === "sky" ? "sky.webp" : `base-${k}${small ? "-s" : ""}.webp`), { signal: lim.signal, limit: small ? 2048 : 4096, wait: () => calm(1500) }); await calm(900); if (S.dead) return b.close();
       Object.assign(pics[k], texture(gl, b, { mip: k !== "sky", soft: k === "sky" ? 1 : 4 }), { state: "ready" }); b.close(); have[k].to(1, FADE); for (const a of pool) a.soft = null; wake();
-    } catch { pics[k].state = "missing"; }
+    } catch { pics[k].state = "missing"; again(k, () => { if (pics[k] && pics[k].state === "missing") delete pics[k]; }); } finally { lim.done(); }
   };
   const calm = async (ms) => { const t = performance.now(); while (S.moving && !S.dead && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 60)); }; // big pictures go to the graphics card while the camera rests
   const needed = (s) => abs(s.i - way.x) < 1 || abs(s.i - way.goal) < 1;
@@ -56,7 +58,7 @@ export async function makeLand(o) {
   let jobs = 0;
   function feed() { // what comes next, best first; two at a time
     if (S.dead || !ground) return; const i = round(way.goal), near = [floor(way.goal), ceil(way.goal), i + 1, i - 1], q = (k) => stills[k] && !stills[k].state && (() => loadStill(stills[k]));
-    const list = [q(near[0]), q(near[1]), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), q(i + 1), q(i - 1), !pics.near && (() => loadBase("near")), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
+    const list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), q(i - 1), !pics.near && (() => loadBase("near")), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
     while (jobs < 2 && list.length) { jobs++; list.shift()().finally(() => { jobs--; feed(); }); }
   }
 
@@ -120,7 +122,7 @@ export async function makeLand(o) {
     let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
-    const night = stills[n.i].night ? 2 : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) * ob : 0;
+    const night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -146,24 +148,32 @@ export async function makeLand(o) {
     for (const s of [way, px, py]) go = s.step(dt) || go; const travel = go; for (const s of everything()) go = s.step(dt) || go;
     if (wave.t >= 0) { wave.t += dt / 2.6; wave.r = -0.4 + (plan ? plan.far + 3.4 : 12) * (0.35 * wave.t + 0.65 * wave.t * wave.t * (3 - 2 * wave.t)); if (wave.t >= 1) wave.t = -1; go = true; }
     if (fly.t < 1) { fly.t = min(1, fly.t + (dt * 1000) / fly.ms); fly.f = lerp(fly.from, fly.to, EASE(fly.t)); go = true; if (fly.t >= 1) landed(); }
-    S.moving = go; pace(gap, travel || fly.t < 1);
+    S.moving = go; pace(gap, travel || fly.t < 1); if (S.dead || S.lost) return;
     try { draw(); S.dirty = false; o.onFrame && o.onFrame(land); } catch (e) { return fail(e); }
-    if (go || S.dirty) raf = raf || requestAnimationFrame(tick); else { clock = 0; slow = []; sharp(); feed(); }
+    if (go || S.dirty) raf = raf || requestAnimationFrame(tick); else { clock = 0; sharp(); feed(); warm(); }
   }
-  let rest = 0;
-  function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again in the same flight)
-    clearTimeout(rest); if (S.dpr !== S.top && flying) size(S.top); if (!flying || !gap || gap > 250) return; slow.push(gap); if (slow.length < 24) return;
-    const mean = slow.reduce((a, b) => a + b, 0) / slow.length; S.ms = mean; slow = slow.slice(12); const next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); if (mean > 22 && next) { S.top = next; slow = []; size(next); }
+  let rest = 0, ahead = 0;
+  function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again). A steady 30 frames in a second is fine: phones do that to save power
+    clearTimeout(rest); if (S.dpr !== S.top && flying) size(S.top); if (!flying || !gap || gap > 1000) return; slow.push(gap); if (slow.length < 12) return;
+    const mid = slow.slice().sort((a, b) => a - b)[6], next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); S.ms = mid; slow = [];    // the middle value: one long frame does not count
+    if (mid > 40 && next) { S.top = mid > 80 ? 1 : next; size(S.top); } else if (mid > 60 && !next && o.strict) fail(new Error("too slow"));  // even with few dots: the still pictures are better here
+  }
+  function warm() { // at rest: what the two neighbours could see, one at a time, so that the start of the next flight has no long frame
+    clearTimeout(ahead); ahead = setTimeout(() => {
+      if (raf || S.asleep || S.dead || S.lost) return; const i = round(way.x);
+      const s = [stills[i + 1], stills[i - 1]].find((q) => q && q.state === "ready" && !pool.some((a) => a.of === q && a.depth && (a.soft || q.night)));
+      if (!s) return; try { s.a = aux(s); } catch (e) { return fail(e); } warm();
+    }, 150);
   }
   function sharp() { if (S.dpr < S.full - 0.01) rest = setTimeout(() => { if (raf || S.asleep || S.dead) return; size(S.full); draw(); o.onFrame && o.onFrame(land); }, 380); } // at rest: one frame with all dots
   function size(d) { S.dpr = d; const w = max(1, round(S.w * d)), h = max(1, round(S.h * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
   function landed() { const d = fly.done; fly.done = null; if (fly.to === 0) { fly.f = 0; fly.a = null; } d && d(); }
-  function fail(e) { if (S.dead || S.lost) return; S.lost = true; cancelAnimationFrame(raf); raf = 0; S.asleep = true; console.warn("live land:", e && e.message); fly.t = 1; landed(); o.onLost && o.onLost(); }
+  function fail(e) { if (S.dead || S.lost) return; S.lost = true; cancelAnimationFrame(raf); raf = 0; S.asleep = true; console.warn("live land:", e && e.message); fly.t = 1; landed(); o.onLost && o.onLost(e); }
   const onLost = (e) => { e.preventDefault(); fail(new Error("graphics context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
 
   // ---- the plan on the land: lines, outlines, the mask of the blocks
   function setGeo(g) {
-    if (!g || S.dead || !tiles.length) { geo = g || geo; return; } geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
+    if (!g || S.dead || !tiles.length) { geo = g || geo; return; } if (g === geo && plan) return; geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
     const names = Object.keys(g.blocks).slice(0, 9), edges = plotEdges(g, names), data = lineBuffer(edges, map, groundAt), r = map.toScene(map.rect[0], map.rect[1]), q = map.toScene(map.rect[2], map.rect[3]), c = blockMask(g, names, map, small ? 768 : 1024);
     const st = 28, vao = mesh(gl, null, null, [], { data, layout: [[0, 3, gl.FLOAT, false, st, 0], [1, 3, gl.FLOAT, false, st, 12], [2, 1, gl.FLOAT, false, st, 24]] }); let far = 0; for (let i = 0; i < data.length; i += 7) far = max(far, hypot(data[i] - GATE[0], data[i + 2] - GATE[1]));
     plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => g.blocks[b].hull.map((h) => ropeMesh(ribbon(outline(h).map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), true, groundAt)))) };
@@ -211,11 +221,13 @@ export async function makeLand(o) {
       const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h }; wake(); }
     },
     setGeo,
-    sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clock = 0; S.moving = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
+    sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
     get busy() { return !!raf; },
+    has(p) { const i = floor(clamp(+p || 0, 0, last)), ok = (s) => !s || s.state === "ready"; return S.dead || S.lost || (!!pics.core && pics.core.state === "ready" && ok(stills[i]) && ok(stills[i + 1])); }, // are the pictures for this place there?
+    redraw() { if (!S.lost) wake(); },                                                                                                 // after the visitor comes back from another app
     stats: () => ({ fps: S.ms ? round(1000 / S.ms) : 0, dpr: S.dpr, tris: round(tris), ms: S.ms || 0, calls, frames: S.frames, loaded: [...stills.filter((s) => s.state === "ready").map((s) => s.name), ...Object.keys(pics).filter((k) => pics[k].state === "ready").map((k) => (k === "sky" ? k : "base-" + k))] }),
     dispose() {
-      if (S.dead) return; S.dead = true; stop.abort(); cancelAnimationFrame(raf); clearTimeout(rest); canvas.removeEventListener("webglcontextlost", onLost); if (fly.done) { const d = fly.done; fly.done = null; d(); }
+      if (S.dead) return; S.dead = true; stop.abort(); cancelAnimationFrame(raf); clearTimeout(rest); clearTimeout(ahead); canvas.removeEventListener("webglcontextlost", onLost); if (fly.done) { const d = fly.done; fly.done = null; d(); }
       freePlan(); if (sign) gl.deleteTexture(sign.t); for (const s of stills) if (s.t) gl.deleteTexture(s.t); for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t);
       for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
     },

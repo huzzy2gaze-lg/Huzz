@@ -53,7 +53,7 @@ export const depthFS = VERSION + PRECISION + "void main() {}";
 const PICTURES = `
 uniform sampler2D tA, tB, dA, dB, vA, vB;                                         // stills, what they could see, and what the base misses, seen from their cameras (small, see diffFS)
 uniform mat4 uMA, uMB; uniform vec3 uKA, uKB;                                     // (dots of the still for one dot of the screen at its pose; how close the camera is to that pose; soft level of the still)
-uniform vec4 uMix;                                                                // way from A to B 0..1; how far A and B are loaded; night: 0 = day, up to 1 = B is the night still and it gets dark, 2 = A is the night still
+uniform vec4 uMix;                                                                // way from A to B 0..1; how far A and B are loaded; night: 0 = day, up to 1 = it gets dark (B is the night still, if it is loaded), 2 = A is the night still
 const vec3 BETA = vec3(.036, .044, .058), PH0 = vec3(.014, .038, .101), PH1 = vec3(1.522, 1.13, .868);
 const float NEAR = .05;                                                           // near plane of the depth maps
 vec3 toLight(vec3 c) { c = clamp(c, .003, .985); return pow(c / (1. - c), vec3(.825)); }          // the tone curve of the stills, and back
@@ -71,8 +71,8 @@ vec3 miss(sampler2D V, Look k, float part) {
   if (k.w < .02) return vec3(0.); vec2 o = max(abs(k.uv - .5) - .5, 0.), q = clamp(vec2(k.uv.x, 1. - k.uv.y), .03, .97); q.y = (q.y + part) * .5;
   vec4 d = textureLod(V, q, 2.6) + .2 * textureLod(V, q, 4.3); return (d.rgb - .502 * 1.2) * .5 / max(d.a, .06) * exp(-6. * (o.x + o.y));
 }
-// a day colour in the evening, where the night still shows nothing: dark and blue, and half of the soft colour of the night still
-vec3 dim(vec3 c, sampler2D T, vec2 uv) { return mix(c * vec3(.24, .27, .38), textureLod(T, clamp(uv, .01, .99), 3.).rgb, .5); }
+// a day colour in the evening, where the night still shows nothing (or is not loaded yet, on: how far it is): dark and blue, and a part of the soft colour of the night still
+vec3 dim(vec3 c, sampler2D T, vec2 uv, float on) { return mix(c * vec3(.24, .27, .38), textureLod(T, clamp(uv, .01, .99), 3.).rgb, on); }
 // smallest number of picture dots for one dot of the screen, in any direction: under 1 the picture looks soft
 float sharpness(vec2 x, vec2 y) { float q = .5 * (dot(x, x) + dot(y, y)), d = abs(x.x * y.y - x.y * y.x); return d / sqrt(q + sqrt(max(q * q - d * d, 0.)) + 1e-9); }
 // the moment when the second still takes over: earlier where it is the sharper one. x: fine detail, changes fast, so that trees do not
@@ -188,10 +188,10 @@ void main() {
     if (vH.z > .5) no = max(no, 1. - smoothstep(.35, .85, D * max(wa * uKA.x / distance(uCA, vP), wb * uKB.x / distance(uCB, vP)) / max(max(wa, wb), .001)));
 #endif
     if (no * (wa + wb) > .001) e = mix(e, (textureLod(tA, ka.uv, 2.5).rgb * wa + textureLod(tB, kb.uv, 2.5).rgb * wb) / (wa + wb), no * min(1., 8. * (wa + wb)) * (1. - smoothstep(10., 14., D)));
-    if (dark) e = textureLod(tA, clamp(ka.uv, .01, .99), 3.).rgb;                 // beside the night still: its own soft colours
+    if (dark) e = dim(e, tA, ka.uv, uMix.y);                                      // beside the night still: its own soft colours
     c += e * r;
   }
-  if (dusk) c = mix(c, mix(dim(c, tB, kb.uv), nb.rgb, nb.a), uMix.w);
+  if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);
   if (uFocus.x > 0.) {                                                            // the block in focus stays, the rest steps back; far away the air hides it
     vec2 p = (vP.xz - uPlan.xy) * uPlan.zw; float m = 0.;
     if (min(p.x, p.y) > 0. && max(p.x, p.y) < 1.) { p.y = clamp(p.y, .002, .998) / 3.; m = dot(textureLod(tMask, p, 0.).rgb, uF0) + dot(textureLod(tMask, p + vec2(0., 1. / 3.), 0.).rgb, uF1) + dot(textureLod(tMask, p + vec2(0., 2. / 3.), 0.).rgb, uF2); }
@@ -225,10 +225,10 @@ void main() {
     if (uSky.z > 0.) g = mix(g, textureLod(tSky, vec2(atan(d.z, d.x) / 6.2831853 + .5, clamp(1. - (e - uSky.x) / uSky.y, .002, .998)), 0.).rgb, uSky.z);
     vec3 ma = uMix.y > 0. ? miss(vA, ka, 1.) * uMix.y : vec3(0.), mb = uMix.z > 0. && !dusk ? miss(vB, kb, 1.) * uMix.z : ma;
     g = clamp(g + mix(ma, mb, uMix.y > 0. ? smoothstep(.1, .9, uMix.x) : 1.), 0., 1.);
-    if (dark) g = textureLod(tA, clamp(ka.uv, .01, .99), 3.).rgb;
+    if (dark) g = dim(g, tA, ka.uv, uMix.y);
     c += g * r;
   }
-  if (dusk) c = mix(c, mix(dim(c, tB, kb.uv), nb.rgb, nb.a), uMix.w);
+  if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);
   o = vec4(c, 0.);                                                                // alpha 0 = sky, only read by diffFS
 #ifdef SHOW
   o.rgb = vec3(a.a * ((1. - t) + t * (1. - b.a)), b.a * (t + (1. - t) * (1. - a.a)), r);

@@ -21,6 +21,7 @@ const tel = (v = SITE_DEFAULTS.phone) => "tel:+" + digits(v);
 const wa = (msg, v = SITE_DEFAULTS.whatsapp) => `https://wa.me/${digits(v)}?text=${encodeURIComponent("Hello WH Ventures, " + msg)}`;
 const month = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const ask = (b) => (BLOCKS[b].price ? (BLOCKS[b].price[0] === BLOCKS[b].price[1] ? `${cr(BLOCKS[b].price[0])} crore` : `${cr(BLOCKS[b].price[0])}–${cr(BLOCKS[b].price[1])} crore`) : "");
+const tens = (n) => (Math.round(n / 10) * 10).toLocaleString("en-US");
 const KANAL = PAGES_BLOCKS.filter((b) => BLOCKS[b].price).flatMap((b) => BLOCKS[b].price);
 const KANAL_RANGE = `${cr(Math.min(...KANAL))}–${cr(Math.max(...KANAL))} crore`;
 const possession = MILESTONES.find((m) => /possession/i.test(m[1]));
@@ -131,7 +132,7 @@ const when = (s) => (([m, y]) => month(new Date(`1 ${m} ${y} UTC`)))((s || "Oct 
 
 function blockPage(site, b, font) {
   const x = BLOCKS[b], fact = (v, l) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
-  const facts = [fact(`about ${x.plots.toLocaleString("en-US")}`, `plots in Block ${b}`), fact(esc(x.sizes.replace(" · ", ", ")), "plot sizes")];
+  const facts = [fact(`about ${tens(x.plots)}`, `plots in Block ${b}`), fact(esc(x.sizes.replace(" · ", ", ")), "plot sizes")];
   if (x.price) facts.push(fact(ask(b), `asking price for 1 Kanal, ${when(x.asOf)}`));
   if (possession) facts.push(fact(month(possession[0]), "FGEHA's target for Block A possession"));
   const others = PAGES_BLOCKS.filter((o) => o !== b).map((o) => `<a href="/block-${o.toLowerCase()}">Block ${o}</a>`).join(" and ");
@@ -140,7 +141,7 @@ ${part(`The plots of Block ${b}`, `<p>Every plot in Block ${b} has a number on F
 ${part("Plot sizes", `<p>${esc(FAQ.find((f) => /sizes/i.test(f[0]))[1])}</p>`)}
 ${part(`How to buy a plot in Block ${b}`, `${steps()}<p>More in the <a href="/buying-guide">buying guide</a>.</p>`)}
 ${part("Other blocks", `<p>See also ${others}, or <a href="/#prices">compare the prices of Blocks A, B and C</a>.</p><p class="fine">Prices change from plot to plot. Ask us for today's price of a plot.</p>`)}</div>`;
-  const desc = `Block ${b} of DHA Margalla Orchard, Islamabad: about ${x.plots} plots, ${x.sizes.replace(" · ", " and ")}.${x.price ? ` 1 Kanal asking price ${ask(b)} (${x.asOf || "Oct 2026"}).` : ""} Book a call.`;
+  const desc = `Block ${b} of DHA Margalla Orchard, Islamabad: about ${tens(x.plots)} plots, ${x.sizes.replace(" · ", " and ")}.${x.price ? ` 1 Kanal asking price ${ask(b)} (${x.asOf || "Oct 2026"}).` : ""} Book a call.`;
   return page(site, `/block-${b.toLowerCase()}`, `Block ${b}, DHA Margalla Orchard: plots and prices | WH Ventures`, desc,
     { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body }, font);
 }
@@ -206,10 +207,10 @@ ${urls.map((u) => `  <url><loc>${site}${u}</loc><lastmod>${today}</lastmod></url
 
 export function staticPages(siteUrl) {
   const site = (siteUrl || "https://www.whventures.com.pk").replace(/\/$/, "");
-  let out = "dist";
+  let out = "dist", real = false; // real: the build for the live website
   return {
     name: "static-pages",
-    configResolved(c) { out = resolve(c.root, c.build.outDir); },
+    configResolved(c) { out = resolve(c.root, c.build.outDir); real = c.command === "build" && c.mode === "production"; },
     // the security header names the small script inside index.html by its hash: no other inline script may run
     closeBundle() {
       const h = resolve(out, "_headers"), page = resolve(out, "index.html"); if (!existsSync(h) || !existsSync(page)) return;
@@ -224,6 +225,7 @@ export function staticPages(siteUrl) {
         .replace('<div id="app"></div>', () => `<div id="app">${homeHTML(defaultModel(Date.now()))}</div>`);
     },
     generateBundle(_, bundle) {
+      if (real) for (const n of ["plot", "dusk", "night"]) for (const k of ["w", "p"]) if (!existsSync(`public/home/${n}-${k}.webp`)) this.error(`public/home/${n}-${k}.webp is missing: the part "Your plot today. Your home tomorrow." has no picture (tools/blender/home)`);
       const today = new Date().toISOString().slice(0, 10), file = (re) => Object.keys(bundle).find((f) => re.test(f)), font = { gloock: file(/gloock.*woff2$/), sans: file(/instrument-sans.*woff2$/) };
       const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
       for (const b of PAGES_BLOCKS) emit(`block-${b.toLowerCase()}.html`, blockPage(site, b, font));

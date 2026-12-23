@@ -95,7 +95,7 @@ export function pricePanel(b, m) {
       <h3 class="sr">Block ${b}</h3>
       <p class="fig"><b>${f2(o.mid)}</b><span>crore today<small>${range ? `Average. Plots ask ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
-      <p class="say">${esc(x.line)} About ${int(x.plots)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</p>
+      <p class="say">${esc(x.line)} About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</p>
       <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button></div>
     </article>`;
 }
@@ -159,7 +159,7 @@ function sizes() {
   return `<section class="paper p-size" data-tone="ink"><div class="wrap two flip">
       <div class="say2"><h2>Three plot sizes.</h2><p class="lead">Drawn to one scale, with a car in the street.</p>
         <table class="sizes"><thead><tr><th scope="col">Size</th><th scope="col">Feet</th><th scope="col">Blocks</th></tr></thead><tbody>${PLOT_SIZES.map(([n, w, d]) => `<tr><th scope="row">${n}</th><td>${w} × ${d}</td><td>${has(n)}</td></tr>`).join("")}</tbody></table>
-        <p class="note">Block F: sizes as on the plan. Ask us.</p></div>
+        <p class="note">The main sizes in each block, from the official plan. Some corner plots have other sizes.</p></div>
       <figure class="szbox">${sizeDraw(false)}${sizeDraw(true)}</figure>
     </div></section>`;
 }
