@@ -242,6 +242,7 @@ V = json.load(open(opt('views', HERE + '/views.json'))); W = int(opt('w', 4096 i
 c = bpy.data.cameras.new('cam'); co = obj('cam', c); sc.camera = co
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = int(opt('spp', 24)); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .015; cy.use_denoising = not SKY; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.denoising_prefilter = 'ACCURATE'
 cy.max_bounces = 4; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmission_bounces = 2; cy.transparent_max_bounces = 4; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 4
+for m_ in bpy.data.materials: m_.cycles.emission_sampling = 'NONE'              # the light of the street lamps is a picture on every surface (night()): without this line Cycles counts every tree and house as a lamp (4 GB more memory)
 sc.render.film_transparent = not SKY; sc.render.use_persistent_data = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = int(opt('threads', 4))
 sc.view_settings.view_transform = 'Standard'; im = sc.render.image_settings; im.media_type = 'MULTI_LAYER_IMAGE'; im.file_format = 'OPEN_EXR_MULTILAYER'; im.color_depth = '32'; im.exr_codec = 'ZIP'; vl.use_pass_position = not SKY
 def world(st):

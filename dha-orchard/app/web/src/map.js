@@ -380,7 +380,7 @@ export function siteFocus(id) {
   const p = G.geo && G.geo.plots[id];
   if (!p) return;
   const from = (S.vb.site || [-G.world[2] * 0.07, -G.world[3] * 0.07, G.world[2] * 1.14, G.world[3] * 1.14]).slice();
-  const z = Math.max(p.ph * 4.2, 48); // close: the plot, its neighbours and their numbers
+  const z = Math.max(p.ph * 6.4, innerWidth > 900 ? 112 : 74); // close, but the plan stays sharp: the plot, its street and its neighbours
   S.vb.site = [p.cx - z / 2, p.cy - z / 2 + z * 0.16, z, z]; // the plot sits a little high, above its card
   S._anim = { from };
   S.sitePlot = id;

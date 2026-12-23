@@ -75,13 +75,15 @@ else:
         w_ = (sm(dist, 11000, 19500) * (1 - sm(pos[..., 2], 260, 430)) * (d[..., 1] < 0) * ab * (al[..., 0] > .02))[..., None]; far_ = sky_ + (pl - sky_) * k_; land = land + (far_ - land) * w_
     full = land * al + bg * (1 - al)
     disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
+    if ST['night'] > 0:
+        gl = ST.get('ground', 1.); lit = full.max(axis=2, keepdims=True); full = np.where(dist[..., None] > 0, full * (1 + (gl - 1) * np.exp(-lit / .35) * np.exp(-np.maximum(dist[..., None], 0) / 4200)), full)   # the light of the lamps on streets and plots, a little stronger (the bright windows stay)
     if ST['night'] > 0:                                                            # the lamp heads: small warm lights, hidden behind hills and houses
         D = np.load(LAND + '/lamps.npz'); L = D['p']; P3 = np.stack([L[:, 0], D['y'] + L[:, 2] / M * 1.0, L[:, 1]], 1) - p; zc = P3 @ f; ok = zc > .05; sx, sy = (P3 @ r)[ok] / zc[ok] / v['tx'], (P3 @ u)[ok] / zc[ok] / v['ty']; zc = zc[ok]; inn = (np.abs(sx) < 1) & (np.abs(sy) < 1); sx, sy, zc = sx[inn], sy[inn], zc[inn]; st = L[ok][inn][:, 3]; ins = D['scheme'][ok][inn]
         ix, iy = ((sx + 1) / 2 * w).astype(int), ((1 - sy) / 2 * h).astype(int); md = dist[iy, ix]; vis = (md == 0) | (md > zc * M * .985); I = np.zeros((h, w, 3), np.float32); pw = ST['night'] * st * (w / 2592) ** 2 * np.clip(30 / zc ** 2, .02, 6) * np.exp(-zc * M / 9000); np.add.at(I, (iy[vis], ix[vis]), (np.where(ins[:, None], np.float32([1, .68, .36]), np.float32([1, .60, .28])) * pw[:, None])[vis])
-        k = w / 2592; full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * 5 + cv2.GaussianBlur(I, (0, 0), 5 * k) * 14 + blur(I, 26 * k) * 60) * ST.get('lampgain', 1.)
+        k = w / 2592; h1, h2, h3 = ST.get('halo', (5, 9, 11)); full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * h1 + cv2.GaussianBlur(I, (0, 0), 5 * k) * h2 + blur(I, 26 * k) * h3) * ST.get('lampgain', 1.)   # a small halo only: a wide one hides the lit streets
 
 ev = 2 ** (ST.get('ev', 0) + float(opt('ev', 0))); img = np.maximum(full, 0) * ev * np.float32(ST.get('wb', (1, 1, 1)))
-hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / 2592; img = img + (blur(hi, 10 * k) * .06 + blur(hi, 60 * k) * .05)
+hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / 2592; gn, gw = ST.get('bloom', (.06, .05)); img = img + (blur(hi, ST.get('bloom_px', 10) * k) * gn + blur(hi, 60 * k) * gw)
 cfg = ocio.Config.CreateFromFile('/usr/local/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio'); t = ocio.DisplayViewTransform(src='Linear Rec.709', display='sRGB', view='AgX')
 lv = ocio.LegacyViewingPipeline(); lv.setDisplayViewTransform(t); lv.setLooksOverrideEnabled(True); lv.setLooksOverride(ST.get('look', 'AgX - Medium High Contrast')); pr = lv.getProcessor(cfg).getDefaultCPUProcessor()
 o = np.ascontiguousarray(img.astype(np.float32)); pr.applyRGB(o); o = np.clip(o, 0, 1)
