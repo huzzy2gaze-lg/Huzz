@@ -34,7 +34,8 @@ const NET = require('../public/land/land.json').net.length;
     await p.evaluate(() => { location.hash = '#prices'; }); await p.waitForTimeout(1500);
     for (const k of ['B', 'C', 'A']) { await p.click(`.tabs3 button:has-text("Block ${k}")`); ok(await sel(p, k), `price card of Block ${k}`, await p.textContent('.pan.on .fig b')); }
     await p.focus('.tabs3 [aria-selected="true"]'); await p.keyboard.press('ArrowRight'); ok(await sel(p, 'B'), 'the arrow keys change the block');
-    for (const id of ['site', 'where', 'numbers', 'dates', 'steps', 'questions', 'book']) { await p.evaluate((id) => { location.hash = '#' + id; }, id); await p.waitForTimeout(700); const r = await box(p, id === 'numbers' ? '#homeFind' : '#' + id); ok(r && r.t < r.vh * 0.9 && r.b > 0, 'link #' + id); }
+    for (const id of ['site', 'where', 'numbers', 'dates', 'steps', 'questions', 'book']) { await p.evaluate((id) => { location.hash = '#' + id; }, id); await p.waitForTimeout(700); const r = await box(p, id === 'numbers' ? '#homeFind' : '#' + id); ok(r && r.t < r.vh * 0.9 && r.b > 0, 'link #' + id);
+      const h = await p.evaluate((id) => { const e = document.querySelector('#' + id + ' h2'), H = document.querySelector('.hdr').getBoundingClientRect(); return e && e.getBoundingClientRect().top - H.bottom; }, id); if (['dates', 'steps', 'questions'].includes(id)) ok(h > 8, 'its heading stands free under the menu: #' + id, Math.round(h) + ' px'); }
     await p.evaluate(() => { location.hash = '#questions'; }); await p.waitForTimeout(600); const n = await p.locator('.faq2 details').count(); await p.click('.faq2 details:nth-of-type(2) summary'); ok(await p.evaluate(() => document.querySelector('.faq2 details:nth-of-type(2)').open), 'a question opens', n + ' questions');
     await done(p, 'laptop');
   }

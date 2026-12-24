@@ -612,7 +612,7 @@ function targetOf(id) {
   if (id === "where") return m.stack ? top(H.cols[0]) - m.sv * (m.phone ? 0.5 : 0.64) : m.w0;
   if (id === "numbers") return m.stack ? top(H.cols[1]) - m.sv * 0.6 : m.c2 + 0.12 * m.sv; // stack: the whole scheme stands above the words
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
-  const e = H.root.querySelector("#" + id); return e ? Math.max(0, top(e) - (m.phone ? 0 : 24)) : 0;
+  const e = H.root.querySelector("#" + id), h = e && !m.phone && e.querySelector("h2"); return e ? Math.max(0, h ? Math.min(top(e) - 24, top(h) - m.hdr - 28) : top(e)) : 0; // the heading stands free under the menu
 }
 // near: glide. Far: a short dip to dark and the page is there (nobody wants to watch ten screens fly past)
 export function goTo(id, byClick) {

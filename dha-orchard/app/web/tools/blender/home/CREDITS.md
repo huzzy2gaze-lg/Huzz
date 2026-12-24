@@ -7,4 +7,4 @@
 | Terrain heights | Margalla Hills | AWS open terrain tiles (Mapzen) | open data, named in the footer of the website | tools/blender/land_data.py |
 
 Everything else (house, street, rooms, trees, grass, sky, materials) is made by the scripts in this folder.
-The car and the Khronos plant of an earlier version (CC BY 4.0) are not in the pictures any more. If you use them again, put their credit on the website.
+The cars are our own models too (`cars.py`), without a brand. The car ("CarConcept", Khronos, CC BY 4.0) and the Khronos plant of earlier versions are not in the pictures any more. If you use them again, put their credit on the website.

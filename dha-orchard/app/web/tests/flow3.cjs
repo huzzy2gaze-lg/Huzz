@@ -89,7 +89,7 @@ async function find(page, b, n) {
   const col = page.locator(`.tg-col[data-calslot="${day(1)}"]`);
   const target = (await col.count()) ? col : page.locator('.tg-col').last();
   await page.waitForTimeout(800);
-  const b2 = await target.boundingBox();
+  let b2 = null; for (let i = 0; !b2 && i < 25; i++) { b2 = await target.boundingBox(); if (!b2) await page.waitForTimeout(200); } // on a busy computer the calendar can be drawn new at this moment
   await page.mouse.click(b2.x + 10, b2.y + 10 * 48 + 5);
   await page.waitForSelector('#eventForm');
   log('form prefilled', await page.inputValue('#ev_d'), await page.inputValue('#ev_h'), '-', await page.inputValue('#ev_e'));

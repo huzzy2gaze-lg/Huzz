@@ -167,19 +167,16 @@ function enclave() {
 
 // ---------------------------------------------------------------- the three plot sizes from straight above, at one scale
 // The picture: tools/blender/home/sizes.py. FRAME (metres: west, east, south, north) and the west edges are the same numbers as there
-const FRAME = [-25.6, 25, -8.35, 30.15], WEST = [-24, -4.76, 11.43], FT = 0.3048;
+const FRAME = [-25.6, 25, -8.35, 33.2], WEST = [-24, -4.76, 11.43], FT = 0.3048;
 function sizePic() {
   const [x0, x1, y0, y1] = FRAME, X = (m) => (((m - x0) / (x1 - x0)) * 100).toFixed(2) + "%", Y = (m) => (((y1 - m) / (y1 - y0)) * 100).toFixed(2) + "%";
-  const words = PLOT_SIZES.map(([n, w, d, yd], i) => {
-    const a = WEST[i], e = a + w * FT, back = 0.12 + d * FT;
-    return `<b style="left:${X((a + e) / 2)};top:${Y(back / 2)}">${n}<small class="feet">${w} × ${d} ft</small><small>${yd} sq yd</small></b><i class="wd" style="left:${X(a)};right:${(100 - parseFloat(X(e))).toFixed(2)}%;top:${Y(back)}"><span>${w} ft</span></i><i class="dp" style="left:${X(e)};top:${Y(back)};bottom:${(100 - parseFloat(Y(0.12))).toFixed(2)}%"><span>${d} ft</span></i>`;
-  }).join("");
-  return `<div class="szpic" role="img" aria-label="Three plots from above, at the same scale: 1 Kanal is 50 by 90 feet, 14 Marla is 40 by 80 feet, 10 Marla is 32 by 70 feet. A car stands in the street"><img src="home/sizes-l.webp${ver()}" srcset="home/sizes-s.webp${ver()} 960w, home/sizes-l.webp${ver()} 1600w" sizes="(max-width: 760px) 100vw, 56vw" width="1600" height="1217" loading="lazy" decoding="async" alt="">${words}</div>`;
+  const words = PLOT_SIZES.map(([n, w, d], i) => `<p style="left:${X(WEST[i])};bottom:${(100 - parseFloat(Y(0.12 + d * FT))).toFixed(2)}%"><b>${n}</b>${w} × ${d} ft</p>`).join(""); // the name stands on the earth behind its plot
+  return `<div class="szpic" role="img" aria-label="Three plots from above, at the same scale: 1 Kanal is 50 by 90 feet, 14 Marla is 40 by 80 feet, 10 Marla is 32 by 70 feet. White lines on the grass show an example of a house on each plot, with cars in front"><img src="home/sizes-l.webp${ver()}" srcset="home/sizes-s.webp${ver()} 960w, home/sizes-l.webp${ver()} 1600w" sizes="(max-width: 760px) 100vw, 56vw" width="1600" height="1314" loading="lazy" decoding="async" alt="">${words}</div>`;
 }
 function sizes(m) {
   const has = (s) => ALL.filter((b) => BLOCKS[b].sizes.includes(s)).join(", ");
   return `<section class="paper p-size" data-tone="ink"><div class="wrap two flip">
-      <div class="say2"><h2>Three plot sizes.</h2><p class="lead">From above, at one scale, with a car in the street.</p>
+      <div class="say2"><h2>Three plot sizes.</h2><p class="lead">From above, at one scale. The white lines are an example of a house. The cars have their true&nbsp;size.</p>
         <table class="sizes"><thead><tr><th scope="col">Size</th><th scope="col">Feet</th><th scope="col">Blocks</th></tr></thead><tbody>${PLOT_SIZES.map(([n, w, d]) => `<tr><th scope="row">${n}</th><td>${w} × ${d}</td><td>${has(n)}</td></tr>`).join("")}</tbody></table>
         <p class="note">The main sizes in each block, from the official plan. Some corner plots have other sizes.</p>
         <p class="ask1">The prices on this page are for 1 Kanal. For 14 Marla or 10 Marla, <a class="link" href="${wa(m, "What is today's price of a 14 Marla or 10 Marla plot in DHA Margalla Orchard?")}" target="_blank" rel="noopener">ask us for today's price</a>.</p></div>
