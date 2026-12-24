@@ -589,9 +589,12 @@
   .faq2 summary{font-size:19px}
   /* night */
   .nightgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"say" "form" "ways";padding-top:36vh;padding-top:36svh;padding-bottom:36px;row-gap:22px;min-height:0}
-  .nightsay{padding-bottom:4px}
+  .nightsay{position:relative;padding-bottom:4px}
+  /* the shade comes with the words, so the lamps of the land rise first; the fixed shade follows (--ns, src/home.js) */
+  .nightsay::before{content:"";position:absolute;z-index:-1;inset:-190px calc(-1*var(--m)) -110px;pointer-events:none;background:linear-gradient(180deg,rgba(6,37,42,0),rgba(6,37,42,.07) 35px,rgba(6,37,42,.25) 75px,rgba(6,37,42,.5) 120px,rgba(6,37,42,.7) 160px,rgba(6,37,42,.82) 200px,rgba(6,37,42,.86) calc(100% - 110px),rgba(6,37,42,0))}
+  .stage[data-shade="night"] .shade::after{opacity:var(--ns,1);transition:none}
   .hm .formcard{margin:0 -8px;padding:22px 18px 24px}
-  .ways{width:100%;grid-template-columns:1fr;gap:10px}.ways a{min-height:44px}
+  .ways{width:100%;grid-template-columns:1fr;gap:10px}.ways a{min-height:44px}.ways dt{color:#D3DEDB}
   .ftfine{grid-template-columns:1fr}
   .ft{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   /* the bar: three ways to reach us */

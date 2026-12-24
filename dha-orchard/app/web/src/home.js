@@ -155,6 +155,7 @@ function tick() {
     const cut = Math.round(clamp(y + m.hdr - m.h1[0] + 6, -48, m.h1[1] + 8)), soft = Math.round(clamp(y, 0, 48)), k = y > 1 && cut > -48 ? cut + " " + soft : "";
     if (k !== H.cut) { H.cut = k; H.h1.style.webkitMaskImage = H.h1.style.maskImage = k ? `linear-gradient(transparent ${cut}px,#000 ${cut + soft}px)` : ""; }
   }
+  if (m.phone && s.zone === 2) { const k = clamp((y - m.n0 + 0.7 * sv) / (0.5 * sv)).toFixed(3); if (k !== H.ns) H.stage.style.setProperty("--ns", (H.ns = k)); } // night on a phone: first the land with its lamps, then the shade for the words
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
