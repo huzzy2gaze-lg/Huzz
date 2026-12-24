@@ -67,7 +67,7 @@ export function makePlan(layer, o) {
   function place() { // everything goes to its place for the matrix of this moment
     under.style.transform = css(cur, 0, 0, W() / UW, H() / UH);
     for (const s of sheets) { s.el.style.transform = css(cur, s.v[0], s.v[1], s.v[2] / s.w, s.v[3] / s.h); s.el.style.opacity = s.on; }
-    if (goal) { const p = G.geo.plots[goal], q = put(cur, p.cx, p.cy), out = !q || q[0] < -40 || q[1] < -40 || q[0] > ww + 40 || q[1] > wh + 40; spot.hidden = out; if (!out) { spot.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; spot.classList.toggle("in", size(cur, p.cx, p.cy) * p.sh > 15); } }
+    if (goal) { const p = G.geo.plots[goal], q = put(cur, p.cx, p.cy), out = !q || q[0] < -40 || q[1] < -40 || q[0] > ww + 40 || q[1] > wh + 40; spot.hidden = out; if (!out) { spot.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; spot.classList.toggle("in", size(cur, p.cx, p.cy) * p.sh > 15 && sheets.some((s) => s.on > 0.45)); } } // the point stays until the red plot itself can be seen
     if (live && view) { const r = mini.querySelector("rect"), x0 = clamp(view[0], 0, W()), y0 = clamp(view[1], 0, H()); for (const [k, v] of [["x", x0], ["y", y0], ["width", max(24, clamp(view[0] + view[2], 0, W()) - x0)], ["height", max(24, clamp(view[1] + view[3], 0, H()) - y0)]]) r.setAttribute(k, v.toFixed(0)); }
   }
 

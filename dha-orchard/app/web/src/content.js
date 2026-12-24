@@ -10,7 +10,7 @@ export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
   A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Next to the Margalla Orchards Walk commercial area, near the main entrance.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
-  B: { plots: 763, sizes: "1 Kanal", line: "Numbered 1 Kanal plots in the core of the scheme.", price: [3.75, 4.55], size: "1 Kanal" },
+  B: { plots: 763, sizes: "1 Kanal", line: "In the core of the scheme.", price: [3.75, 4.55], size: "1 Kanal" },
   C: { plots: 466, sizes: "1 Kanal", line: "The premium 1 Kanal block, with wide roads and firm natural ground.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
   D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
   E: { plots: 870, sizes: "10 Marla · 1 Kanal", line: "10 Marla plots (32 × 70 ft): the most affordable way into DHA Margalla Orchard.", price: [2.6, 2.8], size: "10 Marla" },

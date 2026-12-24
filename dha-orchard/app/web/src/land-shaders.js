@@ -89,14 +89,18 @@ uniform sampler2D tCore, tNear, tFar, tMask; uniform vec3 uCam, uCA, uCB;
 uniform vec4 uRc, uRn, uRf, uPlan; uniform vec3 uHave; uniform float uGain;       // base pictures: x0, z0, 1/width, 1/height; how far they are loaded
 uniform float uFocal;                                                             // dots of a depth map for one unit at distance 1
 uniform vec3 uF0, uF1, uF2; uniform vec2 uFocus;                                  // strength of the focus per block; sum, how dark the rest gets
+const vec3 GREY = vec3(.3, .59, .11);
 uniform vec4 uMist;                                                               // on the way to the plan: mist closes around the scheme (colour, how far the flight is)
 #ifdef HOUSE
 in vec2 vW; flat in vec4 vH;
 #endif
 
+float middle(vec2 uv) { vec2 e = min(uv, 1. - uv); return smoothstep(0., .3, min(e.x, e.y)); }   // 0 at the edge of a still, 1 in its middle
+
 // the light and the air of the present camera for a colour that another camera saw
 vec3 relight(vec3 c, float way0, float sun0, float ground) {
-  vec3 l = toLight(c), n = vAir + (l - vAir) * exp(-BETA * (vS.x - way0));
+  float more = vS.x - way0; more = mix(more, max(more, 0.), smoothstep(0., .06, uMist.a)); // on the way to the plan the still keeps its air: to take away many km at once makes a far shadow black and violet
+  vec3 l = toLight(c), n = vAir + (l - vAir) * exp(-BETA * more);
   n *= 1. + sunlit(l) * ground * (exp(PH1 * (vF.x - sun0)) - 1.);
   return c + toShow(n) - toShow(l);
 }
@@ -168,12 +172,12 @@ void main() {
   if (uMix.z > 0.) { b = take(tB, dB, uMB, uCB, uKB, dusk ? vS.x : vS.z, dusk ? vF.x : vF.z, other, sb, kb, lb); b.a *= uMix.z; if (dusk) { nb = b; b.a = 0.; } }
   vec2 tt = uMix.z > 0. && !dusk ? (uMix.y > 0. ? turnOver(uMix.x, sa, sb) : vec2(1.)) : vec2(0.); float t = tt.x, r = (1. - a.a) * (1. - b.a);
   vec3 c = a.rgb * a.a * ((1. - t) + t * (1. - b.a)) + b.rgb * b.a * (t + (1. - t) * (1. - a.a)) + (lb - la) * (tt.y - tt.x) * a.a * b.a;
-  float lost = 0.;                                                                // no still saw this place and no ground picture shows it (yet)
+  float lost = 0.;                                                                // no still saw this place
   if (r > .003) {
 #ifdef HOUSE
     if (vH.z > .5) { gc = vec4(.0010, 0., 0., .0010); gn = gc * .42; }             // a wall: the mean colour of its roof
 #endif
-    vec4 g0 = base(bp, gc, gn, vN, vP.y, flat_); lost = r * (1. - (1. - (1. - uHave.x * smoothstep(0., .2, .5 - max(e1.x, e1.y))) * (1. - uHave.y * smoothstep(0., .1, .5 - max(e2.x, e2.y))))); vec3 l = toLight(g0.rgb); float s = sunlit(l), ob = 1. - .6 * smoothstep(.4, 1., vUp);
+    vec4 g0 = base(bp, gc, gn, vN, vP.y, flat_); lost = r; vec3 l = toLight(g0.rgb); float s = sunlit(l), ob = 1. - .6 * smoothstep(.4, 1., vUp);
 #ifdef HOUSE
     if (vH.w > 8.) l = vec3(.42, .46, .52) + vec3(3.4, 2.5, 1.5) * max(dot(vN, vec3(.2637, .225, -.938)), 0.);       // the gate: light concrete
     else if (vH.z > .5) {
@@ -185,12 +189,14 @@ void main() {
 #endif
     l *= mix(vec3(1.), exp((PH0 + PH1 * vF.x) * ob), s);
     l = vAir + (l * uGain - vAir) * exp(-BETA * vS.x); vec3 e = toShow(l);
-    e = clamp(max(e + meet(miss(vA, ka, 0., uMix.y), miss(vB, kb, 0., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 5.), e * .42), 0., 1.); // a dark place in a shadow of the clouds stays dark green, not blue
+    vec3 m = meet(miss(vA, ka, 0., uMix.y), miss(vB, kb, 0., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 5.); float q = smoothstep(0., .04, uMist.a);
+    e = clamp(max(e + mix(m, vec3(dot(m, GREY)), q), e * mix(.42, .75, q)), 0., 1.); // a dark place in a shadow of the clouds stays dark green, not blue
     // what no still saw and no ground picture shows (or a wall between soft pictures) takes the soft colour that a still has at this place: no dark or light strokes
     float D = distance(uCam, vP), no = 1. - g0.a, qa = ka.in_ * uMix.y, qb = dusk ? 0. : kb.in_ * uMix.z, wa = qa * (1. - tt.y * qb), wb = qb * (1. - (1. - tt.y) * qa);
 #ifdef HOUSE
     if (vH.z > .5) no = max(no, 1. - smoothstep(.35, .85, D * max(wa * uKA.x / distance(uCA, vP), wb * uKB.x / distance(uCB, vP)) / max(max(wa, wb), .001)));
 #endif
+    lost *= 1. - min(1., 8. * (wa + wb));                                         // a small place behind a house or a hill: the soft colour of the still fits, not the mist
     if (no * (wa + wb) > .001) e = mix(e, (textureLod(tA, ka.uv, 2.5).rgb * wa + textureLod(tB, kb.uv, 2.5).rgb * wb) / (wa + wb), no * min(1., 8. * (wa + wb)) * (1. - smoothstep(10., 14., D)));
     if (dark) e = dim(e, tA, ka.uv, uMix.y);                                      // beside the night still: its own soft colours
     c += e * r;
@@ -203,7 +209,9 @@ void main() {
   }
   if (uMist.a > 0.) {                                                             // the ground pictures far from the scheme are dark: from above nobody sees them
     float all = smoothstep(.08, .46, uMist.a); vec3 air = uMix.w > 0. ? uMist.rgb : mix(min(toShow(vAir), uMist.rgb), uMist.rgb, all);
-    c = mix(c, air, max(all * smoothstep(.5, 3.6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.))), lost * smoothstep(0., .03, uMist.a)));
+    float bare = (1. - uHave.x * smoothstep(.5, .33, pow(dot(e1 * e1, e1), .3333))) * (1. - uHave.y * smoothstep(.5, .38, pow(dot(e2 * e2, e2), .3333)));   // no ground picture here (yet): a round edge, not the corner of a picture
+    lost = bare * mix(1. - max(ka.in_ * uMix.y * middle(ka.uv), kb.in_ * uMix.z * middle(kb.uv)), lost, uHave.y);   // a visitor who is faster than the pictures: the mist begins inside the still, so its edge does not show
+    c = mix(c, air, max(all * smoothstep(.5, 3.6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.))), lost * smoothstep(0., mix(.2, .03, uHave.y), uMist.a)));
   }
   o = vec4(c, 1.);
 #ifdef SHOW
@@ -216,7 +224,7 @@ export const houseFS = VERSION + "#define HOUSE\n" + PRECISION + PICTURES + LAND
 // ---- the sky: one triangle behind everything
 export const skyVS = VERSION + PRECISION + "out vec2 vQ; void main() { vQ = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(vQ, 1., 1.); }";
 export const skyFS = VERSION + PRECISION + PICTURES + `
-in vec2 vQ; out vec4 o; uniform mat3 uDir; uniform sampler2D tSky; uniform vec3 uSky; // sky picture: lower edge, height (radians), loaded
+in vec2 vQ; out vec4 o; uniform mat3 uDir; uniform sampler2D tSky; uniform vec3 uSky; uniform vec4 uMist; // sky picture: lower edge, height (radians), loaded
 float open(sampler2D D, vec2 uv) {                                                // no land in this direction, seen from the still
   ivec2 z = textureSize(D, 0); vec2 s = vec2(uv.x, 1. - uv.y) * vec2(z) - .5, f = fract(s); ivec2 i = ivec2(floor(s)); vec4 v;
   for (int k = 0; k < 4; k++) v[k] = step(.9999999, texelFetch(D, clamp(i + ivec2(k & 1, k >> 1) - ivec2(0, 2), ivec2(0), z - 1), 0).r);
@@ -224,14 +232,15 @@ float open(sampler2D D, vec2 uv) {                                              
 }
 void main() {
   vec3 d = normalize(uDir * vec3(vQ, 1.)); vec4 a = vec4(0.), b = a; Look ka = Look(vec2(.5), 0., 0.), kb = ka; bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.);
-  if (uMix.y > 0.) { ka = find(uMA, vec4(d, 0.), uKA.y); a = vec4(texture(tA, ka.uv).rgb, ka.in_ * uMix.y * mix(open(dA, ka.uv), 1., uKA.y)); }
-  if (uMix.z > 0.) { kb = find(uMB, vec4(d, 0.), uKB.y); b = vec4(texture(tB, kb.uv).rgb, kb.in_ * uMix.z * mix(open(dB, kb.uv), 1., uKB.y)); if (dusk) { nb = b; b.a = 0.; } }
+  vec2 on = uMist.a > 0. ? min(uMix.yz * 4., 1.) : uMix.yz;                       // on the way to the plan the sky of the still stays longer than its land: else a white line shows on the hills
+  if (uMix.y > 0.) { ka = find(uMA, vec4(d, 0.), uKA.y); a = vec4(texture(tA, ka.uv).rgb, ka.in_ * on.x * mix(open(dA, ka.uv), 1., uKA.y)); }
+  if (uMix.z > 0.) { kb = find(uMB, vec4(d, 0.), uKB.y); b = vec4(texture(tB, kb.uv).rgb, kb.in_ * on.y * mix(open(dB, kb.uv), 1., uKB.y)); if (dusk) { nb = b; b.a = 0.; } }
   float t = uMix.z > 0. && !dusk ? (uMix.y > 0. ? turnOver(uMix.x, 1., 1.).y : 1.) : 0., r = (1. - a.a) * (1. - b.a);
   vec3 c = a.rgb * a.a * ((1. - t) + t * (1. - b.a)) + b.rgb * b.a * (t + (1. - t) * (1. - a.a));
   if (r > .003) {
     float e = asin(clamp(d.y, -1., 1.)); vec3 g = mix(vec3(.87, .87, .84), vec3(.24, .43, .63), pow(clamp(e / 1.05, 0., 1.), .55)); // without the sky picture
     if (uSky.z > 0.) g = mix(g, textureLod(tSky, vec2(atan(d.z, d.x) / 6.2831853 + .5, clamp(1. - (e - uSky.x) / uSky.y, .002, .998)), 0.).rgb, uSky.z);
-    g = clamp(g + meet(miss(vA, ka, 1., uMix.y), miss(vB, kb, 1., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 1.5), 0., 1.);
+    g = clamp(g + meet(miss(vA, ka, 1., on.x), miss(vB, kb, 1., dusk ? 0. : on.y), smoothstep(.1, .9, uMix.x), 1.5), 0., 1.);
     if (dark) g = dim(g, tA, ka.uv, uMix.y);
     c += g * r;
   }

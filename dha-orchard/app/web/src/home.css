@@ -171,6 +171,7 @@
 .col{min-height:100vh;min-height:100svh;width:min(530px,42vw);margin-left:var(--m);padding:calc(var(--hdr) + 12px) 0 40px;display:flex;flex-direction:column;justify-content:center;gap:24px;color:#fff}
 .col .note,.pcol .note{color:var(--sage)}
 .col .lead{color:#E3ECEA}
+.hm .col h2{font-size:clamp(36px,4vw,58px)}
 .dist caption{text-align:left;font-weight:600;color:var(--gold-hi);padding-bottom:8px}
 .dist th,.dist td{padding:12px 0 11px;border-top:1px solid rgba(234,241,238,.24);font-size:19px;line-height:1.25}
 .dist td{text-align:right;font-weight:600;white-space:nowrap}
@@ -282,7 +283,7 @@
 .tl li.last{left:auto;right:0;text-align:right}.tl li.last::before{left:auto;right:0}
 .tl .art{position:absolute;left:0;bottom:calc(100% + 16px);height:var(--ah);width:auto}.tl li.last .art{left:auto;right:0}
 .tl time{display:block;font-weight:600;font-size:17px;color:var(--gold-ink)}.tl li.next time{color:var(--slate)}
-.tl b{display:block;font:400 23px/1.2 var(--disp);margin:5px 0 6px}
+.tl b{display:block;font:400 23px/1.2 var(--disp);margin:5px 0 6px;text-wrap:balance}
 .tl span{color:var(--slate);font-size:16px;line-height:1.4;display:block}
 .tl .now{width:auto;padding:0;transform:translateX(-50%);z-index:2}
 .tl .now::before{left:calc(50% - 7px);top:2.5px;width:14px;height:14px;background:var(--rose);border:0;box-shadow:0 0 0 4px var(--mist)}
@@ -337,10 +338,11 @@
 .nightgrid{min-height:100vh;min-height:100svh;padding-top:calc(var(--hdr) + 32px);padding-bottom:clamp(32px,6vh,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);grid-template-areas:"say form" "ways form";grid-template-rows:auto 1fr;column-gap:clamp(36px,6vw,120px);row-gap:28px;align-content:center}
 .nightsay{grid-area:say;display:grid;gap:18px;align-content:start}.nightsay .lead{max-width:34ch;color:#E3ECEA}
 .nightways{grid-area:ways;display:grid;gap:20px;align-content:end;justify-items:start}
-.ways{display:grid;grid-template-columns:repeat(2,auto);gap:14px 44px;justify-content:start}
-@media (min-width:1240px){.ways{grid-template-columns:repeat(3,auto);gap:18px 40px}}
-.ways dt{font-size:15px;color:var(--sage)}.ways dd{font-weight:600;font-size:17px;line-height:1.35}
-.ways a{display:flex;align-items:center;min-height:32px;text-decoration:none}
+.ways{display:grid;grid-template-columns:repeat(2,auto);gap:14px clamp(20px,2.4vw,44px);justify-content:start}
+@media (min-width:1400px){.ways{grid-template-columns:repeat(3,auto);gap:18px 40px}}
+.ways dt{font-size:15px;color:var(--sage)}.ways dd{font-weight:600;font-size:17px;line-height:1.35;white-space:nowrap}
+@media (max-width:1399px){.ways > :last-child{grid-column:1/-1}}@media (min-width:901px) and (max-width:1000px){.ways{grid-template-columns:auto}}
+.ways a{display:flex;align-items:center;min-height:32px;text-decoration:none;white-space:nowrap}
 @media (hover:hover){.ways a:hover{text-decoration:underline;text-underline-offset:4px}}
 .hm .formcard{grid-area:form;align-self:start;background:#fff;color:var(--abyss);border:0;border-radius:12px;padding:clamp(22px,2.4vw,36px);box-shadow:none}
 .hm .formcard h3{font:400 30px/1.12 var(--disp)}
@@ -569,7 +571,7 @@
   .hm .lead{font-size:24px}.hm .note{font-size:17px}
   .col,.pcol{width:min(640px,40vw)}
   .dist th,.dist td{font-size:22px;padding:14px 0 13px}.find label span,.facts dt{font-size:17px}.facts dd{font-size:22px}.hm .find select,.hm .find input,.hm .find .btn{height:60px;font-size:21px}
-  .pcol h2{font-size:46px}.hm .tabs3 button{font-size:20px;min-height:54px}.fig b{font-size:min(17vh,172px)}.fig span{font-size:22px}.fig small{font-size:18px}
+  .hm .col h2{font-size:min(4vw,70px)}.pcol h2{font-size:46px}.hm .tabs3 button{font-size:20px;min-height:54px}.fig b{font-size:min(17vh,172px)}.fig span{font-size:22px}.fig small{font-size:18px}
   .outl th{width:180px;font-size:19px}.outl th small{font-size:17px}.outl td{height:52px}.outl b{font-size:23px}.outl em{font-size:18px;left:calc((100% - 132px)*var(--v) + 80px)}.say{font-size:19px}
   .sizes th,.sizes td{font-size:21px;padding:15px 0 14px}.sizes thead th{font-size:17px}.who3 span{font-size:22px}.hm .plain{font-size:22px}
   .tag{font-size:17px}.tag.blk{font-size:26px}.st5 b{font-size:30px}.tl b{font-size:26px}.tl time{font-size:19px}.tl{height:calc(var(--top) + 212px)}.tl li{width:min(320px,21vw)}

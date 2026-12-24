@@ -43,7 +43,7 @@ export function renderHome(app, model) {
     const t = el.cloneNode(false); t.innerHTML = PARTS[k](model); morph(el, t, true);
   }
   if (!H || H.root !== root) mount(root);
-  else { barName(H.s.block); H.dirty = true; ask(); }
+  else { barName(H.s.named); H.dirty = true; ask(); }
 }
 // changes a piece of the page to a new version and keeps what the visitor typed, the focus and open lists
 function morph(a, b, kidsOnly) {
@@ -143,6 +143,7 @@ function tick() {
   s.p = s.zone === 0 ? ease(clamp((y - (touch ? 0.12 : 0.03) * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 6; // touch: the camera waits until the headline has left the hills
   s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > 2.5 ? "prices" : y + 0.55 * sv > m.c2 ? "numbers" : "where";
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - 3, 0, 2)] : null;
+  s.named = s.block && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
   camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
   const fade = 1 - clamp((y - (m.phone ? 0.12 : 0.22) * sv) / ((m.phone ? 0.24 : 0.34) * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
@@ -168,7 +169,8 @@ function camera(s) {
     if (s.covered !== o.covered) L.sleep(s.covered);
     if (s.zone !== o.zone || o.p === undefined) L.jump(s.p); else if (s.p !== o.p) L.set(s.p);
   }
-  if (s.act !== o.act || s.block !== o.block) { barName(s.block);
+  if (s.named !== o.named) barName(s.named);
+  if (s.act !== o.act || s.block !== o.block) {
     const phone = H.m.phone;
     H.stage.dataset.shade = s.act === "hero" ? "foot" : !phone && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
     if (L) { L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, 700); L.route(s.act === "where" ? 1 : 0, s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
