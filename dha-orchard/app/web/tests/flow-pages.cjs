@@ -20,10 +20,10 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
   for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
     const page = await open(w, h);
     for (const p of PAGES) {
-      await page.at(p); await through(page); await page.waitForTimeout(150);
+      await page.at(p); await through(page); await page.waitForTimeout(150); await page.waitForFunction(() => { const A = [...document.images], there = new Set(A.filter((i) => i.complete && i.naturalWidth).map((i) => i.currentSrc)); return A.every((i) => there.has(i.currentSrc || i.src)); }, null, { timeout: 6000 }).catch(() => {}); // a busy computer; a missing file still stops the test
       const r = await page.evaluate(() => ({
         wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, bar: !!document.querySelector('.cbar') && getComputedStyle(document.querySelector('.cbar')).display !== 'none',
-        pics: [...document.images].filter((i) => !(i.complete && i.naturalWidth)).map((i) => i.currentSrc || i.src),
+        pics: ((all, there) => all.filter((i) => !there.has(i.currentSrc || i.src)).map((i) => i.currentSrc || i.src))([...document.images], new Set([...document.images].filter((i) => i.complete && i.naturalWidth).map((i) => i.currentSrc))), // a part of a 3D object that still waits for its turn is fine when its file is there
         cut: [...document.querySelectorAll('h1,h2,h3,b,p,dt,dd,td,th,a,span')].filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.slice(0, 40)),
         small: [...document.querySelectorAll('.cbar a,.row .btn,.toc a,.map span,.others a,header a')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent.slice(0, 30)) }));
       const bar = w < 761 && !['/privacy', '/404'].includes(p);

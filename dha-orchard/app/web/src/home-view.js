@@ -6,7 +6,7 @@
 import { BOTH } from "./both.js";
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, HOME_FAQ, answerHTML, STEPS, PRICED, TODAY_1K, LISTINGS_1K, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO, SOURCES } from "./content.js";
 import { GOALS, BUDGETS, WANT_SIZES } from "./book-options.js";
-import { DATE_ART, STEP_ART } from "./home-art.js";
+import { dateArt, stepArt, ver } from "./home-art.js";
 
 export const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ALL = ["A", "B", "C", "D", "E", "F", "G", "H"];
@@ -48,7 +48,6 @@ const SUN = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 
 // ---------------------------------------------------------------- 1 the first screen, and the flight down to the gate
 // (the same rule as in src/home.js: a stage narrower than 19:20 takes the tall pictures)
-const ver = () => (typeof __LAND_V__ === "string" ? "?v=" + __LAND_V__ : globalThis.__LAND_V__ ? "?v=" + globalThis.__LAND_V__ : "");
 export const still = (k, first) => `<picture class="still${first ? " on" : ""}" data-still="${k}"><source media="(max-aspect-ratio: 19/20)" srcset="land/shot-${k}-p.webp${ver()}"><img src="land/shot-${k}-w.webp${ver()}" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="2592" height="1080"></picture>`;
 function hero(m) {
   const all = PRICED.flatMap((b) => outlook(b).today);
@@ -68,7 +67,7 @@ export const CHAPTERS = [["Main gate", 0], ["Earthwork", 5.55], ["New road", 13.
 function film() {
   return `<section class="film" id="site" data-tone="light"><div class="filmpin">
       <div class="filmbox"><video class="filmv" muted loop playsinline preload="none" aria-label="Film from the site in November 2026: the main gate, excavators and earthwork inside the scheme, and a new road"></video></div>
-      <div class="filmsay"><div><h2>On the site, November 2026.</h2><p>Our team filmed the main gate, the earthwork and the new roads. The work is still in progress.</p></div>
+      <div class="filmsay"><div><h2>On the site, November 2026.</h2><p>Our team filmed the main gate, the earthwork and the new roads. The work is still in progress. The sign on the gate says &ldquo;Margalla Orchards&rdquo;. It is the same&nbsp;scheme.</p></div>
         <div class="filmbar"><button type="button" class="round" data-film="toggle" aria-label="Pause the film">${ICON.play}</button>
           <ol>${CHAPTERS.map(([t], i) => `<li><button type="button" data-film="${i}"><i></i>${t}</button></li>`).join("")}</ol></div></div>
     </div></section>`;
@@ -205,29 +204,29 @@ function wipe() {
 }
 
 // ---------------------------------------------------------------- 7 dates, steps, questions
+const fv = () => (typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : globalThis.__FILM_V__ ? "?v=" + globalThis.__FILM_V__ : "");
 // our photos from the site: name: [width and height of the large file, width of the small one, what it shows]
 const SITE = {
-  office: [1600, 1066, 900, "The site office of Margalla Orchards beside the new main road, with two people on the pavement"],
-  lamps: [1400, 679, 700, "New street lamps with solar panels along a road of the scheme"],
-  roller: [1400, 679, 700, "A yellow roller next to the base of a new road"],
-  asphalt: [1400, 788, 700, "A new asphalt road in the scheme, with kerb stones on both sides"],
+  lamps: [1400, 687, 700, "New street lamps with solar panels along a road of the scheme"],
+  roller: [1600, 1067, 900, "A yellow roller beside the base of a new road"],
+  asphalt: [1400, 787, 700, "A new asphalt road in the scheme, with kerb stones on both sides"],
 };
-export const shot = (n, sizes) => { const [w, h, s, alt] = SITE[n]; return `<div class="ph ph-${n}"><img src="site/${n}-l.webp" srcset="site/${n}-s.webp ${s}w, site/${n}-l.webp ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`; };
+export const shot = (n, sizes) => { const [w, h, s, alt] = SITE[n]; return `<div class="ph ph-${n}"><img src="site/${n}-l.webp${fv()}" srcset="site/${n}-s.webp${fv()} ${s}w, site/${n}-l.webp${fv()} ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`; };
 export function timeline(m) { // the buying guide has it too (tools/static-pages.js)
   const t0 = T(MILESTONES[0][0]), t1 = T(MILESTONES[MILESTONES.length - 1][0]), pos = (t) => Math.min(100, Math.max(0, ((t - t0) / (t1 - t0)) * 100));
   const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-  const now = pos(m.now), at = (p) => `--at:${p.toFixed(1)}%;--d:${(0.15 + 1.6 * Math.min(1, p / Math.max(now, 1))).toFixed(2)}s`; // --d: the line reaches this date
-  return `<ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s], i) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="${at(p)}">${DATE_ART[i] || ""}<time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="${at(now)}"><b>Today</b></li>` : ""}</ol>`;
+  const now = pos(m.now), pics = dateArt(), at = (p) => `--at:${p.toFixed(1)}%;--d:${(0.15 + 1.6 * Math.min(1, p / Math.max(now, 1))).toFixed(2)}s`; // --d: the line reaches this date
+  return `<ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s], i) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="${at(p)}">${pics[i] || ""}<time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="${at(now)}"><b>Today</b></li>` : ""}</ol>`;
 }
 function dates(m) {
   return `<section class="paper p-dates" id="dates" data-tone="ink"><div class="wrap">
       <h2>From development to possession.</h2>
       ${timeline(m)}
-      <figure class="proof">${shot("office", "(max-width:760px) 92vw, 55vw")}${shot("lamps", "(max-width:760px) 46vw, 36vw")}${shot("roller", "(max-width:760px) 46vw, 36vw")}
-        <figcaption class="note">Our photos from the site, 17 November 2026. The signs there say "Margalla Orchards". It is the same&nbsp;scheme.</figcaption></figure>
+      <figure class="proof">${shot("roller", "(max-width:760px) 92vw, 55vw")}${shot("lamps", "(max-width:760px) 46vw, 36vw")}${shot("asphalt", "(max-width:760px) 46vw, 36vw")}
+        <figcaption class="note">Our photos from the site, 17 November 2026.</figcaption></figure>
     </div></section>`;
 }
-export const stepList = () => `<ol class="st5">${STEPS.map(([t, d, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}</div>${STEP_ART[i] || ""}</li>`).join("")}</ol>`;
+export const stepList = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t, d, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}</div>${pics[i] || ""}</li>`).join("")}</ol>`;
 function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="dark"><div class="wrap">
       <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><div><p class="lead">Six steps. We do them with you.</p><a class="link" href="/buying-guide">Read the buying guide</a></div></div>

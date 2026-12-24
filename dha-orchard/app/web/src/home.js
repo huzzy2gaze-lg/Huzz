@@ -436,8 +436,8 @@ function film() {
   const btn = H.root.querySelector('[data-film="toggle"]'), show = () => { btn.classList.toggle("paused", v.paused); btn.setAttribute("aria-label", v.paused ? "Play the film" : "Pause the film"); };
   on("play", show); on("pause", show); on("playing", bar); H.film.want = !saver() && !reduce(); show();
 }
-function filmLoad() { const v = H.video, p = H.m.phone; if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = `site/film-${p ? "p960" : saver() ? "w720" : "w1080"}.mp4${FV}`; v.preload = "auto"; v.load(); }
-const CH_W = [0, 4.4, 12.3], CH_P = [0, 3.8, 10.85]; // where the three parts start: the wide film, and the square cut for phones
+function filmLoad() { const v = H.video, p = H.m.phone; if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = `site/film-${p ? "p1080" : saver() ? "w720" : "w1080"}.mp4${FV}`; v.preload = "auto"; v.load(); }
+const CH_W = [0, 4.4, 12.3], CH_P = [0, 3.57, 8.03]; // where the three parts start: the wide film, and the tall cut for phones
 const ch = () => (H.video.dataset.src === "p" ? CH_P : CH_W);
 function bar() { // the three lines under the film show the position in it
   if (!H || !H.video) return;

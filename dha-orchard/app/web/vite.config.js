@@ -20,7 +20,9 @@ function ogImage(site) {
 const version = (n, ...dirs) => { const h = createHash("sha1"); for (const d of dirs) if (existsSync(d)) for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, n); };
 const fileVersion = (f) => createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 8); // WhatsApp and Facebook keep the old share picture until its address changes
 globalThis.__BLOCKS_V__ = version(8, "public/blocks/"); // the pictures of the blocks from above (tools/static-pages.js, index.html)
-const LAND_V = (globalThis.__LAND_V__ = version(10, "public/land/", "public/home/")); // the live land and the still pictures. The HTML of the home page (src/home-view.js) also needs it at build time
+const LAND_V = (globalThis.__LAND_V__ = version(10, "public/land/", "public/home/", "public/art/")); // the live land and the still pictures. The HTML of the home page (src/home-view.js) also needs it at build time
+
+globalThis.__FILM_V__ = version(8, "public/site/"); // the film and the photos from the site
 
 // "npm run build" makes the real web app (dist/).
 // "npm run build:artifact" makes the claude.ai test page (dist-artifact/): one script, no service worker.
@@ -30,7 +32,7 @@ export default defineConfig(({ mode }) => {
   return {
     // the static pages for search engines and AI tools (not on the claude.ai test page)
     plugins: artifact ? [ogImage(env.VITE_SITE_URL)] : [ogImage(env.VITE_SITE_URL), staticPages(env.VITE_SITE_URL)],
-    define: { __SITE_TITLE__: JSON.stringify(TITLE), __LAND_V__: JSON.stringify(LAND_V), __FILM_V__: JSON.stringify(version(8, "public/site/")), __PLAN_V__: JSON.stringify(version(8, "public/plan/", "public/plan-land/")) },
+    define: { __SITE_TITLE__: JSON.stringify(TITLE), __LAND_V__: JSON.stringify(LAND_V), __FILM_V__: JSON.stringify(globalThis.__FILM_V__), __PLAN_V__: JSON.stringify(version(8, "public/plan/", "public/plan-land/")) },
     base: "./",
     publicDir: artifact ? false : "public",
     server: { fs: { allow: [".."] } },

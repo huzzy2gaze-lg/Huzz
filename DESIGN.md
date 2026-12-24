@@ -199,7 +199,13 @@ One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys c
 The price chart is drawn to scale in SVG, with its own version for phones, on the dark ground. The three plot sizes are one Blender picture from straight above, at one scale, with a car in the street (`tools/blender/home/sizes.py`); the names and feet are real text over it. The same facts are in a table.
 
 ### Dates and steps
-The dates stand on one line at their true distance in time, with a small drawing for each and three of our own photos of the site below (17 November 2026). The six steps from the first call to the allotment letter stand in the dark band, three in a row, each with its number and one drawing that moves once when it comes into view. The second step lists what we check before the visitor pays anything. The same parts are on the buying guide (`timeline()` and `stepList()` in `src/home-view.js`).
+The dates stand on one line at their true distance in time, with a small 3D object for each. The six steps from the first call to the allotment letter stand in the dark band, all in one row on a laptop, three in a row on a tablet, one under the other on a phone, each with its number and one 3D object. The second step lists what we check before the visitor pays anything. The same parts are on the buying guide (`timeline()` and `stepList()` in `src/home-view.js`).
+
+### The ten small objects
+Paper, a phone, a pen, a stamp, coins, a road, a key: made in Blender in the colours of the brand (`tools/blender/home/objects.py`), all with one light and one view, so they look like one family. Each object is one picture file with its parts side by side (`public/art/*.webp`), and `src/home-art.js` lays the parts on each other. So the parts can move: the pen signs, the lens finds the check marks, the stamp comes down, the letter rises out of its envelope. Each object moves once when it comes into view, about four seconds, one after the other in a row, and again when the visitor points at it. With reduced motion it stands finished. They are drawings, not real documents, and they carry no real name, number or seal.
+
+### Our own photos and film
+All photos and the film come from our own videos of the site (17 November 2026). They have one natural look: the grey of the road is neutral, the sky is blue and not green, the red earth is calm, no filter. The large photo shows the roller, the small ones the lamps and the new road; the buying guide starts with the main gate. The film for phones is a tall cut of its own (4:5) in which the gate with its name, the digger, the roller and the road fill the picture; the picture stands above, the words below it, and both are on one screen.
 
 ### Lines around the blocks
 The line around a block on the land is a calm, smoothed line (`tools/blender/rims.py`): every plot is inside it, and its area is 1 to 7% larger than the block. The exact shapes of the plots stay in the plan. The lines are the same with and without the live 3D: on the still pictures `src/home.js` (`rims()`) draws them over the picture, thin Mist lines between all eight blocks at "Every plot has a number", one rose line at the prices. Between two blocks there is one line, not two that lie side by side (`net()` in `rims.py`: every point belongs to the block in which it lies deepest). The camera shows the whole of Block A, B or C beside the price panel, or above it on a phone, so no line is cut.
@@ -233,7 +239,7 @@ Name and phone number first, then the button. All other questions are optional a
 - Short changes 120 to 340 ms, ease-out. Long moves (camera, film) follow the scroll or take at most 1.75 s. The visitor's own scroll or key press always stops an automatic move.
 - From page to page the screen fades in 0.3 s. The picture of a block grows to the plan in 0.55 s. Browsers without this feature change the page at once.
 - Reduced motion: no flight, no moving light, no film that starts by itself, all text visible.
-- Film: 1080p on wide screens, a square cut on phones, only with a pause button, never when the visitor saves data.
+- Film: 1080p on wide screens, a tall cut (4:5) on phones, only with a pause button, never when the visitor saves data.
 
 ## Do's and Don'ts
 
