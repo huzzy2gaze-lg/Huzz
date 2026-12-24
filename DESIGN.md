@@ -203,6 +203,12 @@ Five pictures of the same view (sun, cloud shade, low sun, dusk, lamps) lie on t
 ### The numbered plan (signature)
 The land from straight above, made in Blender from the official FGEHA plan, with every plot and its number (`src/plan.js`, `tools/blender/plan_land.py`). The camera goes down to it, and the plan appears at the same place and scale, so the flight ends on the same green land that it started from. Outside of the scheme the land is a little darker. Numbers and names are white; the chosen plot is rose. It opens in one movement: the words fade, a point with the plot number shows where the plot is, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty: one small picture of all the land is always there, sharp tiles lie over it. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks. A switch shows FGEHA's official drawing of the same place ("Land", "Official plan"). The land is an illustration: grass, trees, kerbs and road lines are drawn; plots and streets stand where the plan has them.
 
+### The light pages
+Blocks A, B and C, the buying guide and the privacy page are plain files (`tools/static-pages.js`): the same colours, letters, steps, dates and drawings as the home page (the parts "pages-" of `src/home.css`), and only one small script (`tools/pages/page.js`). A block page starts with the land and the rose line around the block, then the plots by size next to the block from straight above, the road distances, the five steps and the other two blocks. The guide starts with our own photo of the main gate. Its headings stay on the left while the text moves. Every "Book a call" on a block page opens the form with this block already in it (`#book-a`), and the WhatsApp message names the block.
+
+### A link to the plan
+`#plan-b` or `#plan-b-310`, for example from WhatsApp: a picture of the block from straight above fills the screen at once (`tools/plan/block-pics.cjs`, `index.html`). The live plan starts at exactly the same place and moves to the plots or to the one plot. On a block page the visitor taps the same picture, and it grows to the full screen first. A slow connection shows the picture until the sharp land is there, never an empty screen.
+
 ### The form
 Name and phone number first, then the button. All other questions are optional and closed. An error stands under its own field.
 
@@ -212,6 +218,7 @@ Name and phone number first, then the button. All other questions are optional a
 - Text does not fade in section by section. The headline rises once behind the hills.
 - The light of the first screen moves by itself (see "The living first screen"). It is slow: a cloud crosses the land in about 20 seconds, the evening takes about 17. Text and buttons never move with it.
 - Short changes 120 to 340 ms, ease-out. Long moves (camera, film) follow the scroll or take at most 1.5 s. The visitor's own scroll or key press always stops an automatic move.
+- From page to page the screen fades in 0.3 s. The picture of a block grows to the plan in 0.55 s. Browsers without this feature change the page at once.
 - Reduced motion: no flight, no moving light, no film that starts by itself, all text visible.
 - Film: 1080p on wide screens, a square cut on phones, only with a pause button, never when the visitor saves data.
 

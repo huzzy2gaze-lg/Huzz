@@ -69,7 +69,7 @@ export function makePlan(layer, o) {
   const box = layer.querySelector(".planmap"), spot = layer.querySelector(".spot"), mini = layer.querySelector(".mini"), tip = layer.querySelector(".tip");
   const UW = 640, UH = (UW * PY) / PX, phone = () => innerWidth <= 760, dots = clamp(devicePixelRatio || 1, 1, 3), div = (c) => { const e = document.createElement("div"); e.className = c; return e; };
   let ww = layer.clientWidth || innerWidth, wh = layer.clientHeight || innerHeight, view = null, cur = null, sheets = [], picked = null, goal = null, run = 0, raf = 0, resting = 0, drawn = 0, live = false, dead = false, ended = null;
-  const ground = div("ground"), paper = div("print"), tiles = new Map(); let look = "land", want = new Set(), first = null, firm = 1, tick = 0, paved = 0;
+  const ground = div("ground"), paper = div("print"), tiles = new Map(); let look = "land", want = new Set(), first = null, photo = null, firm = 1, tick = 0, paved = 0;
   paper.style.cssText = `width:${UW}px;height:${UH}px`; box.prepend(ground, paper);
 
   // ---- the land. One dot of a picture gets one dot of the screen in the memory of the graphics card, also on a phone with 3 dots for each CSS dot
@@ -84,7 +84,7 @@ export function makePlan(layer, o) {
     if (look !== "land") return null; const l = levelOf(ww / v[2]), own = tilesOf(l, grown(v, 1.08)), wide = l > 1 ? tilesOf(l - 1, grown(v, 2)) : [], list = own.map((q) => tile(q, true)), all = Promise.all(list.map((n) => n.ready));
     paved = performance.now(); want = new Set([...own, ...wide].map((q) => q.id)); all.then(() => { if (!dead) for (const q of wide) if (want.has(q.id)) tile(q); }); return { list, all };
   }
-  function sweep() { for (const [id, n] of tiles) if (!want.has(id)) { n.el.remove(); tiles.delete(id); } }                                        // what nobody looks at goes
+  function sweep() { if (photo) { photo.remove(); photo = null; } for (const [id, n] of tiles) if (!want.has(id)) { n.el.remove(); tiles.delete(id); } }                                        // what nobody looks at goes
   const cover = () => { if (firm < 1) { firm = 1; ground.classList.add("soft"); ground.style.opacity = 1; } };                                   // the land of the plan takes over from the live 3D land
 
   // ---- places on the screen: 3 x 3 matrices, plan units -> window (column by column)
@@ -184,13 +184,15 @@ export function makePlan(layer, o) {
 
   const api = {
     get view() { return view.slice(); }, get moving() { return !!ended; }, whole, blockView, plotView, go,
-    set(v) { view = shaped(v); cur = flat(view); first = pave(view); const n = sheet(view); if (sheets.length > 1) only(n); n.on = 1; place(); return n.ready; },
+    set(v, on = 1) { view = shaped(v); cur = flat(view); first = pave(view); const n = sheet(view); if (sheets.length > 1) only(n); n.on = on; n.mute = !on; place(); return n.ready; },   // on = 0: only the land, without its drawing
+    async photo(src, [x, y, side]) { const i = await load(src); if (!i || dead) return; photo = i.cloneNode(); lay(photo, i.naturalWidth, i.naturalHeight, x, y, side / i.naturalWidth); photo.style.zIndex = 0; ground.append(photo); },   // a picture of a part of the land, under the tiles until the sharp land is there
+    async paved(ms) { if (first) await within(ms, first.all); for (const [id, n] of tiles) if (!n.on) { n.el.remove(); tiles.delete(id); } },                                 // the land of this view is there. A slow connection: it does not wait, and loads only the land of the next view
     follow(m, a) { // the camera of the live land holds the plan: m = its matrix, a = how much of the plan shows. The sharp land comes only when all of it is there: until then the 3D land is better
       const now = performance.now(), s = sheets[sheets.length - 1]; cur = m; box.style.opacity = ""; if (!live && !tick) firm = 0; if (firm < 1 && first && first.list.every((n) => n.on)) firm = min(1, firm + clamp(now - tick, 8, 50) / 260); tick = now;
       if (s) { const c = [s.v[0] + s.v[2] / 2, s.v[1] + s.v[3] / 2]; s.on = a * smooth(0.4, 0.85, size(m, c[0], c[1]) * (s.at[2] / ww)); } ground.classList.remove("soft"); ground.style.opacity = a * firm; paper.style.opacity = a; place();
     },
     land() { // the flight is over: the plan stands still and answers. It resolves when the land of the plan lies over the 3D land
-      cur = flat(view); box.style.opacity = ""; paper.style.opacity = ""; for (const s of sheets) s.on = 1; live = true; place(); tell(); if (firm === 1) { ground.style.opacity = 1; return Promise.resolve(); }
+      cur = flat(view); box.style.opacity = ""; paper.style.opacity = ""; for (const s of sheets) s.on = s.mute ? 0 : 1; live = true; place(); tell(); if (firm === 1) { ground.style.opacity = 1; return Promise.resolve(); }
       return within(2600, first ? first.all : null).then(() => { if (dead) return; cover(); return new Promise((r) => setTimeout(r, 240)); });
     },
     get look() { return look; },

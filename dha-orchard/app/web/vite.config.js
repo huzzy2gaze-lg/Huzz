@@ -19,6 +19,7 @@ function ogImage(site) {
 // one version number for all the files of a folder: it changes when any of them changes
 const version = (n, ...dirs) => { const h = createHash("sha1"); for (const d of dirs) if (existsSync(d)) for (const f of readdirSync(d).sort()) h.update(f).update(readFileSync(d + f)); return h.digest("hex").slice(0, n); };
 const fileVersion = (f) => createHash("sha1").update(readFileSync(f)).digest("hex").slice(0, 8); // WhatsApp and Facebook keep the old share picture until its address changes
+globalThis.__BLOCKS_V__ = version(8, "public/blocks/"); // the pictures of the blocks from above (tools/static-pages.js, index.html)
 const LAND_V = (globalThis.__LAND_V__ = version(10, "public/land/", "public/home/")); // the live land and the still pictures. The HTML of the home page (src/home-view.js) also needs it at build time
 
 // "npm run build" makes the real web app (dist/).

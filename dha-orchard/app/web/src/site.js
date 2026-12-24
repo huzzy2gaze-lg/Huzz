@@ -7,14 +7,15 @@ export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML } from "./plan.js";
 import { head, foot, waHref } from "./home-view.js";
+import SQUARE from "./block-views.json";
 import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
 export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
 const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
-export const isPlace = (h) => SITE_PAGES.includes(h) || /^plan-[a-h]-\d{1,4}$/.test(h); // #plan-b-310 opens the plan at that plot (the link of the button "Share")
-export const sectionOf = (h) => OLD[h] || h || "home";
+export const isPlace = (h) => SITE_PAGES.includes(h) || /^(plan-[a-h]-\d{1,4}|book-[a-h])$/.test(h); // #plan-b-310 opens the plan at that plot (the link of the button "Share"). #book-a opens the form, and the form knows the block (the links of the block pages)
+export const sectionOf = (h) => OLD[h] || (/^book-/.test(h) ? "book" : h) || "home";
 export const sitePageFor = (h) => (["account", "signin"].includes(h) ? h : "home");
 export const isHome = () => S.sitePage === "home";
 
@@ -116,6 +117,9 @@ const handlers = {
     const s = l.querySelector("#qb"); if (b && document.activeElement !== s && !l.querySelector("#q").value) s.value = b;
   },
 };
+// a link to the plan: the picture of the block fills the screen (index.html). Which part of the plan does the window show? The same crop as "background-size: cover"
+const byLink = () => document.documentElement.classList.contains("toplan"), uncover = () => document.documentElement.classList.remove("toplan");
+const pictured = (b, [w, h]) => { const q = SQUARE[b], k = Math.max(w, h) / q[2]; return [q[0] + (q[2] - w / k) / 2, q[1] + (q[2] - h / k) / 2, w / k, h / k]; };
 // block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot
 export async function openMap(b, pt, plot) {
   if (S.mapOpen) return;
@@ -133,7 +137,11 @@ export async function openMap(b, pt, plot) {
   P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
   if (plot) { S.sitePlot = plot; P.pick(plot); }
   flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); };   // the card and the buttons come while the view settles
-  if (canFly()) {
+  if (byLink() && SQUARE[b]) { // the plan starts at the place of the picture, takes over from it, and moves to its first view
+    const first = calm() ? view : pictured(b, win), pics = layer.querySelector(".planmap"), src = /url\("?(.+?)"?\)/.exec(getComputedStyle(document.getElementById("pre")).backgroundImage);
+    P.set(first, calm() ? 1 : 0); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
+    layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
+  } else if (canFly()) {
     P.set(view); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
     if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250);
     if (my !== turn) return;
@@ -153,7 +161,7 @@ export function findPlot(b, n) {
   if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); l.querySelector("#q").select(); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
   say(""); if (!matchMedia("(pointer:fine)").matches && document.activeElement) document.activeElement.blur(); goPlot(b + "-" + n);
 }
-function put() { const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
+function put() { uncover(); const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
 export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
   turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
@@ -222,12 +230,13 @@ function account() {
 // the address in the browser -> the place on the page
 let waiting = null;
 export function toSection(h) {
-  const id = sectionOf(h);
+  const id = sectionOf(h), b = (/^book-([a-h])$/.exec(h) || [])[1]; if (b && !S.siteBlocks.has(b.toUpperCase())) { S.siteBlocks.add(b.toUpperCase()); S.siteSent = false; hooks.render(); }
   if (/^plan/.test(id)) {
     if (!G.geo) { waiting = h; return; }
     const link = id.slice(5).toUpperCase(), plot = S._openPlot || (/-\d/.test(link) ? link : null); S._openPlot = null; // a saved plot, or the plot of the link
     openMap((plot || link).split("-")[0] || "all", null, plot && G.geo.plots[plot] ? plot : null); return;
   }
+  uncover();
   goTo(id, false);
 }
 export function planReady() { if (waiting) { const h = waiting; waiting = null; toSection(h); } }

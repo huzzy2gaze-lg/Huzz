@@ -1,0 +1,77 @@
+// The light pages: Blocks A, B and C, the buying guide, privacy and "page not found".
+// Words, pictures, links, the drawings, the bar on phones, "Book a call" with the block already chosen, no script, less motion.
+//   node tests/flow-pages.cjs [port]     (a test build on "vite preview", default port 4173)
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const URL0 = `http://localhost:${process.argv[2] || 4173}`, W = path.join(__dirname, '..');
+const must = (v, t) => { if (!v) throw new Error(t); console.log('  ok  ', t); };
+const PLOTS = JSON.parse(fs.readFileSync(path.join(W, 'public/plotdata.json'))).plots;
+const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', '/404'];
+(async () => {
+  const b = await chromium.launch(), errs = [];
+  const open = async (w, h, more = {}) => {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 600, hasTouch: w < 600, serviceWorkers: 'block', ...more });
+    await ctx.route('https://wa.me/**', (r) => r.fulfill({ body: 'wa' })); await ctx.addInitScript(() => { delete window.WebGL2RenderingContext; });
+    const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(page.url() + ' ' + e.message)); page.on('response', (r) => { if (r.status() > 399 && r.url().startsWith(URL0)) errs.push(r.status() + ' ' + r.url()); });
+    page.at = (p) => page.goto(URL0 + p + '.html', { waitUntil: 'load' }); page.done = () => ctx.close(); return page;
+  };
+  const through = async (page) => { const h = await page.evaluate(() => document.documentElement.scrollHeight); for (let y = 0; y < h; y += 500) { await page.evaluate((v) => scrollTo({ top: v, behavior: 'instant' }), y); await page.waitForTimeout(60); } };
+
+  // every page, narrow to wide
+  for (const [w, h] of [[360, 740], [390, 844], [768, 1024], [1440, 900], [1920, 1080]]) {
+    const page = await open(w, h);
+    for (const p of PAGES) {
+      await page.at(p); await through(page); await page.waitForTimeout(150);
+      const r = await page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, bar: !!document.querySelector('.cbar') && getComputedStyle(document.querySelector('.cbar')).display !== 'none',
+        pics: [...document.images].filter((i) => !(i.complete && i.naturalWidth)).map((i) => i.currentSrc || i.src),
+        cut: [...document.querySelectorAll('h1,h2,h3,b,p,dt,dd,td,th,a,span')].filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.slice(0, 40)),
+        small: [...document.querySelectorAll('.cbar a,.row .btn,.toc a,.pair .btn,.others a,header a')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent.slice(0, 30)) }));
+      const bar = w < 761 && !['/privacy', '/404'].includes(p);
+      if (r.wide > 0 || r.h1 !== 1 || r.pics.length || r.cut.length || r.small.length || r.bar !== bar) throw new Error(`${p} at ${w}: ${JSON.stringify(r)}`);
+    }
+    console.log('  ok  ', w + ' px: ' + PAGES.join(' ') + ', no sideways scroll, every picture is there, no cut word'); await page.done();
+  }
+
+  // the numbers of the blocks come from the plan
+  const page = await open(390, 844);
+  for (const k of 'ABC') {
+    await page.at('/block-' + k.toLowerCase()); const t = (await page.textContent('.tab')).replace(/\s+/g, ' '), own = PLOTS.filter((p) => p[0] === k), one = Math.round(own.filter((p) => p[2] === '1K').length / 10) * 10;
+    must(t.includes(`about ${one}`) && (await page.textContent('.facts')).includes((Math.round(own.length / 10) * 10).toLocaleString('en-US')), `Block ${k}: ${t}`);
+    must(decodeURIComponent(await page.getAttribute('.cbar a[href*="wa.me"]', 'href')).includes(`Block ${k}`), `Block ${k}: the WhatsApp message names the block`);
+  }
+
+  // links: a page that is there, or a place on the home page
+  const PLACE = /^\/(#(home|site|where|numbers|prices|dates|steps|questions|book(-[a-h])?|plan(-[a-h])?))?$/, seen = new Set();
+  for (const p of PAGES) { await page.at(p); for (const h of await page.$$eval('a[href]', (l) => l.map((a) => a.getAttribute('href')))) seen.add(h.startsWith('#') ? p + h : h); }
+  for (const h of seen) {
+    if (/^(https:|tel:|mailto:)/.test(h) || PLACE.test(h)) continue;
+    const [to, id] = h.split('#'); must(PAGES.includes(to), 'link ' + h);
+    if (id) { await page.at(to); must(await page.locator('#' + id).count(), 'the place ' + h + ' is there'); }
+  }
+
+  // the drawings wait, play once, and stay; the bar goes away where the same buttons stand on the page
+  await page.at('/buying-guide'); const n = await page.locator('.wait').count(); must(n >= 9, n + ' drawings wait for the visitor');
+  await through(page); await page.waitForTimeout(2600); must(!(await page.locator('.wait').count()) && await page.evaluate(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity)), 'every drawing has played, nothing moves for ever');
+  await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' })); await page.waitForTimeout(500); const bar = () => page.evaluate(() => getComputedStyle(document.querySelector('.cbar')).visibility); must((await bar()) === 'visible', 'the bar is there');
+  await page.locator('.talk .row').scrollIntoViewIfNeeded(); await page.waitForTimeout(700); must((await bar()) === 'hidden', 'the bar goes away at "Talk to our team"');
+
+  // from a block page to the form: the block is chosen. And to the plan
+  await page.at('/block-b'); await page.click('.cbar .btn'); await page.waitForSelector('.formcard'); await page.waitForTimeout(1800);
+  must(page.url().endsWith('/#book-b') && !(await page.evaluate(() => document.documentElement.classList.contains('app'))), 'the bar opens the form of the home page');
+  must(await page.evaluate(() => { const r = document.querySelector('.formcard').getBoundingClientRect(); return r.top < innerHeight * .8 && r.bottom > 0; }), 'the form is on the screen');
+  must(/About Block B/.test(await page.textContent('.formcard .about')), 'the form says "About Block B"');
+  await page.fill('#bk_name', 'Test Buyer'); await page.fill('#bk_phone', '0321 5556677'); await page.click('#bookForm button[type=submit]'); await page.waitForSelector('.sent h3'); must(/about Block B/.test(await page.textContent('.sent')), 'the booking is sent, about Block B');
+  await page.goBack(); await page.waitForSelector('.pair'); must(/block-b/.test(page.url()), 'Back leads to the page of Block B');
+  const plan = () => page.waitForFunction(() => document.querySelector('.xmaplayer.solid') && !document.documentElement.classList.contains('toplan'), null, { timeout: 20000 });
+  await page.click('.map'); await page.waitForFunction(() => document.documentElement.classList.contains('toplan')); must(await page.evaluate(() => getComputedStyle(document.getElementById('pre')).backgroundImage.includes('/blocks/block-b-s.webp') && getComputedStyle(document.getElementById('app')).visibility === 'hidden'), 'the picture of Block B fills the screen while the plan loads');
+  await plan(); must(/#plan-b$/.test(page.url()) && await page.evaluate(() => document.querySelector('#qb').value === 'B' && /^B-/.test(document.elementFromPoint(innerWidth / 2, innerHeight / 2).dataset.p || 'B-')), 'the plan is open at Block B');
+  await page.click('.xmapback'); await page.waitForFunction(() => !document.querySelector('.xmaplayer')); must(await page.evaluate(() => getComputedStyle(document.querySelector('.hm h1')).visibility === 'visible' && !location.hash), 'the arrow leads to the home page');
+  await page.goto('about:blank'); await page.goto(URL0 + '/#plan-f-120'); await plan(); await page.waitForSelector('.plotcard h3, .plotcard h2'); must(/F-120/.test(await page.textContent('.plotcard')), 'a link to plot F-120 opens the plan at this plot, with its card');
+  await page.goto('about:blank'); await page.route('**/plotdata.json', (r) => r.abort()); await page.goto(URL0 + '/#plan-c'); await page.waitForFunction(() => !document.documentElement.classList.contains('toplan'), null, { timeout: 25000 }); must(await page.locator('.hm h1').isVisible(), 'the plan does not load: the home page shows'); await page.unroute('**/plotdata.json');
+  await page.done();
+
+  // less motion; no script
+  const calm = await open(390, 844, { reducedMotion: 'reduce' }); await calm.at('/buying-guide'); must(!(await calm.locator('.wait, .play').count()), 'less motion: the last pictures stand'); await calm.done();
+  const plain = await open(390, 844, { javaScriptEnabled: false }); await plain.at('/block-a'); must((await plain.locator('.st5 .art').count()) === 5 && await plain.locator('.cbar .btn').isVisible(), 'without a script: the drawings and the bar are there'); await plain.done();
+  await b.close(); must(!errs.length, 'no errors ' + errs.join(' ')); console.log('all ok');
+})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });

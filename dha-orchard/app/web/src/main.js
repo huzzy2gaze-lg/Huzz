@@ -616,7 +616,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 (async function boot() {
   { const h = decodeURIComponent(location.hash.slice(1)); if (isPlace(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
   render();
-  if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (!/^plan/.test(h)) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
+  if (homeFirst() && location.hash) { const h = location.hash.slice(1); toSection(h); if (!/^plan/.test(sectionOf(h))) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
   const conn = createApi().then((a) => { S.api = a; S.mode = a.mode; apiReady(); }); conn.catch(() => {}); // the booking form works without the plan
   const plan = async () => { for (let i = 1; ; i++) try { const r = await fetch("plotdata.json", { priority: "low" }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 1500 * i)); } };
   try {
@@ -626,7 +626,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
     geoReady(); planReady();
     if (homeFirst()) setTimeout(planPicture, 2500); // the small picture of the whole plan, in a quiet moment
   } catch (e) {
-    S.bootErr = "The layout plan did not load. Reload the page to try again.";
+    S.bootErr = "The layout plan did not load. Reload the page to try again."; document.documentElement.classList.remove("toplan");
     adSource(); return render();
   }
   try {
