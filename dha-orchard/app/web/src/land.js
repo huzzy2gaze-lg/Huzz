@@ -15,7 +15,7 @@ const EASE = bezier(0.4, 0, 0.18, 1), hex = (c) => [1, 3, 5].map((i) => parseInt
 
 export async function makeLand(o) {
   if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
-  const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
+  const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "plan", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
   const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
   const best = (d) => min(d || window.devicePixelRatio || 1, small ? 1.75 : 2), url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
@@ -25,7 +25,7 @@ export async function makeLand(o) {
 
   // ---- the state
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false };
-  const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
+  const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, done: null };
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
@@ -131,20 +131,21 @@ export async function makeLand(o) {
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.2, 0.24, 0.2] : [0.38, 0.38, 0.26]), fly.f], life: A && A.i === 0 && life.x > 0 && life.values() });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
+    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)] };
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
     if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
+    if (plan && areas.x > 0.004) plan.rims.flat().forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
     if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
     gl.bindVertexArray(null); S.frames++;
   }
-  const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of [glow, 0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
+  const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
   const ropeMesh = (r) => { const m = mesh(gl, r.data, null, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.FLOAT, false, 16, 32], [2, 3, gl.FLOAT, false, 16, 64]]); m.count = r.n * 2; return m; };
 
   // ---- the clock: a frame is drawn only when something moves or changed
-  const everything = () => [lines, road.draw, road.on, ...Object.values(have), ...foci, ...rims.flatMap((r) => [r.draw, r.on]), ...stills.map((s) => s.on)];
+  const everything = () => [lines, areas, road.draw, road.on, ...Object.values(have), ...foci, ...rims.flatMap((r) => [r.draw, r.on]), ...stills.map((s) => s.on)];
   function wake() { S.dirty = true; if (!raf && !S.asleep && !S.dead && ground) raf = requestAnimationFrame(tick); }
   function tick(t) {
     raf = 0; if (S.dead || S.asleep) return;
@@ -218,6 +219,7 @@ export async function makeLand(o) {
       rims.forEach((q, i) => { if (i === k) { if (colour) q.col = hex(colour); if (q.on.goal !== 1) { q.draw.set(0); q.draw.to(1, reduced ? 0 : 700); q.on.set(1); } } else if (q.on.goal !== 0) q.on.to(0, reduced ? 0 : 280); }); wake();
     },
     lines(v, ms = 400) { v = clamp(+v || 0); if (v !== lines.goal) { lines.to(v, reduced ? 0 : ms); wake(); } },                          // strength of all plot lines
+    areas(v, ms = 700) { v = clamp(+v || 0); if (v !== areas.goal) { areas.to(v, reduced ? 0 : ms); wake(); } },                          // a thin line around every block
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
     resize(w, h, d) { if (!(w > 0 && h > 0)) return; const f = best(d); if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
@@ -233,10 +235,10 @@ export async function makeLand(o) {
       const n = at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = fly.vb ? groundAt(fly.vb[0], fly.vb[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
       return [...col(m[0] * k, m[1] * k, m[3] * k), ...col(m[8] * k, m[9] * k, m[11] * k), ...col(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15])];
     },
-    sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true
+    sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true. r.cut: [y, soft]: above this line of the screen the words dissolve
       if (!source || !r) { if (sign) { gl.deleteTexture(sign.t); sign = null; wake(); } return; }
       if (!sign || sign.source !== source || sign.w !== source.width || sign.h !== source.height || changed) { if (sign) gl.deleteTexture(sign.t); sign = { source, w: source.width, h: source.height, t: texture(gl, source, { alpha: true, mip: true }).t, r: null }; }
-      const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h }; wake(); }
+      const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h, cut: r.cut }; wake(); }
     },
     setGeo,
     sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = quiet = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },

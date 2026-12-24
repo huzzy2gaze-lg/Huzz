@@ -117,7 +117,7 @@ function page(site, path, title, description, { pic = "", lead, body }, font) {
 <meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${site}${path}"><meta property="og:image" content="${site}${OG}"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#06252A"><link rel="preload" href="/${font.gloock}" as="font" type="font/woff2" crossorigin><link rel="preload" href="/${font.sans}" as="font" type="font/woff2" crossorigin>${crumbs(site, path, title)}<style>${CSS(font)}</style></head>
 <body><a class="skip" href="#text">Skip to the text</a>
-<header class="hd dark"><a class="brand" href="/"><img src="/emblem.svg" alt="" width="44" height="42"><span>WH Ventures</span></a><nav aria-label="Pages">${LINKS.map(([h, l, k]) => `<a href="${h}"${k ? ` class="${k}"` : ""}${h === path ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="btn rose" href="/#book">Book a call</a></header>
+<header class="hd dark"><a class="brand" href="/"><img src="/emblem.svg" alt="" width="44" height="42"><span>WH Ventures</span></a><nav aria-label="Main">${LINKS.map(([h, l, k]) => `<a href="${h}"${k ? ` class="${k}"` : ""}${h === path ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="btn rose" href="/#book">Book a call</a></header>
 <main id="text"><div class="dark">${pic}<div class="lead">${nb(lead)}</div></div>
 ${nb(body)}
 <section class="talk dark"><h2>Talk to our team</h2><div><p>We answer your questions, help you choose a plot and go with you to the transfer.</p>

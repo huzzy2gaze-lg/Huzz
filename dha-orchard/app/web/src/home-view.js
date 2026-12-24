@@ -93,13 +93,13 @@ export function pricePanel(b, m) {
   const o = outlook(b), x = BLOCKS[b], gain = Math.round((o.y28 / o.mid - 1) * 100), max = 8.4;
   const range = o.today[1] > o.today[0] ? `${f2(o.today[0])} to ${f2(o.today[1])}` : "";
   const bar = (label, v, cls, extra = "") => `<tr class="${cls}" style="--v:${(v / max).toFixed(4)}"><th scope="row">${label}</th><td><i></i><b>${f2(v)}</b>${extra}</td></tr>`;
-  return `<article class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
+  return `<div class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
       <h3 class="sr">Block ${b}</h3>
       <p class="fig"><b>${f2(o.mid)}</b><span>crore<small>${range ? `Middle price. Plots ask ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
       <p class="say">${esc(x.line)}<span> About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</span></p>
       <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button></div>
-    </article>`;
+    </div>`;
 }
 function prices(m) {
   return `<section class="act a-prices" id="prices" data-tone="light"><div class="pin"><div class="pcol">
@@ -178,7 +178,7 @@ function who(m) {
 const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp${ver()}"><img src="home/${k}-w.webp${ver()}" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2400" height="1350"></picture>`;
 function wipe() {
   return `<section class="wipe" id="home-film" data-tone="light"><div class="wipepin">${homePic("plot")}${homePic("dusk")}${homePic("night")}
-      <div class="wipesay"><h2><span class="h-plot">Your plot today.</span> <span class="h-home">Your home tomorrow.</span></h2><p class="note">Illustration of a home on a 1 Kanal plot (50 × 90 ft). Not a DHA or FGEHA design.</p></div>
+      <div class="wipesay"><h2><span class="h-plot">Your plot today.</span> <span class="h-home">Your home tomorrow.</span></h2><p class="note">Illustration of a home on a 1 Kanal plot (50 × 90 ft). Not a DHA or FGEHA design.</p></div>
     </div></section>`;
 }
 
@@ -225,7 +225,7 @@ export function bookCard(m) {
     <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, add your country code.</small></label>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${send("top")}
-    <p class="when2">We call between 9 am and 9 pm, Pakistan time.</p>${f.more ? "" : meet(m, "btn line wide")}
+    <p class="when2">We call between 9 am and 9 pm, Pakistan time.</p>${meet(m, "btn line wide")}
     <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
     <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
       <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}
@@ -242,7 +242,7 @@ export function bookCard(m) {
 export function ways(m) {
   const nums = [m.phone, m.phone2].filter(Boolean);
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  return `<dl class="ways">${row("Call", nums.map((n) => `<a href="${telHref(n)}">${esc(n)}</a>`).join(""))}${row("WhatsApp", nums.map((n) => `<a href="${wa(m, "", n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(""))}${m.email ? row("E-mail", `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`) : ""}${m.address ? row("Office", esc(m.address)) : ""}${m.hours ? row("Hours", esc(m.hours)) : ""}</dl>${meet(m, "btn line")}`;
+  return `<dl class="ways">${row("Call", nums.map((n) => `<a href="${telHref(n)}">${esc(n)}</a>`).join(""))}${row("WhatsApp", nums.map((n) => `<a href="${wa(m, "", n)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(""))}${m.email ? row("E-mail", `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`) : ""}${m.address ? row("Office", esc(m.address)) : ""}${m.hours ? row("Hours", esc(m.hours)) : ""}</dl>`;
 }
 function night(m) {
   return `<section class="act a-night" id="book" data-tone="light"><div class="wrap nightgrid">
@@ -272,6 +272,6 @@ export function homeHTML(m) {
     <header class="hdr" data-tone="ink" data-part="head">${head(m)}</header>
     <main>${nb(hero() + film() + where() + prices(m) + `<div class="light">${enclave()}${sizes()}${who(m)}</div>${wipe()}<div class="light l2">${dates(m)}${steps()}${questions()}</div>`)}${night(m)}</main>
     <footer class="ft" data-part="foot">${foot(m)}</footer>
-    <div class="cbar" data-part="bar">${callBar(m)}</div></div>`;
+    <div class="cbar" data-part="bar" role="region" aria-label="Call or book">${callBar(m)}</div></div>`;
 }
 export const PARTS = { head, book: bookCard, ways, foot, bar: callBar };

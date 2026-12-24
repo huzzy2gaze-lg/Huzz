@@ -4,10 +4,10 @@ const L = require("./lib.cjs");
   let bad = 0;
   for (const [set, w, h] of [["w", 1440, 900], ["p", 390, 760]]) {
     const t = await L.open(w, h, `set=${set}&p=3`);
-    for (const p of [0, 1, 2, 3, 3.5, 4, 5, "above"]) {
+    for (const p of [0, 1, 2, 3, 4, 4.5, 5, 6, "above"]) {
       const r = await t.p.evaluate(async ([p, w, h]) => {
         const W = G.world, M = 10 / W[2], s = W[2] > 4000 ? 4367 / 2096.1 : 1;
-        if (p === "above") { land.jump(3); const k = Math.max(W[2] / w, W[3] / h); await land.flyTo([W[2] / 2 - (w * k) / 2, W[3] / 2 - (h * k) / 2, w * k, h * k], 1); } else { land.jump(p); }
+        if (p === "above") { land.jump(4); const k = Math.max(W[2] / w, W[3] / h); await land.flyTo([W[2] / 2 - (w * k) / 2, W[3] / 2 - (h * k) / 2, w * k, h * k], 1); } else { land.jump(p); }
         const inside = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
         let seed = 7, n = 0, hidden = 0, worst = 0, wrong = 0, sky = 0, named = 0, slow = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
         for (let i = 0; i < 4000 && n < 400; i++) {

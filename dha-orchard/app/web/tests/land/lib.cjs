@@ -2,7 +2,7 @@
 // BASE=http://localhost:5173 changes the address. The browser draws in software: frame rates mean nothing here.
 let pw; try { pw = require("playwright"); } catch { pw = require(require("child_process").execSync("npm root -g").toString().trim() + "/playwright"); }
 const fs = require("fs"), BASE = process.env.BASE || "http://localhost:5199", OUT = process.env.OUT || "";
-const PATH = ["hero", "gate", "where", "A", "B", "C", "night"];
+const PATH = ["hero", "gate", "where", "plan", "A", "B", "C", "night"];
 exports.PATH = PATH; exports.OUT = OUT;
 exports.open = async (w, h, query = "", { dpr = 1, quiet = false } = {}) => {
   const b = await pw.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

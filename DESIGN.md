@@ -108,7 +108,7 @@ components:
 
 ## Overview
 
-One idea: **you fly over the real land and land on your plot.** The page is a flight. It starts with the scheme in evening light under the Margalla Hills, goes down to the main gate, looks back at the city and Rawal Lake, stops at Blocks A, B and C with their prices, and ends over the scheme at night, where the visitor leaves a phone number.
+One idea: **you fly over the real land and land on your plot.** The page is a flight. It starts with the scheme in evening light under the Margalla Hills, goes down to the main gate, looks back at the city and Rawal Lake, rises over the whole scheme with its eight block letters, stops at Blocks A, B and C with their prices, and ends over the scheme at night, where the visitor leaves a phone number.
 
 The page has only two kinds of ground:
 1. **The land:** a picture of the real place, full screen. Dark text stands on the sky, light text stands on the land. No box around text.
@@ -183,7 +183,7 @@ The land comes from Blender (`tools/blender/`): true heights, a satellite pictur
 - **Gold:** only "Find" in the plot search.
 
 ### Names on the land
-A teal tag on a thin line that stands on the exact place. Names never cover each other: the less important one goes away.
+A teal tag on a thin line that stands on the exact place. Names never cover each other: the less important one goes away. Where all eight blocks are shown, a thin mist line goes around every block (`land.areas`); the one block in focus has a rose line.
 
 ### Prices
 One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys change the block, and the camera flies to it. Today's price is a solid gold bar. The team's outlook is a striped bar, always with the word "outlook". The note under it says that it is not a promise.

@@ -85,7 +85,7 @@
 .stage .shade{position:absolute;inset:0;pointer-events:none}
 .stage .shade::before,.stage .shade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
 .stage .shade::before{background:radial-gradient(74% 74% at 6% 100%,rgba(6,37,42,0.92) 18%,rgba(6,37,42,0.894) 26.2%,rgba(6,37,42,0.824) 34.4%,rgba(6,37,42,0.721) 42.6%,rgba(6,37,42,0.596) 50.8%,rgba(6,37,42,0.46) 59%,rgba(6,37,42,0.324) 67.2%,rgba(6,37,42,0.199) 75.4%,rgba(6,37,42,0.096) 83.6%,rgba(6,37,42,0.026) 91.8%,rgba(6,37,42,0) 100%)}
-.stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 20%,rgba(6,37,42,0.931) 23.8%,rgba(6,37,42,0.88) 27.7%,rgba(6,37,42,0.802) 31.5%,rgba(6,37,42,0.704) 35.3%,rgba(6,37,42,0.593) 39.2%,rgba(6,37,42,0.475) 43%,rgba(6,37,42,0.357) 46.8%,rgba(6,37,42,0.246) 50.7%,rgba(6,37,42,0.148) 54.5%,rgba(6,37,42,0.07) 58.3%,rgba(6,37,42,0.019) 62.2%,rgba(6,37,42,0) 66%)}
+.stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 23%,rgba(6,37,42,0.931) 26.8%,rgba(6,37,42,0.88) 30.7%,rgba(6,37,42,0.802) 34.5%,rgba(6,37,42,0.704) 38.3%,rgba(6,37,42,0.593) 42.2%,rgba(6,37,42,0.475) 46%,rgba(6,37,42,0.357) 49.8%,rgba(6,37,42,0.246) 53.7%,rgba(6,37,42,0.148) 57.5%,rgba(6,37,42,0.07) 61.3%,rgba(6,37,42,0.019) 65.2%,rgba(6,37,42,0) 69%)}
 .stage[data-shade="foot"] .shade::before{opacity:1}
 .stage[data-shade="side"] .shade::after,.stage[data-shade="night"] .shade::after{opacity:1}
 /* names on the land */
@@ -110,7 +110,7 @@
 .hdr{position:fixed;left:0;right:0;top:0;z-index:40;color:var(--abyss);transition:color .2s ease,transform .32s var(--sheet),opacity .3s ease}
 .hdr[data-tone="light"]{color:#fff}
 .hdr::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .2s ease}
-.hdr[data-tone="light"]::before{opacity:1;background:linear-gradient(180deg,rgba(6,37,42,0.62) 0%,rgba(6,37,42,0.593) 12.5%,rgba(6,37,42,0.523) 25%,rgba(6,37,42,0.424) 37.5%,rgba(6,37,42,0.31) 50%,rgba(6,37,42,0.196) 62.5%,rgba(6,37,42,0.097) 75%,rgba(6,37,42,0.027) 87.5%,rgba(6,37,42,0) 100%);bottom:-60px}
+.hdr[data-tone="light"]::before{opacity:1;background:linear-gradient(180deg,rgba(6,37,42,.72) 0%,rgba(6,37,42,.7) 18%,rgba(6,37,42,.65) 34%,rgba(6,37,42,.54) 47%,rgba(6,37,42,.39) 60%,rgba(6,37,42,.22) 73%,rgba(6,37,42,.08) 86%,rgba(6,37,42,0) 100%);bottom:-64px} /* white words on a bright sky: 4.5 to 1 */
 .hdr[data-tone="dark"]{color:#fff}.hdr[data-tone="dark"]::before{opacity:1;background:var(--abyss)}
 .hdr[data-tone="paper"]::before{opacity:1;background:var(--mist);box-shadow:0 1px 0 rgba(6,37,42,.12)}
 .hdr.away{transform:translateY(-110%)}
@@ -545,7 +545,7 @@
   .who3{grid-template-columns:1fr}.who3 li,.who3 li + li{padding:18px 0 20px;border-left:0}.who3 li + li{border-top:1px solid rgba(6,37,42,.2)}
   .wipe{height:260vh;height:260svh}
   .wipesay{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
-  .hm .wipesay h2{font-size:38px}
+  .hm .wipesay h2{font-size:clamp(27px,8.7vw,38px)}.wipepin img{object-position:50% 100%} /* two lines, and the whole home over them, also on a low phone */
   /* dates: from top to bottom, still at the true distance in time */
   .tl{--ah:68px;height:auto;display:grid;gap:30px;margin-top:30px;padding-left:34px}
   .tl::before,.tl::after{display:none}
@@ -564,7 +564,6 @@
   .nightsay{padding-bottom:4px}
   .hm .formcard{margin:0 -8px;padding:22px 18px 24px}
   .ways{width:100%;grid-template-columns:1fr;gap:10px}.ways a{min-height:44px}
-  .nightways .btn{width:100%}
   .ftfine{grid-template-columns:1fr}
   .ft{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   /* the bar: three ways to reach us */

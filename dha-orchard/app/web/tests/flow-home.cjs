@@ -70,6 +70,13 @@ const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more);
   if (part === 'calm' || part === 'all') {
     console.log('reduced motion'); const p = await open(1440, 900, { reducedMotion: 'reduce' }); const r = await p.evaluate(async () => { const H = document.documentElement.scrollHeight; for (let y = 0; y < H; y += innerHeight * 0.7) { scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 90)); } return { play: [...document.querySelectorAll('video')].filter((v) => !v.paused).length, hidden: [...document.querySelectorAll('.light h2,.light h3,.light p')].filter((e) => getComputedStyle(e).opacity < 0.5).length }; });
     ok(r.play === 0, 'no film starts by itself'); ok(r.hidden === 0, 'no text stays hidden'); await done(p, 'reduced motion');
+    // the names on the still pictures: scrolled in steps from Park Road to the whole plan and to the prices, on a laptop and a phone
+    for (const [w, h, o, t] of [[1440, 900, {}, 'laptop'], [390, 844, phone, 'phone']]) {
+      const n = await open(w, h, o), c = await n.evaluate(() => document.querySelectorAll('.a-where .col')[1].getBoundingClientRect().top + scrollY), up = o.isMobile ? 0.62 : 0;
+      const names = (list) => n.waitForFunction((l) => [...document.querySelectorAll('.tags .tag.on')].map((e) => e.textContent.replace(/\u00a0/g, ' ')).sort().join() === l, list, { timeout: 6000, polling: 100 }).then(() => true, () => false), go = (y) => n.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y);
+      for (const k of [-1.4, -0.9, -0.5, -0.1, 0.05]) { await go(c + (k - up) * h); await n.waitForTimeout(250); } ok(await names('A,B,C,D,E,F,G,H'), t + ' without 3D: the eight blocks have their letters');
+      const pr = await n.evaluate(() => document.querySelector('.a-prices').getBoundingClientRect().top + scrollY); for (const k of [-0.4, -0.1, 0.1]) { await go(pr + k * h); await n.waitForTimeout(250); } ok(await names('Block A'), t + ' without 3D: then only Block A has its name'); await done(n, t + ' without 3D');
+    }
   }
   if (part === 'book' || part === 'all') {
     console.log('booking (demo database)'); const p = await open(390, 844, { ...phone, hash: '&fresh#book' }); await p.waitForFunction(() => window.__orchard && __orchard.S.api, null, { timeout: 90000 });

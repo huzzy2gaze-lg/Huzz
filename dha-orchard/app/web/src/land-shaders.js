@@ -319,7 +319,7 @@ void main() {
 
 // ---- the headline: a picture that stands in the sky, behind the hills
 export const signVS = VERSION + PRECISION + "uniform vec4 uR; out vec2 vT; void main() { vT = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(mix(uR.xy, uR.zw, vT), .9999999, 1.); }";
-export const signFS = VERSION + PRECISION + "in vec2 vT; out vec4 o; uniform sampler2D tS; uniform float uOn, uPale; void main() { o = texture(tS, vT) * uOn; o.rgb = mix(o.rgb, vec3(.918, .945, .933) * o.a, uPale); }  // pale: in the night the words are light";
+export const signFS = VERSION + PRECISION + "in vec2 vT; out vec4 o; uniform sampler2D tS; uniform float uOn, uPale; uniform vec2 uCut; void main() { o = texture(tS, vT) * uOn; if (uCut.y > 0.) o *= 1. - smoothstep(uCut.x - uCut.y, uCut.x, gl_FragCoord.y); o.rgb = mix(o.rgb, vec3(.918, .945, .933) * o.a, uPale); }  // pale: in the night the words are light";
 
 // ---- thin lines. Width in CSS pixels; a line far away gets paler, not thinner than a pixel, so it does not flicker
 const LINE = `
