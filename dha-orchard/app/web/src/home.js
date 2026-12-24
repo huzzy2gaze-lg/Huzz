@@ -127,8 +127,9 @@ function measure() {
     const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
     const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
+  if (L) { L.resize(sw, sh, devicePixelRatio); edge(); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
 }
+function edge() { const x = H.m.colR; L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
   for (let i = 1; i < k.length; i++) if (y < k[i][0]) { const [a, pa] = k[i - 1], [b, pb] = k[i]; return lerp(pa, pb, ease((y - a) / (b - a))); }
@@ -176,7 +177,7 @@ function camera(s) {
   if (s.act !== o.act || s.block !== o.block) {
     const phone = H.m.phone;
     H.stage.dataset.shade = s.act === "hero" ? "foot" : !phone && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
-    if (L) { const other = s.zone !== o.zone; L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
+    if (L) { const other = s.zone !== o.zone; edge(); L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
   }
   if (!H.live) pictures(s.p);
 }
@@ -467,7 +468,7 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 li,.proof")];
+  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 li,.proof,.bothpic")];
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.remove("wait"); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 });
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);

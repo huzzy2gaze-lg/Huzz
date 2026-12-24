@@ -363,9 +363,9 @@ void main() {
   gl_Position = c.w < N ? vec4(2., 2., 2., 1.) : vec4((s + n * side * h * m) / (.5 * uView.xy), uZ.x + uZ.y / z, 1.);
 }`;
 export const ribbonFS = VERSION + PRECISION + `
-in vec3 vL; out vec4 o; uniform vec3 uView, uCol; uniform vec2 uW, uDraw;         // draw: how far, strength
+in vec3 vL; out vec4 o; uniform vec3 uView, uCol, uEdge; uniform vec2 uW, uDraw;  // draw: how far, strength; edge: next to the words the line fades out between these two x (css px), how much
 void main() {
   float d = abs(vL.x), a = uW.y > 0. ? exp(-d * d / (uW.y * uW.y * .16)) * .26 : clamp((uW.x - d) * uView.z + .5, 0., 1.);
-  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z;
+  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z * mix(1., smoothstep(uEdge.x, uEdge.y, gl_FragCoord.x / uView.z), uEdge.z);
   o = vec4(uCol * a, a);
 }`;

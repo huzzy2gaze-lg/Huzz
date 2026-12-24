@@ -3,6 +3,7 @@
 //     and search engines and AI tools read the same page as people;
 //   - src/home.js wires it in the browser, and src/site.js gives it the live settings and the state of the form.
 // Only facts from FGEHA, the plan, the market and DHA's own prices. The outlook is always named as an outlook.
+import { BOTH } from "./both.js";
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, HOME_FAQ, STEPS, PRICED, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO, SOURCES } from "./content.js";
 import { GOALS, BUDGETS, WANT_SIZES } from "./book-options.js";
 import { DATE_ART, STEP_ART } from "./home-art.js";
@@ -133,14 +134,27 @@ export function enclaveChart(phone) {
     : `<text class="nm" x="${(gx + 14).toFixed(1)}" y="${(pts[2][1] - 2).toFixed(1)}"><tspan>Margalla Enclave</tspan><tspan class="sm" x="${(gx + 14).toFixed(1)}" dy="17">DHA's price</tspan></text>
     <text class="nm" x="${(gx + 14).toFixed(1)}" y="${(y(orch) - 1).toFixed(1)}"><tspan>Margalla Orchard ${f2(orch)}</tspan><tspan class="sm" x="${(gx + 14).toFixed(1)}" dy="17">asking price today</tspan></text>`}</svg>`;
 }
+// both schemes on the real land, each with its price. The pictures: tools/blender (camera "both", light "both"); the lines and places: tools/blender/both.py
+function bothLands(orch) {
+  const q = (k, [x, y]) => `--${k}x:${(x / 10).toFixed(2)}%;--${k}y:${((y / BOTH[k].h) * 100).toFixed(2)}%`, mix = (k, f) => BOTH[k].a.map((v, i) => v + (BOTH[k].b[i] - v) * f);
+  const lines = (k) => { const { h, orch: o, encl: e, a, b } = BOTH[k]; return `<svg class="bl-${k}" viewBox="0 0 1000 ${h}" aria-hidden="true"><path class="lo draw" pathLength="1" d="${o}"/><path class="le draw" pathLength="1" d="${e}"/><path class="lw" d="M${a.join(" ")}L${b.join(" ")}"/></svg>`; };
+  const tag = (c, i, f, words) => `<p class="lt ${c}" style="${q("w", mix("w", f))};${q("p", mix("p", f))}">${words}</p>`;
+  return `<figure class="bothpic" role="img" aria-label="From the air: DHA Margalla Orchard and, 4 kilometres away, DHA Margalla Enclave. One 1 Kanal plot is ${f2(ENCLAVE[2][1])} crore in the Enclave, DHA's price, and ${f2(orch)} crore in Blocks A to C of the Orchard, the asking price today">
+      <picture><source media="(max-width: 760px)" srcset="home/both-p.webp${ver()}"><img src="home/both-w.webp${ver()}" alt="" loading="lazy" decoding="async" width="2592" height="1080"></picture>
+      ${lines("w")}${lines("p")}${tag("km", 0, 0.6, "4 km")}${tag("o", 0, 0, `<span>Margalla Orchard</span><b>${f2(orch)} crore</b><small>1 Kanal, asking price today</small>`)}${tag("e", 1, 1, `<span>Margalla Enclave</span><b>${f2(ENCLAVE[2][1])} crore</b><small>1 Kanal, DHA's price</small>`)}
+    </figure>`;
+}
 function enclave() {
   const orch = PRICED.reduce((a, b) => a + outlook(b).mid, 0) / PRICED.length;
-  return `<section class="paper p-enc" data-tone="dark"><div class="wrap two">
-      <div class="say2"><h2>4 km away, DHA asks ${f2(ENCLAVE[2][1])} crore.</h2>
-        <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p>
-        <p>In Blocks A, B and C of Margalla Orchard, the middle asking price for 1 Kanal is ${f2(orch)} crore.</p>
+  return `<section class="paper p-enc" data-tone="dark"><div class="both">
+      <div class="bothsay"><h2>4 km away, DHA asks ${f2(ENCLAVE[2][1])} crore.</h2>
+        <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p></div>
+      ${bothLands(orch)}
+    </div><div class="wrap two">
+      <div class="say2"><p>In Blocks A, B and C of Margalla Orchard, the middle asking price for 1 Kanal is ${f2(orch)} crore.</p>
         <p>This is the reason for our outlook. We expect an average plot here to reach about 85% of today's Enclave price by July 2027, and the same price by the end of 2028.</p>
-        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: market asking prices, October and November 2026. Past prices do not tell you future prices. Prices can also fall.</p></div>
+        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: market asking prices, October and November 2026. Past prices do not tell you future prices. Prices can also fall.</p>
+        <p class="note">4 km is the straight line from middle to middle. The area of the Enclave is from OpenStreetMap.</p></div>
       <figure class="chart" data-chart>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div></figure>
     </div></section>`;
 }

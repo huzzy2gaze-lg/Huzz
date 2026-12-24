@@ -27,7 +27,7 @@ export async function makeLand(o) {
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, done: null };
-  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
@@ -132,7 +132,7 @@ export async function makeLand(o) {
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.2, 0.24, 0.2] : [0.38, 0.38, 0.26]), fly.f], life: A && A.i === 0 && life.x > 0 && life.values() });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
-    const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)] };
+    const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
@@ -219,6 +219,7 @@ export async function makeLand(o) {
       rims.forEach((q, i) => { if (i === k) { if (colour) q.col = hex(colour); if (q.on.goal !== 1) { q.draw.set(0); q.draw.to(1, reduced ? 0 : 700); q.on.set(1); } } else if (q.on.goal !== 0) q.on.to(0, reduced ? 0 : 280); }); wake();
     },
     lines(v, ms = 400) { v = clamp(+v || 0); if (v !== lines.goal) { lines.to(v, reduced ? 0 : ms); wake(); } },                          // strength of all plot lines
+    words(a, b) { if ((words ? words[1] : 0) !== (b || 0)) { words = b ? [a, b] : null; wake(); } },                                      // the words stand left of a..b (css px): lines on the land fade out there
     areas(v, ms = 700) { v = clamp(+v || 0); if (v !== areas.goal) { areas.to(v, reduced ? 0 : ms); wake(); } },                          // a thin line around every block
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road

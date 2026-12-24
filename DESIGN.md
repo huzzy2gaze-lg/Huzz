@@ -183,10 +183,13 @@ The land comes from Blender (`tools/blender/`): true heights, a satellite pictur
 - **Gold:** only "Find" in the plot search.
 
 ### Names on the land
-A teal tag on a thin line that stands on the exact place. Names never cover each other: the less important one goes away. Where all eight blocks are shown, a thin mist line goes around every block (`land.areas`); the one block in focus has a rose line.
+A teal tag on a thin line that stands on the exact place. Names never cover each other: the less important one goes away. Where all eight blocks are shown, a thin mist line goes around every block (`land.areas`); the one block in focus has a rose line. On wide screens the words stand on the left: every line on the land fades out before them (`land.words`).
 
 ### Prices
 One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys change the block, and the camera flies to it. Today's price is a solid gold bar. The team's outlook is a striped bar, always with the word "outlook". The note under it says that it is not a promise.
+
+### Two lands, two prices
+"4 km away" opens with one Blender picture of the real land with both schemes (`tools/blender`, view `both`): Margalla Orchard in gold, Margalla Enclave in light teal, each with its price for 1 Kanal, and a dotted line with the distance. The colours are the same in the chart under it. The lines come from `tools/blender/both.py`: the Orchard from the plan, the Enclave from OpenStreetMap, both on the true ground. They draw themselves once. On wide screens the words lie on the shaded left side; on a phone they stand above the picture. The distance is the straight line from middle to middle (3.9 km), and the note says so.
 
 ### Drawings
 The price chart is drawn to scale in SVG, with its own version for phones, on the dark ground. The three plot sizes are one Blender picture from straight above, at one scale, with a car in the street (`tools/blender/home/sizes.py`); the names and feet are real text over it. The same facts are in a table.
