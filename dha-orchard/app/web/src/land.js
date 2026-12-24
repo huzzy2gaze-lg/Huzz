@@ -124,6 +124,7 @@ export async function makeLand(o) {
     calls = tris = 0; const n = look(), W = canvas.width, H = canvas.height, ready = (s) => s && s.state === "ready" && n.off < 1;
     let A = stills[n.i], B = stills[n.i + 1];
     let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
+    if (B && B.night && n.t <= 0.25) ob = 0;                                       // the night still comes with the dusk, not before
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
     const night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black

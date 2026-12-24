@@ -5,7 +5,7 @@
 //   - /block-a, /block-b, /block-c, /buying-guide, /privacy: plain pages with real facts and the ways to contact us
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
-import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, STEPS } from "../src/content.js";
+import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, STEPS, SOURCES } from "../src/content.js";
 import { homeHTML, defaultModel, foot, nb } from "../src/home-view.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -150,7 +150,8 @@ function guidePage(site, font) {
   const body = `<div class="body">${part("The scheme", `<p>${esc(INTRO)}</p>`)}
 ${part("The five steps", steps())}
 ${part("Questions buyers ask", `<dl class="qa">${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>`)}
-${part("From development to possession", `<ul class="dates">${MILESTONES.map(([d, t, s]) => `<li><span>${month(d)}</span><div><b>${esc(t)}</b>${esc(s)}</div></li>`).join("")}</ul><p class="fine">Dates in the future are targets set by the authority.</p>`)}</div>`;
+${part("From development to possession", `<ul class="dates">${MILESTONES.map(([d, t, s]) => `<li><span>${month(d)}</span><div><b>${esc(t)}</b>${esc(s)}</div></li>`).join("")}</ul><p class="fine">Dates in the future are targets set by the authority.</p>`)}
+${part("Check it yourself", `<ul class="dates">${SOURCES.map(([t, w, u]) => `<li><span>${esc(t)}</span><div><a href="${u}" target="_blank" rel="noopener">${esc(w)}</a></div></li>`).join("")}</ul>`)}</div>`;
   return page(site, "/buying-guide", "How to buy a plot in DHA Margalla Orchard: token, NDC, transfer | WH Ventures",
     "The steps to buy a plot in DHA Margalla Orchard, Islamabad: token (Bayana), NDC, transfer with biometrics, allotment letter. What you need and what to expect.",
     { lead: `<h1>How to buy a plot in DHA Margalla Orchard</h1><p>Five steps, from the first call to your allotment letter. What you need, and what to expect.</p>`, body }, font);
@@ -187,6 +188,9 @@ Key facts:
 ${PAGES_BLOCKS.map((b) => `- [Block ${b}](${site}/block-${b.toLowerCase()}): ${BLOCKS[b].line}`).join("\n")}
 - [Buying guide](${site}/buying-guide): token (Bayana), NDC, transfer, allotment letter; questions and answers
 - [Privacy policy](${site}/privacy)
+
+## Official sources
+${SOURCES.map(([t, w, u]) => `- [${t}](${u}): ${w}`).join("\n")}
 
 ## Contact
 - Phone and WhatsApp: ${SITE_DEFAULTS.phone} and ${SITE_DEFAULTS.phone2}

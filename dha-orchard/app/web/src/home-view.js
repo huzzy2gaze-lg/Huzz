@@ -3,7 +3,7 @@
 //     and search engines and AI tools read the same page as people;
 //   - src/home.js wires it in the browser, and src/site.js gives it the live settings and the state of the form.
 // Only facts from FGEHA, the plan, the market and DHA's own prices. The outlook is always named as an outlook.
-import { SITE_DEFAULTS, BLOCKS, MILESTONES, HOME_FAQ, STEPS, PRICED, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO } from "./content.js";
+import { SITE_DEFAULTS, BLOCKS, MILESTONES, HOME_FAQ, STEPS, PRICED, outlook, ENCLAVE, DISTANCES, PLOT_SIZES, WHO, SOURCES } from "./content.js";
 import { GOALS, BUDGETS, WANT_SIZES } from "./book-options.js";
 import { DATE_ART, STEP_ART } from "./home-art.js";
 
@@ -140,7 +140,7 @@ function enclave() {
         <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p>
         <p>In Blocks A, B and C of Margalla Orchard, the middle asking price for 1 Kanal is ${f2(orch)} crore.</p>
         <p>This is the reason for our outlook. We expect an average plot here to reach about 85% of today's Enclave price by July 2027, and the same price by the end of 2028.</p>
-        <p class="note">Enclave: DHA's published prices. Orchard: market asking prices, October and November 2026. Past prices do not tell you future prices. Prices can also fall.</p></div>
+        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: market asking prices, October and November 2026. Past prices do not tell you future prices. Prices can also fall.</p></div>
       <figure class="chart" data-chart>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div></figure>
     </div></section>`;
 }
@@ -170,6 +170,7 @@ function who(m) {
       <h2>Who does what.</h2>
       <ul class="who3">${WHO.map(([n, v, d]) => `<li><b>${n}</b><span>${v}</span><p>${d}</p></li>`).join("")}</ul>
       <p class="plain">WH Ventures (Private) Limited is a private property company. We are not DHA or FGEHA.</p>
+      <div class="srcs"><h3>Check it yourself</h3><ul>${SOURCES.map(([t, w, u]) => `<li><a class="link" href="${u}" target="_blank" rel="noopener">${t}</a><small>${w}</small></li>`).join("")}</ul></div>
     </div></section>`;
 }
 

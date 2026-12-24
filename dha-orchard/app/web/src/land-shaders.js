@@ -60,10 +60,12 @@ vec3 toLight(vec3 c) { c = clamp(c, .003, .985); return pow(c / (1. - c), vec3(.
 vec3 toShow(vec3 l) { return 1. / (1. + pow(max(l, 1e-4), vec3(-1.2121))); }
 float sunlit(vec3 l) { return clamp(1. - .7 * l.b / max(l.r, 1e-3), 0., 1.); }
 
+uniform vec4 uMist;                                                               // on the way to the plan: colour of land that has no picture yet, and how far the flight is
 struct Look { vec2 uv; float in_; float w; };                                     // where a point lies in a still
 Look find(mat4 M, vec4 p, float hold) {
   vec4 c = M * p; float w = max(c.w, 1e-3); vec2 n = c.xy / w, e = 1. - abs(n);
-  return Look(vec2(.5 + .5 * n.x, .5 - .5 * n.y), c.w > .02 ? smoothstep(mix(0., -.05, hold), mix(.1, 0., hold), min(e.x, e.y)) : 0., w);
+  float lo = mix(0., -.05, hold), far = (p.w < .5 ? 1. : smoothstep(5., 16., w)) * (1. - smoothstep(0., .02, uMist.a)); // between two stills: far land and sky get a wide soft edge to the sides, so that the air of both meets without a line
+  return Look(vec2(.5 + .5 * n.x, .5 - .5 * n.y), c.w > .02 ? smoothstep(lo, mix(.1, 0., hold), e.y) * smoothstep(lo, mix(mix(.1, .55, far), 0., hold), e.x) : 0., w);
 }
 // what the model of light and air misses at this place, as a soft difference of colours: it makes the base and the still meet without a
 // seam. The lower half of the map is for the land, the upper half for the sky (part: 0 or 1). Where the soft level knows too little, a softer one helps.
@@ -119,7 +121,6 @@ uniform vec4 uRc, uRn, uRf, uPlan; uniform vec3 uHave; uniform float uGain;     
 uniform float uFocal;                                                             // dots of a depth map for one unit at distance 1
 uniform vec3 uF0, uF1, uF2; uniform vec2 uFocus;                                  // strength of the focus per block; sum, how dark the rest gets
 const vec3 GREY = vec3(.3, .59, .11);
-uniform vec4 uMist;                                                               // on the way to the plan: colour of land that has no picture yet, and how far the flight is
 #ifdef HOUSE
 in vec2 vW; flat in vec4 vH;
 #endif
@@ -128,7 +129,7 @@ float middle(vec2 uv) { vec2 e = min(uv, 1. - uv); return smoothstep(0., .3, min
 
 // the light and the air of the present camera for a colour that another camera saw
 vec3 relight(vec3 c, float way0, float sun0, float ground) {
-  float more = vS.x - way0; more = mix(more, max(more, 0.), smoothstep(0., .06, uMist.a)); // on the way to the plan the still keeps its air: to take away many km at once makes a far shadow black and violet
+  float more = vS.x - way0; more = mix(more, max(more, 0.), smoothstep(0., .02, uMist.a)); // on the way to the plan the still keeps its air: to take away many km at once makes a far shadow black and violet
   vec3 l = toLight(c), n = vAir + (l - vAir) * exp(-BETA * more);
   n *= 1. + sunlit(l) * ground * (exp(PH1 * (vF.x - sun0)) - 1.);
   return c + toShow(n) - toShow(l);
@@ -218,10 +219,10 @@ void main() {
       l *= 1. - .62 * w.x * w.y * step(.25, fract(sin(dot(floor(u), vec2(12.99, 78.23)) + vH.w * 43.) * 4375.5)) * step(.3, u.y) * (1. - smoothstep(.35, .9, max(fw.x, fw.y)));
     } else
 #endif
-    l *= mix(vec3(1.), exp((PH0 + PH1 * vF.x) * ob), s);
+    l *= mix(vec3(1.96, 1.75, 1.42), exp((PH0 + PH1 * vF.x) * ob), s);              // the shade of the clouds is not as dark and blue from near as in the ground picture
     l = vAir + (l * uGain - vAir) * exp(-BETA * vS.x); vec3 e = toShow(l);
-    vec3 m = meet(miss(vA, ka, 0., uMix.y), miss(vB, kb, 0., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 5.); float q = smoothstep(0., .04, uMist.a);
-    e = clamp(max(e + mix(m, vec3(dot(m, GREY)), q), e * mix(.42, .75, q)), 0., 1.); // a dark place in a shadow of the clouds stays dark green, not blue
+    vec3 m = meet(miss(vA, ka, 0., uMix.y), miss(vB, kb, 0., dusk ? 0. : uMix.z), smoothstep(.1, .9, uMix.x), 5.);
+    e = clamp(max(e + dot(m, GREY), e * .75), 0., 1.);                            // only lighter or darker: a dark place in a shadow of the clouds stays dark green, not blue or violet
     // what no still saw and no ground picture shows (or a wall between soft pictures) takes the soft colour that a still has at this place: no dark or light strokes
     float D = distance(uCam, vP), no = 1. - g0.a, qa = ka.in_ * uMix.y, qb = dusk ? 0. : kb.in_ * uMix.z, wa = qa * (1. - tt.y * qb), wb = qb * (1. - (1. - tt.y) * qa);
 #ifdef HOUSE
@@ -267,17 +268,18 @@ vec3 heaven(vec2 uv, vec3 d) {
 }
 `;
 export const skyFS = VERSION + PRECISION + PICTURES + LIFE + HEAVEN + `
-in vec2 vQ; out vec4 o; uniform mat3 uDir; uniform sampler2D tSky; uniform vec3 uSky; uniform vec4 uMist; // sky picture: lower edge, height (radians), loaded
+in vec2 vQ; out vec4 o; uniform mat3 uDir; uniform sampler2D tSky; uniform vec3 uSky; // sky picture: lower edge, height (radians), loaded
 float open(sampler2D D, vec2 uv) {                                                // no land in this direction, seen from the still
   ivec2 z = textureSize(D, 0); vec2 s = vec2(uv.x, 1. - uv.y) * vec2(z) - .5, f = fract(s); ivec2 i = ivec2(floor(s)); vec4 v;
   for (int k = 0; k < 4; k++) v[k] = step(.9999999, texelFetch(D, clamp(i + ivec2(k & 1, k >> 1) - ivec2(0, 2), ivec2(0), z - 1), 0).r);
   return smoothstep(.35, 1., mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y)) * step(.9999999, texelFetch(D, clamp(i - ivec2(0, 4), ivec2(0), z - 1), 0).r);
 }
+vec2 above(sampler2D D, vec2 uv, float hold) { return uv - vec2(0., 5. * (1. - hold) / float(textureSize(D, 0).y)); } // 5 dots over the land of the still its sky is surely open: this colour goes down to the live land, or a light line shows on the horizon
 void main() {
   vec3 d = normalize(uDir * vec3(vQ, 1.)); vec4 a = vec4(0.), b = a; Look ka = Look(vec2(.5), 0., 0.), kb = ka; bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.);
   vec2 on = uMist.a > 0. ? min(uMix.yz * 4., 1.) : uMix.yz;                       // on the way to the plan the sky of the still stays longer than its land: else a white line shows on the hills
-  if (uMix.y > 0.) { ka = find(uMA, vec4(d, 0.), uKA.y); a = vec4(texture(tA, ka.uv).rgb, ka.in_ * on.x * mix(open(dA, ka.uv), 1., uKA.y)); if (uLife.x > 0.) a.rgb = mix(a.rgb, heaven(ka.uv, d), uLife.x); }
-  if (uMix.z > 0.) { kb = find(uMB, vec4(d, 0.), uKB.y); b = vec4(texture(tB, kb.uv).rgb, kb.in_ * on.y * mix(open(dB, kb.uv), 1., uKB.y)); if (dusk) { nb = b; b.a = 0.; } }
+  if (uMix.y > 0.) { ka = find(uMA, vec4(d, 0.), uKA.y); vec2 q = above(dA, ka.uv, uKA.y); a = vec4(texture(tA, q).rgb, ka.in_ * on.x * mix(open(dA, q), 1., uKA.y)); if (uLife.x > 0.) a.rgb = mix(a.rgb, heaven(q, d), uLife.x); }
+  if (uMix.z > 0.) { kb = find(uMB, vec4(d, 0.), uKB.y); vec2 q = above(dB, kb.uv, uKB.y); b = vec4(texture(tB, q).rgb, kb.in_ * on.y * mix(open(dB, q), 1., uKB.y)); if (dusk) { nb = b; b.a = 0.; } }
   float t = uMix.z > 0. && !dusk ? (uMix.y > 0. ? turnOver(uMix.x, 1., 1.).y : 1.) : 0., r = (1. - a.a) * (1. - b.a);
   vec3 c = a.rgb * a.a * ((1. - t) + t * (1. - b.a)) + b.rgb * b.a * (t + (1. - t) * (1. - a.a));
   if (r > .003) {

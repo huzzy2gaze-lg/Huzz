@@ -83,3 +83,11 @@ export const WHO = [
   ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes from the seller to you."],
   ["WH Ventures", "helps you buy", "We find the plot with you, agree the token, and go with you to the transfer."],
 ];
+
+// Where a visitor can check the facts: [what, from whom, link]. Only official pages.
+export const SOURCES = [
+  ["The agreement", "Government press release, September 2025", "https://pid.gov.pk/site/press_detail/30471"],
+  ["The progress", "FGEHA, October 2026", "https://www.fgeha.gov.pk/margalla-orchards-housing-schema-park-road-development-update/"],
+  ["The layout plan", "FGEHA, PDF", "https://www.fgeha.gov.pk/wp-content/uploads/2022/09/LOP-PR.pdf"],
+  ["The transfer", "FGEHA, papers and fees", "https://www.fgeha.gov.pk/procedure-for-transfer/"],
+];
