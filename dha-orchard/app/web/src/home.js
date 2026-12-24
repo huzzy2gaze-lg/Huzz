@@ -376,14 +376,25 @@ function moved() { // after every drawn frame of the land
     t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y - t.h > H.m.hdr + 13 && q.y < B - 8;
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
-  list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line
-  const done = [];
-  for (const t of list) {
-    const { q, w, h } = t, x0 = clamp(q.x + (t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2), Math.max(8, side), W - w - 8); let stem = Math.min(t.stem0, q.y - h - H.m.hdr - 4); // near the menu: a shorter line
-    for (let i = 0; i < 8; i++) { const y1 = q.y - stem; if (!done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !list.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6)) break; stem += h * 0.55; } // it covers no other plate and no other point
-    done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem });
-    const st = t.el.style; st.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
-    if (t.s1 !== stem) { t.s1 = stem; st.setProperty("--st", stem.toFixed(0) + "px"); }
+  list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
+  const lid = H.m.hdr - 12; let rows = list, out;
+  do { // no room for one of them: the farthest one stays away, and the others find their places again
+    const done = []; out = null;
+    for (const t of rows) {
+      const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - H.m.hdr - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
+      for (const d of [own, own - w * 0.36, own + w * 0.36]) {
+        x0 = clamp(q.x + d, Math.max(8, side), W - w - 8);
+        for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
+        if (free) break;
+      }
+      if (!free) out = t;
+      t.x0 = x0; t.up = stem; done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem });
+    }
+    if (out) { out.el.classList.remove("on"); rows = rows.filter((t) => t !== out); }
+  } while (out);
+  for (const t of rows) {
+    const { q, x0, up } = t, st = t.el.style; st.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
+    if (t.s1 !== up) { t.s1 = up; st.setProperty("--st", up.toFixed(0) + "px"); }
     const dx = Math.round(x0 - q.x); if (t.dx !== dx) { t.dx = dx; st.setProperty("--dx", dx + "px"); }
   }
 }
@@ -568,7 +579,7 @@ function find(go) {
   api.openMap(b, null, b + "-" + n);
 }
 let soon = 0;
-const say2 = (er, i) => { er.hidden = true; i.setAttribute("aria-invalid", "false"); clearTimeout(soon); soon = setTimeout(() => { if (H) planAhead(H.root.querySelector("#hf_b").value + "-" + parseInt(i.value.replace(/\D/g, ""), 10)); }, 350); }; // the land of this plot loads while the visitor goes to the button
+const say2 = (er, i) => { er.hidden = true; i.setAttribute("aria-invalid", "false"); clearTimeout(soon); soon = setTimeout(() => { if (H) planAhead(H.root.querySelector("#hf_b").value + "-" + parseInt(i.value.replace(/\D/g, ""), 10), canFly() && landSheet); }, 350); }; // the land of this plot loads while the visitor goes to the button
 
 // ---------------------------------------------------------------- moving through the page
 let gl = 0, glOff = null;
@@ -615,7 +626,7 @@ let flight = null; // while the camera flies, each drawn frame tells the plan wh
 const onStage = (v, win) => [v[0], v[1], (v[2] * H.m.sw) / win[0], (v[3] * H.m.sh) / win[1]];
 export const canFly = () => !!(H && L && H.live && !H.s.covered && !reduce());
 export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // the place of the plan under a tap on the land
-export const landSheet = () => L.sheet();
+export const landSheet = (f, view, win) => L.sheet(f, view && onStage(view, win));                 // where the plan lies on the screen: now, or later in a flight to this view
 export async function flyIn(view, win, onFrame, ms, block) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them

@@ -467,7 +467,7 @@
 /* two looks of the same plan: the land from above (src/plan.js, tools/blender/plan_land.py), and FGEHA's official drawing. Until the sharp land is there, the live 3D land shows through */
 .xmaplayer.solid .planmap,.xmaplayer.fade .planmap{background:#3B4229}.xmaplayer[data-look="paper"].solid .planmap{background:#F3F5F5}
 .ground,.print,.veil,.still,.sheet{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
-.ground,.veil,.still{width:0;height:0;pointer-events:none}.ground.soft{transition:opacity .22s linear}
+.ground,.veil,.still{width:0;height:0;pointer-events:none}:is(.ground,.veil).soft{transition:opacity .22s linear}
 .ground img,.still img,.glass{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;will-change:transform}.still img{transition:opacity .3s linear}.glass{opacity:0;transition:opacity .3s linear;will-change:transform,opacity}.glass.on{opacity:.46} /* .46: the same as in the pictures of the blocks (tools/plan/block-pics.cjs) */
 .ground .tile{opacity:0;transition:opacity .22s linear;will-change:transform,opacity}.ground .tile.on{opacity:1}
 .print{pointer-events:none}.print img{width:100%;height:100%;display:block}

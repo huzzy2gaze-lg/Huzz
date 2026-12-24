@@ -44,9 +44,17 @@ function tilesOf(l, v) { // the tiles of one level under a view, the middle firs
     if (q.has[j * q.nx + i] === "1") out.push({ id: `${l}-${two(j)}-${two(i)}`, l, t, x: q.x + i * t, y: q.y + j * t, d: hypot(q.x + (i + 0.5) * t - cx, q.y + (j + 0.5) * t - cy) });
   return out.sort((a, b) => a.d - b.d);
 }
-export function planAhead(id) { // somebody types a plot number: its land is there before the camera arrives
+function seen(m, w, h) { // the part of the plan that a window shows through the matrix m: the box around its four corners. null: the sky is in the window
+  const [a, b, c, d, e, f, g, i, j] = m, A = e * j - f * i, B = f * g - d * j, C = d * i - e * g, D = a * A + b * B + c * C, x = [], y = [];
+  for (const [X, Y] of [[0, 0], [w, 0], [0, h], [w, h]]) { const q = X * (b * f - c * e) + Y * (c * d - a * f) + a * e - b * d; if (!(q / D > 0)) return null; x.push((X * A + Y * B + C) / q); y.push((X * (c * i - b * j) + Y * (a * j - c * g) + b * g - a * i) / q); }
+  const x0 = min(...x), y0 = min(...y); return [x0, y0, max(...x) - x0, max(...y) - y0];
+}
+const underWay = (m, w, h) => { const v = seen(m, w, h); if (!v) return null; const q = tilesOf(min(1, levelOf(sqrt((w * h) / (v[2] * v[3])))), v); return q.length > 26 ? null : q; };   // the land that a moving camera sees, not sharper than it needs to be. null: too much land
+export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76];                               // at these moments of a flight the land under the camera must be there
+export function planAhead(id, at) { // somebody types a plot number: its land is there before the camera arrives. at(f, view, window): the matrix of the camera at a later moment of the flight
   const p = G.geo && G.geo.plots[id]; if (!p || saver()) return; const k = innerWidth <= 760 ? 4.6 : 5.4, w = innerWidth / k, h = innerHeight / k;
-  const l = levelOf(k), v = [p.cx - w / 2, p.cy - h / 2, w, h]; for (const q of [...tilesOf(l, v), ...(l > 1 ? tilesOf(l - 1, grown(v, FAR)) : [])]) load(turf(q.id));
+  const l = levelOf(k), v = [p.cx - w / 2, p.cy - h / 2, w, h], way = at ? WAY.flatMap((f) => underWay(at(f, v, [innerWidth, innerHeight]), innerWidth, innerHeight) || []) : [];
+  for (const q of [...way, ...tilesOf(l, v), ...(l > 1 ? tilesOf(l - 1, grown(v, FAR)) : [])]) load(turf(q.id));
 }
 
 // ---------------------------------------------------------------- the views
@@ -93,12 +101,12 @@ export function makePlan(layer, o) {
   const box = layer.querySelector(".planmap"), spot = layer.querySelector(".spot"), mini = layer.querySelector(".mini"), tip = layer.querySelector(".tip");
   const UW = 640, UH = (UW * PY) / PX, phone = () => innerWidth <= 760, dots = clamp(devicePixelRatio || 1, 1, 3), div = (c) => { const e = document.createElement("div"); e.className = c; return e; };
   let ww = layer.clientWidth || innerWidth, wh = layer.clientHeight || innerHeight, view = null, cur = null, sheets = [], picked = null, goal = null, run = 0, raf = 0, resting = 0, drawn = 0, live = false, dead = false, ended = null;
-  const ground = div("ground"), paper = div("print"), veil = div("veil"), still = div("still"), tiles = new Map(); let look = "land", want = new Set(), first = null, firm = 1, tick = 0, paved = 0, closed = null, chosen = null;
+  const ground = div("ground"), paper = div("print"), veil = div("veil"), still = div("still"), tiles = new Map(); let look = "land", want = new Set(), first = null, bed = false, firm = 1, tick = 0, paved = 0, closed = null, chosen = null;
   paper.style.cssText = `width:${UW}px;height:${UH}px`; box.prepend(ground, paper, veil, still);
 
   // ---- the land. One dot of a picture gets one dot of the screen in the memory of the graphics card, also on a phone with 3 dots for each CSS dot
   const lay = (el, w, h, x, y, u) => { el.alt = ""; el.draggable = false; el.style.cssText = `width:${w / dots}px;height:${h / dots}px;transform:matrix(${u * dots},0,0,${u * dots},${x},${y})`; };
-  load(turf("base")).then((i) => { if (!i || dead) return; const c = i.cloneNode(), [x, y, w] = LAND.under; lay(c, i.naturalWidth, i.naturalHeight, x, y, w / i.naturalWidth); ground.prepend(c); });
+  load(turf("base")).then((i) => { if (!i || dead) return; const c = i.cloneNode(), [x, y, w] = LAND.under; lay(c, i.naturalWidth, i.naturalHeight, x, y, w / i.naturalWidth); ground.prepend(c); bed = true; });
   function tile(q, now, held) {
     const old = tiles.get(q.id); if (old) return old; const el = new Image(), u = q.t / 512, n = { el, on: false, held }; el.className = "tile"; el.decoding = "async"; el.fetchPriority = now ? "high" : "low";
     lay(el, 514, 514, q.x - u, q.y - u, u); el.style.zIndex = q.l; el.src = turf(q.id); ground.append(el); tiles.set(q.id, n);
@@ -107,12 +115,13 @@ export function makePlan(layer, o) {
   function pave(v, held) { // the land for a view: sharp where the visitor looks, and a softer level around it for the next movement
     // held: the goal of a flight. Its sharp tiles come all together, near the end (open): one after the other, with an edge between sharp and soft land, they look like a fault
     if (look !== "land") return null; const l = levelOf(ww / v[2]), own = tilesOf(l, grown(v, 1.08)), wide = l > 1 ? tilesOf(l - 1, grown(v, held ? FAR : 2)) : [], list = own.map((q) => tile(q, true, held)), soft = held ? wide.map((q) => tile(q, true)) : [], all = Promise.all(list.map((n) => n.ready));
-    const land = { list, soft, all, there: () => list.every((n) => n.on), open() { if (closed === land) closed = null; for (const n of list) { n.held = false; if (n.on) n.el.classList.add("on"); } } }; if (held) { if (closed) closed.open(); closed = land; }
+    const land = { list, soft, all, there: () => list.every((n) => n.on), show(q) { for (const n of q) { n.held = false; if (n.on) n.el.classList.add("on"); } }, open() { if (closed === land) closed = null; land.show([...soft, ...list]); } }; if (held) { if (closed) closed.open(); closed = land; }
     paved = performance.now(); want = new Set([...own, ...wide].map((q) => q.id)); all.then(() => { if (!dead) for (const q of wide) if (want.has(q.id)) tile(q); }); return land;
   }
+  const covered = (m) => { const q = bed && underWay(m, ww, wh); return !!q && q.every((t) => { const n = tiles.get(t.id); return n && n.on && !n.held; }); };   // is the land there for all of the window, at this moment of a flight?
   const bye = () => { for (const e of still.children) { e.style.opacity = 0; setTimeout(() => e.remove(), 340); } };                                 // the picture of the block page has done its work
   function sweep() { bye(); for (const [id, n] of tiles) if (!want.has(id)) { n.el.remove(); tiles.delete(id); } }                                        // what nobody looks at goes
-  const cover = () => { if (firm < 1) { firm = 1; ground.classList.add("soft"); ground.style.opacity = 1; } };                                   // the land of the plan takes over from the live 3D land
+  const cover = () => { if (firm < 1) { firm = 1; for (const e of [ground, veil]) { e.classList.add("soft"); e.style.opacity = 1; } } };          // the land of the plan takes over from the live 3D land
 
   // ---- places on the screen: 3 x 3 matrices, plan units -> window (column by column)
   const flat = (v) => { const k = ww / v[2]; return [k, 0, 0, 0, k, 0, -v[0] * k, -v[1] * k, 1]; };
@@ -219,17 +228,18 @@ export function makePlan(layer, o) {
   const api = {
     get view() { return view.slice(); }, get moving() { return !!ended; }, get chosen() { return chosen; }, whole, blockView, plotView, go, choose,
     set(v, how = "") { // the first view. how: "bare" = only the land and the outline of the block; "fly" = the camera of the live land brings it, and the outline is there on all the way
-      view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && chosen) sheet(grown(view, FAR), true); const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
+      view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && first) for (const n of first.soft.length ? first.soft : first.list) n.held = first.soft.length > 0; if (how === "fly" && chosen) sheet(grown(view, FAR), true); const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
     },
     async photo(src, [x, y, side]) { const i = await load(src); if (!i || dead) return; const c = i.cloneNode(); lay(c, i.naturalWidth, i.naturalHeight, x, y, side / i.naturalWidth); still.append(c); },   // the picture of the block page, over the land until the sharp land is there
     async paved(ms) { if (first) { await within(ms, first.all); first.open(); } for (const [id, n] of tiles) if (!n.on) { n.el.remove(); tiles.delete(id); } },                                 // the land of this view is there. A slow connection: it does not wait, and loads only the land of the next view
-    follow(m, a) { // the camera of the live land holds the plan: m = its matrix, a = how much of the plan shows. The land of the plan comes when it is there for all of the window: until then the 3D land is better. Its sharpest level comes at the end, all at once
+    ahead(ms) { if (look === "land" && !saver()) for (const m of ms) for (const q of underWay(m, ww, wh) || []) tile(q, true); },                                       // the land that the camera sees on its way: ms = its matrices at later moments
+    follow(m, a) { // the camera of the live land holds the plan: m = its matrix, a = how much of the plan shows. The land of the plan comes in the fast part of the flight, when it is there for all of the window: until then the 3D land is better. Its sharpest level comes at the end, all at once
       const now = performance.now(), s = sheets[sheets.length - 1], near = s ? size(m, s.v[0] + s.v[2] / 2, s.v[1] + s.v[3] / 2) * (s.at[2] / ww) : 0, on = smooth(0.4, 0.85, near); cur = m; box.style.opacity = ""; if (!live && !tick) firm = 0; // near = 1: the window shows the goal
-      if (firm < 1 && first && near * FAR > 1.04 && first.soft.every((n) => n.on)) firm = min(1, firm + clamp(now - tick, 8, 50) / 260); tick = now; if (first && first === closed && near > 0.86 && first.there()) first.open();
-      for (const q of sheets) q.on = a * (q === s ? on : 1 - on); veil.style.opacity = a; ground.classList.remove("soft"); ground.style.opacity = a * firm; paper.style.opacity = a; place();
+      const all = first && first.soft.length > 0 && first.soft.every((n) => n.on); if (all && first === closed) first.show(first.soft); if (firm < 1 && a > 0 && ((all && near * FAR > 1.04) || covered(m))) firm = min(1, firm + clamp(now - tick, 8, 50) / 240); tick = now; if (first && first === closed && near > 0.86 && first.there()) first.open();
+      for (const q of sheets) q.on = a * (q === s ? on : 1 - on); for (const e of [ground, veil]) e.classList.remove("soft"); ground.style.opacity = veil.style.opacity = a * firm; paper.style.opacity = a; place();       // the shade around the block comes with the land: the 3D land has its own
     },
     land() { // the flight is over: the plan stands still and answers. It resolves when the land of the plan lies over the 3D land
-      cur = flat(view); box.style.opacity = paper.style.opacity = veil.style.opacity = ""; only(sheets[sheets.length - 1]); live = true; place(); tell(); if (firm === 1 && (!first || first !== closed)) { ground.style.opacity = 1; return Promise.resolve(); }
+      cur = flat(view); box.style.opacity = paper.style.opacity = ""; if (firm === 1) veil.style.opacity = ""; only(sheets[sheets.length - 1]); live = true; place(); tell(); if (firm === 1 && (!first || first !== closed)) { ground.style.opacity = 1; return Promise.resolve(); }
       return within(2600, first ? first.all : null).then(() => { if (dead) return; cover(); if (first) first.open(); return new Promise((r) => setTimeout(r, 240)); });
     },
     get look() { return look; },

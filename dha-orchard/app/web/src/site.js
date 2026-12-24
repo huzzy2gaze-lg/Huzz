@@ -5,7 +5,7 @@ import { S, G, esc, hooks, toast } from "./core.js";
 import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
-import { makePlan, miniHTML } from "./plan.js";
+import { makePlan, miniHTML, WAY } from "./plan.js";
 import { head, foot, waHref } from "./home-view.js";
 import SQUARE from "./block-views.json";
 import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "./home.js";
@@ -142,7 +142,7 @@ export async function openMap(b, pt, plot) {
     P.set(first, calm() ? "" : "bare"); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
     layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
   } else if (canFly()) {
-    P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
+    P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead(WAY.map((f) => landSheet(f, view, win))); await frame();
     if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250, own);
     if (my !== turn) return;
   } else { // without the live land the plan comes in over the page, a little wider, and settles
@@ -167,7 +167,7 @@ export async function closeMap() {
   turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
   layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
   document.body.classList.remove("mapopen"); stageAsleep(false);
-  if (P && canFly()) { const p = P; layer.classList.remove("in", "solid"); await flyOut(p.view, [layer.clientWidth, layer.clientHeight], (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
+  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
   else { layer.classList.add("fadeout"); await wait(240); }
   put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);

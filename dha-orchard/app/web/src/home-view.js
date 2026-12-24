@@ -83,7 +83,7 @@ function where(m) {
     <div class="col" id="numbers"><h2>Every plot has a number.</h2>
       <p class="lead">FGEHA's approved plan has 4,781 residential plots. Type a number to see that plot on the land.</p>
       <form class="find" id="homeFind" novalidate><label><span>Block</span><select id="hf_b">${ALL.map((b) => `<option>${b}</option>`).join("")}</select></label><label><span>Plot number</span><input id="hf_n" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="120"></label><button class="btn gold" type="submit">Find</button><p class="ferr" id="hf_err" role="alert" hidden></p></form>
-      <p class="sale">Not every plot is for sale. <a class="link" href="${wa(m, "Which plots are for sale now in DHA Margalla Orchard?")}" target="_blank" rel="noopener">Ask us which ones are for sale now</a></p>
+      <p class="sale">Not every plot is for sale. <a class="link" href="${wa(m, "Which plots are for sale now in DHA Margalla Orchard?")}" target="_blank" rel="noopener">Ask us which ones are for&nbsp;sale&nbsp;now</a></p>
       <button type="button" class="link" data-mapopen="all">Open the whole plan</button>
       <dl class="facts"><div><dt>Land</dt><dd>8,432 kanals</dd></div><div><dt>Development</dt><dd>50% done</dd></div><div><dt>Block A possession</dt><dd>July 2027, target</dd></div></dl>
       <p class="note">FGEHA, October 2026.</p></div>

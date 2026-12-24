@@ -111,13 +111,14 @@ export async function makeLand(o) {
   }
   const empty = gl.createVertexArray(), foci = Array.from({ length: 9 }, () => tween(0)), rims = Array.from({ length: 9 }, () => ({ draw: tween(0), on: tween(0), col: hex("#E58AA0") })); trash.push(() => gl.deleteVertexArray(empty));
 
-  function look() { // the camera of this moment
-    const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, fly.f), own = fly.a ? fly.low : (low * 2) / S.h + (c.low || 0);
+  function view(go, goal) { // the camera at this place of the page, and go (0 to 1) of the way to the goal on the plan
+    const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, go), own = fly.a ? fly.low : (low * 2) / S.h + (c.low || 0);
     if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
     let flat = 0, off = 0;
-    if (fly.f > 0 || fly.a) { c = rise(fly.a || c, above(fly.vb, S.w, S.h), fly.f); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, fly.f)); off = lerp(fly.off, 1, smooth(0.02, 0.34, fly.f)); }
-    return (now = through(c, { p, i, t, flat, off, low: own * (1 - smooth(0, 0.5, fly.f)) }));
+    if (go > 0 || fly.a) { c = rise(fly.a || c, above(goal, S.w, S.h), go); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, go)); off = lerp(fly.off, 1, smooth(0.02, 0.34, go)); }
+    return through(c, { p, i, t, flat, off, low: own * (1 - smooth(0, 0.5, go)) });
   }
+  const look = () => (now = view(fly.f, fly.vb));                                  // the camera of this moment
   function through(c, q) { // the camera with everything that the drawing needs. q.low: the picture stands lower on the screen (in half heights); the camera itself does not turn
     let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - q.flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
     const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - q.flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h, vp = matrix(e, tx, c.ty, near, far);
@@ -147,7 +148,7 @@ export async function makeLand(o) {
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
-      gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
+      gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
     if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
     if (plan && areas.x > 0.004) plan.rims.flat().forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
@@ -250,8 +251,8 @@ export async function makeLand(o) {
     flyTo(vb, ms = 1200) { if (fly.f > 0) { fly.a = now.c; fly.flat = now.flat; fly.off = now.off; fly.low = now.low; } else { fly.a = null; fly.flat = fly.off = 0; } return travel(0, 1, vb, ms); },
     flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.flat = fly.off = 0; way.set(way.goal); return travel(from, 0, vb, ms * max(0.4, from)); }, // also from the middle of the way
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
-    sheet() { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal
-      const n = at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = fly.vb ? groundAt(fly.vb[0], fly.vb[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
+    sheet(f, vb) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb
+      const to = vb ? onPlan(vb) : fly.vb, n = vb ? view(f, to) : at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = to ? groundAt(to[0], to[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
       return [...col(m[0] * k, m[1] * k, m[3] * k), ...col(m[8] * k, m[9] * k, m[11] * k), ...col(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15])];
     },
     sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true. r.cut: [y, soft]: above this line of the screen the words dissolve

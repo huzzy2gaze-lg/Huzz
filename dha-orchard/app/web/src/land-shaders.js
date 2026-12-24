@@ -345,9 +345,9 @@ void main() {
   gl_Position = vec4(s / (.5 * uView.xy), uZ.x + uZ.y / z, 1.);
 }`;
 export const lineFS = VERSION + PRECISION + `
-in vec2 vL; flat in vec3 vQ; in float vG; out vec4 o; uniform vec3 uView;
+in vec2 vL; flat in vec3 vQ; in float vG; out vec4 o; uniform vec3 uView; uniform float uGo;   // uGo: on the way to the plan the gold lines get pale, like the lines there
 void main() {
-  float a = clamp((vQ.x - abs(vL.x)) * uView.z + .5, 0., 1.) * min(1., vQ.y * (1. + 1.6 * vL.y)) * vG; vec3 c = mix(vec3(.941, .788, .416), vec3(1., .93, .74), vL.y * .7);
+  float a = clamp((vQ.x - abs(vL.x)) * uView.z + .5, 0., 1.) * min(1., vQ.y * (1. + 1.6 * vL.y)) * vG; vec3 c = mix(vec3(.941, .788, .416), vec3(1., .93, .74), max(vL.y * .7, uGo)); a *= 1. - .5 * uGo;
   o = vec4(c * a, a);
 }`;
 // the outline of a block and the road: a ribbon, drawn on from its start. Two times: first the faint glow (wide), then the line (narrow)
