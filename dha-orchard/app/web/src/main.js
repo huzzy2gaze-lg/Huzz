@@ -3,13 +3,14 @@ import "./base.css";
 import { S, G, hooks, $, esc, num, iso, isAdmin, can, toast, notice, totals, nameOf, dealsFor, dstr } from "./core.js";
 import { buildGeo } from "./geo.js";
 import { createApi, TABLES } from "./api/index.js";
-import { go, focusPlot, blinkPlot, fromHash, attachMap, resetLift, setHash, siteFocus, siteZoomBlock } from "./map.js";
+import { go, focusPlot, blinkPlot, fromHash, attachMap, resetLift, setHash } from "./map.js";
 import { logo } from "./brand/logo.js";
 
 import { renderHome, unmountHome, geoReady } from "./home.js";
 import { waHref } from "./home-view.js";
 import { bookSummary } from "./book-options.js";
-import { sitePage, siteModel, SITE_PAGES, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, adSource, plotNo } from "./site.js";
+import { sitePage, siteModel, isPlace, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, findPlot, adSource, plotNo } from "./site.js";
+import { planPicture } from "./plan.js";
 
 let T = null; // the sales system: loaded when a team member signs in
 const A = new Proxy({}, { get: (_, k) => T.actions[k] }); // its actions: A.setPrice(...), A.saveClient(...)
@@ -20,7 +21,6 @@ hooks.focusPlot = focusPlot;
 hooks.render = render;
 hooks.refresh = () => refresh(S.me ? TABLES : ["site_settings", "leads"]);
 hooks.mapClose = () => closeMap();
-hooks.siteClick = (id) => { if (id) siteFocus(id); else { S.sitePlot = null; render(); } }; // a tap on a plot zooms in close and opens its card
 
 // ---------------------------------------------------------------- data
 const norm = {
@@ -181,8 +181,8 @@ function route() {
     if (S.me) { S.area = "app"; setHash(""); fromHash(); return; }
     S.area = "site"; S.sitePage = "account"; setHash("account"); return;
   }
-  if (SITE_PAGES.includes(h)) { S.area = "site"; S.sitePage = sitePageFor(h); return; }
-  if (!S.me) { S.area = "site"; if (!SITE_PAGES.includes(S.sitePage)) S.sitePage = "home"; if (h && !SITE_PAGES.includes(h)) S.sitePage = "home"; return; }
+  if (isPlace(h)) { S.area = "site"; S.sitePage = sitePageFor(h); return; }
+  if (!S.me) { S.area = "site"; if (!isPlace(S.sitePage)) S.sitePage = "home"; if (h && !isPlace(h)) S.sitePage = "home"; return; }
   S.area = "app";
   fromHash();
 }
@@ -307,12 +307,12 @@ function setTab(t) {
 window.addEventListener("hashchange", () => {
   if (S._hashLock) { S._hashLock = false; return; }
   const h = location.hash.slice(1);
-  if (SITE_PAGES.includes(h) || !S.me) {
+  if (isPlace(h) || !S.me) {
     const here = S.area === "site" && isHome();
     if (S.mapOpen) leaveMap(); // a link from the plan (for example "Book a call") leaves it
-    S.area = "site"; S.sitePage = SITE_PAGES.includes(h) ? sitePageFor(h) : "home"; S.ui = {};
+    S.area = "site"; S.sitePage = isPlace(h) ? sitePageFor(h) : "home"; S.ui = {};
     render();
-    if (isHome()) { if (h || !here) toSection(SITE_PAGES.includes(h) || !here ? h : "home"); } else window.scrollTo(0, 0); // Back to an address without a section: the browser keeps the place itself
+    if (isHome()) { if (h || !here) toSection(isPlace(h) || !here ? h : "home"); } else window.scrollTo(0, 0); // Back to an address without a section: the browser keeps the place itself
     return;
   }
   S.area = "app"; fromHash();
@@ -476,15 +476,15 @@ document.addEventListener("submit", async (e) => {
   switch (f.id) {
     case "searchForm": {
       const b = val("qb"), n = val("q").replace(/[^0-9]/g, "");
+      if (S.area === "site") return findPlot(b, parseInt(n, 10) || 0);
       S.findBlock = b;
-      if (!n) return S.area === "site" ? siteZoomBlock(b) : toast("Type a plot number");
+      if (!n) return toast("Type a plot number");
       const v = b + "-" + parseInt(n, 10);
       if (!G.geo.plots[v]) return toast("No plot " + v + " on the map. Check the number.", "err");
       clearDraft("q");
       if (matchMedia("(pointer:fine)").matches) S._focusFind = true;
       else if (document.activeElement) document.activeElement.blur(); // phone: close the keyboard so the map shows
       blinkPlot(v);
-      if (S.area === "site") return siteFocus(v);
       return focusPlot(v);
     }
     case "enquiryForm": {
@@ -614,7 +614,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 // ---------------------------------------------------------------- start
 (async function boot() {
-  { const h = decodeURIComponent(location.hash.slice(1)); if (SITE_PAGES.includes(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
+  { const h = decodeURIComponent(location.hash.slice(1)); if (isPlace(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
   render();
   if (homeFirst() && location.hash) { const h = sectionOf(location.hash.slice(1)); toSection(h); if (!/^plan/.test(h)) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
   const conn = createApi().then((a) => { S.api = a; S.mode = a.mode; apiReady(); }); conn.catch(() => {}); // the booking form works without the plan
@@ -624,6 +624,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
     G.world = [0, 0, G.raw.w, G.raw.h];
     G.geo = buildGeo(G.raw, {});
     geoReady(); planReady();
+    if (homeFirst()) setTimeout(planPicture, 2500); // the small picture of the whole plan, in a quiet moment
   } catch (e) {
     S.bootErr = "The layout plan did not load. Reload the page to try again.";
     adSource(); return render();

@@ -1,0 +1,208 @@
+// The numbered plan over the home page: its pictures, its numbers and every movement of the view.
+// From back to front:
+//   .under   the whole plan as one small picture. It is always there, so no place is ever empty while the view moves.
+//   .sheet   a sharp drawing of one view (SVG): the parts of the big picture that it needs, the plots and their numbers. While the view
+//            moves it only slides and grows (work for the graphics card). At rest a new sheet comes in softly over the old one.
+//   .spot    the plot that the visitor looks for: a point from the first moment of the flight, then a ring around the red plot.
+// A view is a rectangle [x, y, w, h] in plan units with the shape of the window. The camera of the live land can hold the plan too
+// (follow): then the plan lies on the land at its true place, until the camera looks straight down (src/land.js, "sheet").
+// The plan is always FGEHA's official drawing. It shows no stock: only plots, numbers and the plot that is open.
+import { G, esc, ptsStr, sizeLabel } from "./core.js";
+import { ACTIVE } from "./geo.js";
+
+const { min, max, abs, hypot, log, exp, sqrt, cosh, sinh, tanh, round } = Math;
+const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches, saver = () => !!(navigator.connection && navigator.connection.saveData);
+const glide = (q) => { const t = q ** 0.72; return t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2; };   // it answers at once and arrives softly
+
+// ---------------------------------------------------------------- the pictures (tools/plan/cut.py): one small whole plan, and the big one in 4 x 4 parts
+const PX = 4367, PY = 3575, N = 4, EDGE = 2, V = typeof __PLAN_V__ === "string" ? "?v=" + __PLAN_V__ : "";
+const url = (f) => `plan/${f}.webp${V}`, got = new Map();
+function load(f) { // loaded and unpacked. It never fails: without a picture the lines and the numbers of the plan still show
+  if (!got.has(f)) { const i = new Image(); i.src = url(f); got.set(f, i.decode().then(() => i, () => { got.delete(f); return null; })); }
+  return got.get(f);
+}
+export const planPicture = () => { if (!saver()) load("whole"); };                   // early, in a quiet moment: then the plan is there when somebody opens it
+const within = (ms, p) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
+// ---------------------------------------------------------------- the views
+const W = () => G.world[2], H = () => G.world[3];
+const TEXT = 4.45;                                                                    // the usual height of a plot number, in plan units
+const fontOf = (p) => clamp(p.sh * 0.5, 1.4, max(1.4, p.ph * 0.3));
+const outlines = {}, outline = (b) => (outlines[b] = outlines[b] || G.geo.blocks[b].hull.map((h) => ptsStr(h)));
+const extents = {};
+function extent(b) { // all plots of a block (not its parks and empty land)
+  if (extents[b]) return extents[b];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of G.geo.blocks[b].plots) for (const [x, y] of p.pts) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }
+  return (extents[b] = [x0, y0, x1, y1]);
+}
+// the smoothest way between two views (van Wijk and Nuij): for a far goal it flies up a little, so the eye keeps the place
+function way(a, b) {
+  const k = 1.3, c = (v) => [v[0] + v[2] / 2, v[1] + v[3] / 2], [ax, ay] = c(a), [bx, by] = c(b), d = hypot(bx - ax, by - ay), w0 = a[2], w1 = b[2], shape = (x, y, w) => [x - w / 2, y - (w * a[3]) / a[2] / 2, w, (w * a[3]) / a[2]];
+  if (d < 1e-3 * min(w0, w1)) { const r = log(w1 / w0); return { len: abs(r) / k, at: (t) => shape(ax + (bx - ax) * t, ay + (by - ay) * t, w0 * exp(r * t)) }; }
+  const f = (w, q) => (w1 * w1 - w0 * w0 + q * k ** 4 * d * d) / (2 * w * k * k * d), r0 = ((b0) => log(sqrt(b0 * b0 + 1) - b0))(f(w0, 1)), r1 = ((b1) => log(sqrt(b1 * b1 + 1) - b1))(f(w1, -1)), S = (r1 - r0) / k;
+  return { len: S, at: (t) => { const s = t * S, u = (w0 / (k * k * d)) * (cosh(r0) * tanh(k * s + r0) - sinh(r0)); return shape(ax + (bx - ax) * u, ay + (by - ay) * u, (w0 * cosh(r0)) / cosh(k * s + r0)); } };
+}
+
+// ---------------------------------------------------------------- the plan in its window
+// box: the element for the pictures. Around it, in the same layer: .spot, .mini, .tip. o: onPlot(id | null), onBlock(b), onView(b | null, far)
+export function makePlan(layer, o) {
+  const box = layer.querySelector(".planmap"), spot = layer.querySelector(".spot"), mini = layer.querySelector(".mini"), tip = layer.querySelector(".tip");
+  const UW = 640, UH = (UW * PY) / PX, phone = () => innerWidth <= 760;
+  let ww = layer.clientWidth || innerWidth, wh = layer.clientHeight || innerHeight, view = null, cur = null, sheets = [], picked = null, goal = null, run = 0, raf = 0, resting = 0, drawn = 0, live = false, dead = false, ended = null;
+  const under = document.createElement("div"); under.className = "under"; under.style.cssText = `width:${UW}px;height:${UH}px`; box.prepend(under);
+  load("whole").then((i) => { if (i && !dead) { const c = i.cloneNode(); c.alt = ""; under.append(c); } });
+
+  // ---- places on the screen: 3 x 3 matrices, plan units -> window (column by column)
+  const flat = (v) => { const k = ww / v[2]; return [k, 0, 0, 0, k, 0, -v[0] * k, -v[1] * k, 1]; };
+  const css = (m, x, y, ux, uy) => { // for an element whose first dot is the plan point (x, y) and whose dots are ux by uy plan units
+    const w = m[2] * x + m[5] * y + m[8], n = (q) => +(q / w).toPrecision(9), e = n(m[0] * x + m[3] * y + m[6]), f = n(m[1] * x + m[4] * y + m[7]);
+    if (abs(m[2]) + abs(m[5]) < 1e-9 * abs(w)) return `matrix(${n(m[0] * ux)},${n(m[1] * ux)},${n(m[3] * uy)},${n(m[4] * uy)},${e},${f})`;
+    return `matrix3d(${n(m[0] * ux)},${n(m[1] * ux)},0,${n(m[2] * ux)},${n(m[3] * uy)},${n(m[4] * uy)},0,${n(m[5] * uy)},0,0,1,0,${e},${f},0,1)`;
+  };
+  const put = (m, x, y) => { const w = m[2] * x + m[5] * y + m[8]; return w > 0 ? [(m[0] * x + m[3] * y + m[6]) / w, (m[1] * x + m[4] * y + m[7]) / w] : null; };
+  const size = (m, x, y) => { const a = put(m, x - 0.5, y), b = put(m, x + 0.5, y); return a && b ? hypot(b[0] - a[0], b[1] - a[1]) : 0; };      // window dots for one plan unit, at a place
+
+  function place() { // everything goes to its place for the matrix of this moment
+    under.style.transform = css(cur, 0, 0, W() / UW, H() / UH);
+    for (const s of sheets) { s.el.style.transform = css(cur, s.v[0], s.v[1], s.v[2] / s.w, s.v[3] / s.h); s.el.style.opacity = s.on; }
+    if (goal) { const p = G.geo.plots[goal], q = put(cur, p.cx, p.cy), out = !q || q[0] < -40 || q[1] < -40 || q[0] > ww + 40 || q[1] > wh + 40; spot.hidden = out; if (!out) { spot.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; spot.classList.toggle("in", size(cur, p.cx, p.cy) * p.sh > 15); } }
+    if (live && view) { const r = mini.querySelector("rect"), x0 = clamp(view[0], 0, W()), y0 = clamp(view[1], 0, H()); for (const [k, v] of [["x", x0], ["y", y0], ["width", max(24, clamp(view[0] + view[2], 0, W()) - x0)], ["height", max(24, clamp(view[1] + view[3], 0, H()) - y0)]]) r.setAttribute(k, v.toFixed(0)); }
+  }
+
+  // ---- one sharp drawing
+  const isFar = (v) => TEXT * (ww / v[2]) < 6.4 || (min(v[2], W()) * min(v[3], H())) / (W() * H()) > 0.55;                                // too far out to read a plot number: then only the blocks answer a tap
+  const parts = (v) => { const a = W() / PX, b = H() / PY, l = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = max(0, round((PX * i) / N) - EDGE) * a, y0 = max(0, round((PY * j) / N) - EDGE) * b, x1 = min(PX, round((PX * (i + 1)) / N) + EDGE) * a, y1 = min(PY, round((PY * (j + 1)) / N) + EDGE) * b; if (x1 > v[0] && y1 > v[1] && x0 < v[0] + v[2] && y0 < v[1] + v[3]) l.push([`${j}${i}`, x0, y0, x1 - x0, y1 - y0]); } return l; };
+  const number = (p, on) => `<text class="pn${on ? " on" : ""}" x="${p.cx.toFixed(1)}" y="${p.cy.toFixed(1)}" font-size="${(on ? min(max(1.4, p.sh * 0.62), max(1.4, p.ph * 0.3)) : fontOf(p)).toFixed(2)}" dominant-baseline="central" text-anchor="middle">${p.num != null ? p.num : "?"}</text>`;
+  const pickHTML = () => { const p = picked && G.geo.plots[picked]; return p ? `<polygon class="p sel" data-p="${p.id}" points="${ptsStr(p.pts)}"/>${number(p, true)}` : ""; };
+  function sheet(at) { // it reaches a little over the edges of the window, so a small movement shows no empty strip
+    const k = ww / at[2], far = isFar(at), M = far ? 0 : phone() ? 0.2 : 0.11, v = [at[0] - at[2] * M, at[1] - at[3] * M, at[2] * (1 + 2 * M), at[3] * (1 + 2 * M)], w = ww * (1 + 2 * M), h = wh * (1 + 2 * M);
+    const need = k * min(3, devicePixelRatio || 1) > 1.05 ? parts(v) : [], el = document.createElement("div");
+    let s = need.map(([f, x, y, w, h]) => `<image href="${url(f)}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none"/>`).join(""), lab = "", line = "";
+    for (const b in G.geo.blocks) for (const h of outline(b)) s += `<polygon class="bcard hit" data-b="${b}" points="${h}"/>`;
+    if (!far) {
+      const [x0, y0] = v, x1 = v[0] + v[2], y1 = v[1] + v[3];
+      for (const b in G.geo.blocks) for (const p of G.geo.blocks[b].plots) if (p.cx > x0 && p.cx < x1 && p.cy > y0 && p.cy < y1) {
+        const at = ptsStr(p.pts); line += `M${at}Z`; s += `<polygon class="p${p.num == null ? " unread" : ""}" data-p="${p.id}" points="${at}"/>`; if (p.num != null) lab += number(p, false);
+      }
+    } else if (k < 0.35) for (const b in G.geo.blocks) { const [x, y] = G.geo.blocks[b].label, r = 13.5 / k; lab += `<circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" x="${x}" y="${y}" font-size="${(17 / k).toFixed(1)}" dominant-baseline="central" text-anchor="middle">${b}</text>`; }
+    el.className = "sheet"; el.style.cssText = `width:${w}px;height:${h}px;opacity:0`;
+    el.innerHTML = `<svg role="img" aria-label="The official layout plan of DHA Margalla Orchard with the plot numbers" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="labels">${lab}</g><g class="pick">${pickHTML()}</g></svg>`;
+    for (const q of sheets) { const g = q.el.firstElementChild; g.removeAttribute("role"); g.setAttribute("aria-hidden", "true"); }
+    box.append(el); drawn = performance.now(); const n = { el, at: at.slice(), v, w, h, ww, wh, on: 0, far, ready: within(700, Promise.all(need.map(([f]) => load(f)))) }; sheets.push(n); return n;
+  }
+  const only = (n) => { for (const s of sheets) if (s !== n) s.el.remove(); sheets = [n]; n.on = 1; };
+  const told = { b: undefined, far: undefined };
+  function tell() { // which block is the visitor looking at?
+    const c = [view[0] + view[2] / 2, view[1] + view[3] / 2], far = isFar(view); let b = picked ? G.geo.plots[picked].block : null, best = 1e9;
+    if (!far && !b) for (const k in G.geo.blocks) for (const p of G.geo.blocks[k].plots) { const d = (p.cx - c[0]) ** 2 + (p.cy - c[1]) ** 2; if (d < best) { best = d; b = k; } }
+    if (far) b = null; if (b === told.b && far === told.far) return; told.b = b; told.far = far; layer.classList.toggle("whole", far);
+    mini.querySelectorAll("polygon").forEach((e) => e.classList.toggle("on", e.dataset.m === b)); o.onView && o.onView(b, far);
+  }
+  // the view rests: a sharp drawing comes in over the moved one
+  async function rest() {
+    clearTimeout(resting); const top = sheets[sheets.length - 1]; if (dead || (top && top.at.every((q, i) => abs(q - view[i]) < 1e-6) && top.ww === ww && top.wh === wh)) return;
+    const my = run, n = sheet(view); place(); await n.ready; if (dead || !sheets.includes(n)) return;
+    n.el.classList.add("soft"); void n.el.offsetWidth; n.on = 1; n.el.style.opacity = 1; tell(); await new Promise((r) => setTimeout(r, 170)); n.el.classList.remove("soft"); if (my === run && sheets.includes(n)) only(n);
+  }
+  const restSoon = (ms) => { clearTimeout(resting); resting = setTimeout(rest, ms); };
+
+  // ---- the views that the page asks for
+  const bars = () => { const b = layer.querySelector(".xbar"), n = layer.querySelector(".xblocks"); return [b ? b.offsetHeight : 0, phone() && n ? n.offsetHeight : 0]; };
+  const around = (cx, cy, k, top, foot) => [cx - ww / (2 * k), cy - (top + (wh - top - foot) / 2) / k, ww / k, wh / k];                      // the point (cx, cy) in the middle of the free part of the window
+  function whole() { const [t, f] = bars(), k = min(ww / (W() * 1.04), (wh - t - f) / (H() * 1.04)); return around(W() / 2, H() / 2, k, t, f); }
+  // a block: all its plots, unless their numbers would be too small to read; then the part around the point `at`
+  function blockView(b, at) {
+    const [t, f] = bars(), [x0, y0, x1, y1] = extent(b), bw = x1 - x0, bh = y1 - y0, fh = wh - t - f, pad = max(bw, bh) * 0.06, k = max(min(ww / (bw + 2 * pad), fh / (bh + 2 * pad)), (phone() ? 11.5 : 10) / TEXT), ex = ww / (2 * k), ey = fh / (2 * k);
+    let [cx, cy] = at || [(x0 + x1) / 2, (y0 + y1) / 2]; cx = bw > 2 * ex ? clamp(cx, x0 + ex, x1 - ex) : (x0 + x1) / 2; cy = bh > 2 * ey ? clamp(cy, y0 + ey, y1 - ey) : (y0 + y1) / 2;
+    if (!at) { let best = 1e9, q = null; for (const p of G.geo.blocks[b].plots) { const d = (p.cx - cx) ** 2 + (p.cy - cy) ** 2; if (d < best) { best = d; q = p; } } if (q && best > (0.4 * min(ex, ey)) ** 2) [cx, cy] = [q.cx, q.cy]; }     // never an empty middle
+    return around(cx, cy, k, t, f);
+  }
+  // a plot: the plot, its street and its neighbours; the plot stands in the middle of the part above its card
+  function plotView(id, card = 0) { const p = G.geo.plots[id], [t] = bars(), k = clamp((phone() ? 27 : 31) / fontOf(p) / 1.15, phone() ? 4 : 4.6, phone() ? 5.4 : 6.2); return around(p.cx, p.cy, k, t, phone() ? card : 0); }
+  const shaped = (v) => { const k = min(ww / v[2], wh / v[3]), w = ww / k, h = wh / k; return [v[0] + v[2] / 2 - w / 2, v[1] + v[3] / 2 - h / 2, w, h]; };
+  function inside(v) { // not farther out than the whole plan, not closer than one plot, and never off the plan
+    const most = whole()[2] * 1.25, w = clamp(v[2], phone() ? 30 : 60, most), h = (w * wh) / ww, cx = clamp(v[0] + v[2] / 2, 0, W()), cy = clamp(v[1] + v[3] / 2, 0, H()); return [cx - w / 2, cy - h / 2, w, h];
+  }
+
+  // ---- movements
+  const stop = () => { run++; cancelAnimationFrame(raf); if (ended) { const e = ended; ended = null; e(false); } };
+  function go(to, ms) { // a soft flight to another view. The drawing of the goal is there from the start and comes in as soon as its numbers can be read
+    stop(); clearTimeout(resting); tip.hidden = true; to = shaped(to); const from = view, path = way(from, to), T = ms == null ? clamp(260 + 210 * path.len, 340, 1150) : ms, my = run;
+    if (calm() || T < 17 || path.len < 1e-3) { view = to; cur = flat(view); const n = sheet(view); place(); only(n); n.el.style.opacity = 1; tell(); return Promise.resolve(true); }
+    const n = sheet(to), t0 = performance.now(); place();
+    return new Promise((ok) => {
+      ended = ok; const step = (now) => {
+        if (my !== run || dead) return; const t = clamp((now - t0) / T), e = glide(t); view = t < 1 ? path.at(e) : to; cur = flat(view); n.on = t < 1 ? min(smooth(0.5, 0.92, to[2] / view[2]), smooth(0.08, 0.5, t)) : 1; place();
+        if (t < 1) raf = requestAnimationFrame(step); else { only(n); place(); tell(); ended = null; ok(true); }
+      }; raf = requestAnimationFrame(step);
+    });
+  }
+  function hand(v) { // a finger, the wheel or a button moves the plan. Where the drawing ends, the next one comes on the way
+    view = inside(v); cur = flat(view); place(); const t = sheets[sheets.length - 1], bare = !t || view[0] < t.v[0] || view[1] < t.v[1] || view[0] + view[2] > t.v[0] + t.v[2] || view[1] + view[3] > t.v[1] + t.v[3];
+    if (bare && performance.now() - drawn > 260) rest();
+  }
+
+  const api = {
+    get view() { return view.slice(); }, get moving() { return !!ended; }, whole, blockView, plotView, go,
+    set(v) { view = shaped(v); cur = flat(view); const n = sheet(view); if (sheets.length > 1) only(n); n.on = 1; place(); return n.ready; },
+    follow(m, a) { // the camera of the live land holds the plan: m = its matrix, a = how much of the plan shows
+      cur = m; box.style.opacity = a; const n = sheets[sheets.length - 1]; if (n) { const c = [n.v[0] + n.v[2] / 2, n.v[1] + n.v[3] / 2]; n.on = smooth(0.4, 0.85, size(m, c[0], c[1]) * (n.at[2] / ww)); } place();
+    },
+    land() { cur = flat(view); box.style.opacity = ""; for (const s of sheets) s.on = 1; live = true; place(); tell(); },                           // the flight is over: the plan stands still and answers
+    aim(id) { goal = id; spot.classList.remove("found"); if (!id) spot.hidden = true; else { spot.querySelector("b").textContent = G.geo.plots[id].num == null ? "" : id; if (cur) place(); } },  // the point that shows where the plot is
+    found() { if (goal && !calm()) { spot.classList.add("found"); } },
+    pick(id) { if (id === picked) return; picked = id; for (const s of sheets) s.el.querySelector(".pick").innerHTML = pickHTML(); if (!id) api.aim(null); if (live) tell(); },
+    resize() { // the window has a new shape: the same middle, the same scale
+      const w = layer.clientWidth, h = layer.clientHeight; if (!w || !h || (w === ww && h === wh) || !view) { if (w && h) { ww = w; wh = h; } return; }
+      const k = ww / view[2], c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; ww = w; wh = h; view = [c[0] - w / (2 * k), c[1] - h / (2 * k), w / k, h / k]; if (!live) return; stop(); cur = flat(view); place(); restSoon(120);
+    },
+    dispose() { dead = true; stop(); clearTimeout(resting); if (ro) ro.disconnect(); },
+  };
+  const ro = new ResizeObserver(() => { if (o.onSize) o.onSize(); else api.resize(); }); ro.observe(layer);
+  box.__map = { animateTo: (v, ms) => go(shaped(v), ms) };                               // for the tests
+
+  // ---------------------------------------------------------------- finger, mouse, wheel, buttons
+  const at = (x, y) => { const r = layer.getBoundingClientRect(), k = view[2] / ww; return [view[0] + (x - r.left) * k, view[1] + (y - r.top) * k]; };
+  const zoomed = (v, f, x, y) => { const [px, py] = at(x, y), w = clamp(v[2] * f, 1, 1e5), k = w / v[2]; return [px - (px - v[0]) * k, py - (py - v[1]) * k, w, v[3] * k]; };
+  const centre = () => { const r = layer.getBoundingClientRect(), [t, f] = bars(); return [r.left + ww / 2, r.top + t + (wh - t - f) / 2]; };
+  layer.querySelector(".zoom").addEventListener("click", (e) => { const z = e.target.closest("[data-z]"); if (!z || !live) return; go(z.dataset.z === "fit" ? whole() : inside(zoomed(view, z.dataset.z === "in" ? 0.56 : 1.8, ...centre())), 300); });
+  mini.addEventListener("click", () => { if (live) go(whole()); });
+  box.addEventListener("wheel", (e) => { e.preventDefault(); if (!live) return; stop(); hand(zoomed(view, exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -160, 160) * (e.ctrlKey ? 0.008 : 0.0019)), e.clientX, e.clientY)); restSoon(150); }, { passive: false });
+  const fingers = new Map(); let grab = null, moved = false, trail = [];
+  const mid = () => { const a = [...fingers.values()]; return a.length > 1 ? [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2, hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])] : [...a[0], 0]; };
+  const hold = () => { const [x, y, d] = mid(); grab = { v: view.slice(), p: at(x, y), d }; };
+  box.addEventListener("pointerdown", (e) => {
+    if (!live || (e.pointerType === "mouse" && e.button)) return; stop(); clearTimeout(resting); view = inside(view); cur = flat(view); if (!fingers.size) { moved = false; trail = []; } fingers.set(e.pointerId, [e.clientX, e.clientY]); box.setPointerCapture(e.pointerId); if (fingers.size > 1) moved = true; hold(); grab.x = e.clientX; grab.y = e.clientY;
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!fingers.has(e.pointerId)) { if (e.pointerType === "mouse" && live) point(e); return; }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]); if (!moved && hypot(e.clientX - grab.x, e.clientY - grab.y) < (e.pointerType === "mouse" ? 4 : 9)) return; if (!moved) { moved = true; hold(); layer.classList.add("drag"); tip.hidden = true; }
+    const [x, y, d] = mid(), r = layer.getBoundingClientRect(), w = clamp(grab.d && d ? (grab.v[2] * grab.d) / d : grab.v[2], 20, 1e5), k = w / ww; hand([grab.p[0] - (x - r.left) * k, grab.p[1] - (y - r.top) * k, w, wh * k]);
+    if (fingers.size > 1 && inside([0, 0, w, wh * k])[2] !== w) hold();                  // at the limit of the zoom the fingers take a new hold
+    trail.push([e.timeStamp, x, y]); if (trail.length > 6) trail.shift();
+  });
+  const up = (e) => {
+    if (!fingers.delete(e.pointerId)) return; if (fingers.size) return hold(); layer.classList.remove("drag");
+    if (!moved) { if (e.type === "pointerup") tap(e); if (!ended) restSoon(60); return; }
+    const a = trail[0], b = trail[trail.length - 1], dt = a && b ? b[0] - a[0] : 0, my = run; let vx = dt > 8 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / dt : 0, vy = dt > 8 && e.timeStamp - b[0] < 60 ? (b[2] - a[2]) / dt : 0;  // dots in a millisecond
+    if (calm() || hypot(vx, vy) < 0.25) return restSoon(40);
+    let t = performance.now(); const slide = (now) => { if (my !== run || dead || fingers.size) return; const g = min(50, now - t), k = view[2] / ww; t = now; hand([view[0] - vx * g * k, view[1] - vy * g * k, view[2], view[3]]); const s = exp(-g / 210); vx *= s; vy *= s; if (hypot(vx, vy) > 0.03) raf = requestAnimationFrame(slide); else restSoon(20); }; raf = requestAnimationFrame(slide); // the plan runs on a little and comes to rest
+  };
+  box.addEventListener("pointerup", up); box.addEventListener("pointercancel", up); box.addEventListener("pointerleave", () => { tip.hidden = true; });
+  function below(e) { const el = document.elementFromPoint(e.clientX, e.clientY), d = (el && box.contains(el) && el.dataset) || {}, p = d.p || null; return { p, b: p ? G.geo.plots[p].block : d.b || null }; }
+  function tap(e) { const { p, b } = below(e); if (p) o.onPlot(p); else if (b && isFar(view)) o.onBlock(b, at(e.clientX, e.clientY)); else o.onPlot(null); }  // far out a tap goes to the block, close in it opens the plot; a tap beside the plots closes the card
+  let last = null, asked = 0;
+  function point(e) {
+    last = e; if (asked) return; asked = requestAnimationFrame(() => {
+      asked = 0; if (dead || layer.classList.contains("drag")) return; const { p, b } = below(last); box.style.cursor = p || (b && isFar(view)) ? "pointer" : "";
+      const q = p && G.geo.plots[p], t = q ? `<b>${q.num == null ? "Number not clear" : "Plot " + esc(p)}</b><span>${sizeLabel(q.size)}</span>` : b && isFar(view) ? `<b>Block ${b}</b><span>${G.geo.blocks[b].plots.length.toLocaleString("en-US")} plots</span>` : "";
+      if (tip.innerHTML !== t) tip.innerHTML = t; tip.hidden = !t;
+    });
+  }
+  return api;
+}
+
+// the small picture of all blocks in the corner: where in the scheme is this?
+export const miniHTML = () => `<svg viewBox="0 0 ${W().toFixed(0)} ${H().toFixed(0)}" aria-hidden="true">${ACTIVE.map((b) => outline(b).map((h) => `<polygon data-m="${b}" points="${h}"/>`).join("")).join("")}<rect x="0" y="0" width="10" height="10"/></svg>`;

@@ -89,6 +89,7 @@ uniform sampler2D tCore, tNear, tFar, tMask; uniform vec3 uCam, uCA, uCB;
 uniform vec4 uRc, uRn, uRf, uPlan; uniform vec3 uHave; uniform float uGain;       // base pictures: x0, z0, 1/width, 1/height; how far they are loaded
 uniform float uFocal;                                                             // dots of a depth map for one unit at distance 1
 uniform vec3 uF0, uF1, uF2; uniform vec2 uFocus;                                  // strength of the focus per block; sum, how dark the rest gets
+uniform vec4 uMist;                                                               // on the way to the plan: mist closes around the scheme (colour, how far the flight is)
 #ifdef HOUSE
 in vec2 vW; flat in vec4 vH;
 #endif
@@ -127,7 +128,7 @@ vec4 take(sampler2D T, sampler2D D, mat4 M, vec3 C, vec3 K, float way0, float su
   vec4 c = vec4(textureGrad(T, at, dFdx(k.uv), dFdy(k.uv)).rgb, k.in_);
   vec2 z = vec2(textureSize(T, 0)); sharp = sharpness(dFdx(k.uv) * z, dFdy(k.uv) * z);
   float b = (M * vec4(vP, 1.)).z / k.w * .5 + .5; vec3 p = vec3(k.uv.x, 1. - k.uv.y, b);
-  float trust = smoothstep(.06, .22, sharp / K.x) * smoothstep(.35, .75, sharp / max(min(other, 1.), .01));
+  float trust = uMist.a > 0. ? smoothstep(.12, .4, sharp / K.x) : smoothstep(.06, .22, sharp / K.x) * smoothstep(.35, .75, sharp / max(min(other, 1.), .01));   // on the way to the plan the whole still gives way at the same time: the edge of the sharp ground picture does not show
   trust = seen(D, p, dFdx(p), dFdy(p), k.w) * max(trust, smoothstep(7., 11., k.w) * smoothstep(.26, .38, vP.y) * smoothstep(.004, .03, 1. - normalize(vN).y)); // the top of a far hill, seen flat: stretched forest is better than the bright ground picture
   trust *= 1. - smoothstep(2., 3., k.w) * (1. - smoothstep(.10, .17, distance(vP.xz, vec2(-3.862, -3.898))));      // the ground around the main gate, seen from far: trees hang over it. The ground picture shows it clean
 #ifdef HOUSE
@@ -167,11 +168,12 @@ void main() {
   if (uMix.z > 0.) { b = take(tB, dB, uMB, uCB, uKB, dusk ? vS.x : vS.z, dusk ? vF.x : vF.z, other, sb, kb, lb); b.a *= uMix.z; if (dusk) { nb = b; b.a = 0.; } }
   vec2 tt = uMix.z > 0. && !dusk ? (uMix.y > 0. ? turnOver(uMix.x, sa, sb) : vec2(1.)) : vec2(0.); float t = tt.x, r = (1. - a.a) * (1. - b.a);
   vec3 c = a.rgb * a.a * ((1. - t) + t * (1. - b.a)) + b.rgb * b.a * (t + (1. - t) * (1. - a.a)) + (lb - la) * (tt.y - tt.x) * a.a * b.a;
+  float lost = 0.;                                                                // no still saw this place and no ground picture shows it (yet)
   if (r > .003) {
 #ifdef HOUSE
     if (vH.z > .5) { gc = vec4(.0010, 0., 0., .0010); gn = gc * .42; }             // a wall: the mean colour of its roof
 #endif
-    vec4 g0 = base(bp, gc, gn, vN, vP.y, flat_); vec3 l = toLight(g0.rgb); float s = sunlit(l), ob = 1. - .6 * smoothstep(.4, 1., vUp);
+    vec4 g0 = base(bp, gc, gn, vN, vP.y, flat_); lost = r * (1. - (1. - (1. - uHave.x * smoothstep(0., .2, .5 - max(e1.x, e1.y))) * (1. - uHave.y * smoothstep(0., .1, .5 - max(e2.x, e2.y))))); vec3 l = toLight(g0.rgb); float s = sunlit(l), ob = 1. - .6 * smoothstep(.4, 1., vUp);
 #ifdef HOUSE
     if (vH.w > 8.) l = vec3(.42, .46, .52) + vec3(3.4, 2.5, 1.5) * max(dot(vN, vec3(.2637, .225, -.938)), 0.);       // the gate: light concrete
     else if (vH.z > .5) {
@@ -198,6 +200,10 @@ void main() {
     vec2 p = (vP.xz - uPlan.xy) * uPlan.zw; float m = 0.;
     if (min(p.x, p.y) > 0. && max(p.x, p.y) < 1.) { p.y = clamp(p.y, .002, .998) / 3.; m = dot(textureLod(tMask, p, 0.).rgb, uF0) + dot(textureLod(tMask, p + vec2(0., 1. / 3.), 0.).rgb, uF1) + dot(textureLod(tMask, p + vec2(0., 2. / 3.), 0.).rgb, uF2); }
     c *= 1. - uFocus.y * max(uFocus.x - m, 0.) * exp(-.22 * vS.x);
+  }
+  if (uMist.a > 0.) {                                                             // the ground pictures far from the scheme are dark: from above nobody sees them
+    float all = smoothstep(.08, .46, uMist.a); vec3 air = uMix.w > 0. ? uMist.rgb : mix(min(toShow(vAir), uMist.rgb), uMist.rgb, all);
+    c = mix(c, air, max(all * smoothstep(.5, 3.6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.))), lost * smoothstep(0., .03, uMist.a)));
   }
   o = vec4(c, 1.);
 #ifdef SHOW
@@ -246,7 +252,7 @@ void main() {
 
 // ---- the headline: a picture that stands in the sky, behind the hills
 export const signVS = VERSION + PRECISION + "uniform vec4 uR; out vec2 vT; void main() { vT = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(mix(uR.xy, uR.zw, vT), .9999999, 1.); }";
-export const signFS = VERSION + PRECISION + "in vec2 vT; out vec4 o; uniform sampler2D tS; void main() { o = texture(tS, vT); }";
+export const signFS = VERSION + PRECISION + "in vec2 vT; out vec4 o; uniform sampler2D tS; uniform float uOn; void main() { o = texture(tS, vT) * uOn; }";
 
 // ---- thin lines. Width in CSS pixels; a line far away gets paler, not thinner than a pixel, so it does not flicker
 const LINE = `

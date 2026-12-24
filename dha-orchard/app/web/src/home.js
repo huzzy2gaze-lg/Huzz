@@ -238,12 +238,13 @@ function attach() {
 }
 const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 500));
 function turned() { // the phone was turned: the other set of pictures
-  if (!H || !L || H.typing || H.m.set === landSet || document.body.classList.contains("mapopen")) return;
+  if (!H || !L || H.typing || H.m.set === landSet || document.body.classList.contains("mapmode")) return;
   L.dispose(); L = null; canvas.remove(); canvas = null; starting = null;
   H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); startLand();
 }
 function lost(e) {
-  dead = true; if (e && e.message === "too slow") try { sessionStorage.setItem("wh_still", "1"); } catch {} // the next page load starts with the still pictures try { if (L) L.dispose(); } catch (e) {} L = null; if (canvas) canvas.remove(); canvas = null;
+  dead = true; if (e && e.message === "too slow") try { sessionStorage.setItem("wh_still", "1"); } catch {} // the next page load starts with the still pictures
+  try { if (L) L.dispose(); } catch {} L = null; if (canvas) canvas.remove(); canvas = null; flight = null;
   if (H) { H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); }
 }
 export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
@@ -313,6 +314,7 @@ function names(s) {
 }
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
+  if (flight && L) return flight(L.sheet(), L.flown);
   const W = H.m.sw, B = H.m.sh, p = H.s.p || 0, rest = Math.abs(p - Math.round(p)) < 0.35 && (H.live || H.pic === Math.round(p)), side = H.s.zone === 1 ? H.m.colR : 0, list = [];
   for (const t of H.tags.values()) {
     if (!t.want) continue;
@@ -548,33 +550,18 @@ export function goTo(id, byClick) {
 }
 
 // ---------------------------------------------------------------- the numbered plan: the camera flies down to it
-// A view of the plan is a rectangle in plan pixels [x, y, w, h] with the shape of the screen. The whole plan, or one
-// block: all its plots, unless their numbers would be too small to read; then the area around the tap.
-const _font = {};
-function numberSize(b) { // the usual height of a plot number, in plan pixels
-  if (_font[b]) return _font[b];
-  const fs = G.geo.blocks[b].plots.filter((p) => p.num != null).map((p) => Math.max(1.4, Math.min(p.sh * 0.5, p.ph * 0.3))).sort((a, c) => a - c);
-  return (_font[b] = fs[fs.length >> 1] || 4.45);
+// src/site.js opens and closes the plan, src/plan.js draws it. A view of the plan is a rectangle [x, y, w, h] in plan units that
+// fills the window win = [w, h]. On a phone the land is higher than the window (it also lies under the bars of the browser).
+let flight = null; // while the camera flies, each drawn frame tells the plan where it lies now
+const onStage = (v, win) => [v[0], v[1], (v[2] * H.m.sw) / win[0], (v[3] * H.m.sh) / win[1]];
+export const canFly = () => !!(H && L && H.live && !H.s.covered && !reduce());
+export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // the place of the plan under a tap on the land
+export const landSheet = () => L.sheet();
+export async function flyIn(view, win, onFrame, ms) { H.hdr.classList.remove("away"); setHover(null); L.focus(null); L.lines(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
+export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
+export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
+  if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));
+  H.s = {}; H.dirty = true; ask();
 }
-export function mapView(b, pt) {
-  const W = G.world[2], h = G.world[3], vw = innerWidth, vh = innerHeight, phone = vw <= 760, hd = document.querySelector(".hdr"), top = hd ? Math.max(0, hd.offsetHeight) : 0, eh = vh - top;
-  let cx = W / 2, cy = h / 2, s = Math.min(vw / (W * 1.04), eh / (h * 1.04));
-  if (b !== "all") {
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const p of G.geo.blocks[b].plots) for (const [x, y] of p.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const bw = x1 - x0, bh = y1 - y0, pad = Math.max(bw, bh) * 0.06, fit = Math.min(vw / (bw + 2 * pad), eh / (bh + 2 * pad)), need = (phone ? 11.5 : 10) / numberSize(b);
-    cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; s = Math.max(fit, need);
-    if (fit < need) {
-      const at = pt && L && H && H.live ? L.planAt(pt.x, pt.y) : null, ex = vw / (2 * s), ey = eh / (2 * s);
-      if (at) [cx, cy] = at;
-      cx = bw > 2 * ex ? clamp(cx, x0 + ex, x1 - ex) : (x0 + x1) / 2; cy = bh > 2 * ey ? clamp(cy, y0 + ey, y1 - ey) : (y0 + y1) / 2;
-    }
-  }
-  return [cx - vw / (2 * s), cy - top / (2 * s) - vh / (2 * s), vw / s, vh / s];
-}
-const stageOpen = () => H && L && H.live && !H.s.covered && !reduce();
-export function flyIn(vb) { if (H) { H.hdr.classList.remove("away"); } if (!stageOpen()) return Promise.resolve(false); setHover(null); L.focus(null); L.route(0, 200); L.sign(null); return L.flyTo(vb, 1000).then(() => true); }
-export function flyOut(vb) { if (!H) return Promise.resolve(); H.s = { ...H.s, act: null }; const back = stageOpen() ? L.flyBack(vb, 750) : Promise.resolve(); if (H.signed) H.signed.off = true; return back.then(() => { if (H) { H.dirty = true; ask(); } }); }
-export function mapModeOff() { if (H) { H.s = {}; H.dirty = true; ask(); } }
-export const stageAsleep = (v) => { if (L && H) { if (v) L.sleep(true); else { H.s = { ...H.s, covered: undefined }; ask(); } } };
+export const stageAsleep = (v) => { if (L && H) { if (v) L.sleep(true); else { H.s = { ...H.s, act: null, covered: undefined }; tick(); } } }; // awake again: the names, the lines and the outline of this place too
 export { f2 };

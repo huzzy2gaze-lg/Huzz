@@ -5,7 +5,7 @@ Everything stands at its real place:
   - heights: AWS open terrain tiles (dem.npz, made by ../terrain/dem step), hills 1.35 x as high as in reality
   - far colour: Copernicus Sentinel-2 L2A true colour, 10 November 2026 (TCI.tif)
   - roads, buildings, water, parks: Overture Maps / OpenStreetMap (../terrain/fetch_map.py)
-  - the scheme: the official FGEHA layout plan (public/plan-site.webp, public/plotdata.json). Nothing is moved.
+  - the scheme: the official FGEHA layout plan (tools/plan/plan-site.webp, public/plotdata.json). Nothing is moved.
 Illustration only: the trees, the paths in the parks and the heights of the houses.
 
 Scene axes (the same as the live 3D page): +x = north (nearly), -z = west, y = up, 1 unit = 337.3 m.
@@ -44,7 +44,7 @@ if want('scheme') or not os.path.exists(SCH):
     ms = nd.binary_closing(np.pad(ms, 60), iterations=22)[60:-60, 60:-60]; ms = nd.binary_fill_holes(ms)
     lab, n = nd.label(ms); ms = lab == 1 + np.argmax(nd.sum(ms, lab, range(1, n + 1))); ms = nd.binary_opening(ms, iterations=2)
     inside = np.asarray(Image.fromarray((nd.gaussian_filter(ms.astype(np.float32), 1.2) * 255).astype(np.uint8)).resize((PW, PH), Image.BICUBIC)) > 127
-    im = np.asarray(Image.open(PUB + '/plan-site.webp').convert('RGB')).astype(np.float32)
+    im = np.asarray(Image.open(PUB + '/../tools/plan/plan-site.webp').convert('RGB')).astype(np.float32)
     pm = raster([p for _, _, p in PLOTS]).astype(bool); pm = nd.binary_closing(pm, iterations=5)
     # 1 road, 2 plot, 3 park, 4 commercial, 5 other uses (apartments, amenities, grid station, graveyard)
     a = cv2.GaussianBlur(cv2.medianBlur(im.astype(np.uint8), 17).astype(np.float32), (0, 0), 2); col = (np.abs(a - (243, 245, 245)).sum(2) > 24) & ~nd.binary_dilation(pm, iterations=3)   # the median takes the street names away

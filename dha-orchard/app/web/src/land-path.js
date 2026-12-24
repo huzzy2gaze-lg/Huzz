@@ -38,10 +38,12 @@ export const lift = (c, up) => (up ? shift(c, 0, up, 0) : c);
 export function above(r, w, h, ty = 0.24) {
   return { look: [r[0], 0, r[1]], az: -PI / 2, el: -PI / 2, dist: max(r[3] / ty, r[2] / ((ty * w) / h)), ty };
 }
-// from a pose up to straight above: the camera climbs and tilts first, and turns to the plan on the way
+// from a pose to straight above: the camera tilts down first (so no far hills slide past), and turns to the plan while it goes there.
+// The goal moves evenly over the screen: the look point goes there as fast as the picture grows, not evenly over the land
 export function rise(a, b, f) {
   if (f <= 0) return a; if (f >= 1) return b;
-  return { look: lerp3(a.look, b.look, f), az: a.az + turn(a.az, b.az) * smooth(0.02, 0.98, f), el: lerp(a.el, b.el, f), dist: geo(a.dist, b.dist, f), ty: geo(a.ty, b.ty, f) };
+  const dist = geo(a.dist, b.dist, f), ty = geo(a.ty, b.ty, f), A = a.dist * a.ty, B = b.dist * b.ty, p = B < A ? 1 - ((1 - f) * dist * ty) / A : (f * dist * ty) / B;
+  return { look: lerp3(a.look, b.look, p), az: a.az + turn(a.az, b.az) * smooth(0.12, 0.9, f), el: lerp(a.el, b.el, smooth(0, 0.6, f)), dist, ty };
 }
 
 // position and axes: f forward, r right, u up

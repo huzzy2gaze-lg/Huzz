@@ -10,7 +10,7 @@ import { program, mesh, texture, picture } from "./land-gl.js";
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
 const HAZE = { "where-w": 0.72, "where-p": 0.5 };                                  // these stills were made with thinner air (land.json `haze` wins)
-const EASE = bezier(0.77, 0, 0.175, 1), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+const EASE = bezier(0.4, 0, 0.18, 1), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 
 export async function makeLand(o) {
   if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
@@ -58,7 +58,7 @@ export async function makeLand(o) {
   let jobs = 0;
   function feed() { // what comes next, best first; two at a time
     if (S.dead || !ground) return; const i = round(way.goal), near = [floor(way.goal), ceil(way.goal), i + 1, i - 1], q = (k) => stills[k] && !stills[k].state && (() => loadStill(stills[k]));
-    const list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), q(i - 1), !pics.near && (() => loadBase("near")), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
+    const list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), !pics.near && (() => loadBase("near")), q(i - 1), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
     while (jobs < 2 && list.length) { jobs++; list.shift()().finally(() => { jobs--; feed(); }); }
   }
 
@@ -81,7 +81,7 @@ export async function makeLand(o) {
     }
     if (!a.soft && !s.night) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, a.g); gl.viewport(0, 0, a.vw, a.vh); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      scene({ vp: s.m, eye: s.eye, tx: s.v.tx, ty: s.v.ty, hz: [s.haze, 0, 0], A: null, B: null, mix: [0, 0, 0, 0], flat: 0, focus: 0, gain: 1 }); const mips = (t) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }; mips(a.v);
+      scene({ vp: s.m, eye: s.eye, tx: s.v.tx, ty: s.v.ty, hz: [s.haze, 0, 0], A: null, B: null, mix: [0, 0, 0, 0], flat: 0, focus: 0, gain: 1, full: true }); const mips = (t) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }; mips(a.v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, a.e); gl.viewport(0, 0, a.vw, a.vh * 2); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(empty); P.diff.use({ tT: s.t, tV: a.v, uLod: log2(s.w / a.vw) }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST); mips(a.d); a.soft = true;
     }
     return a;
@@ -93,17 +93,17 @@ export async function makeLand(o) {
   const drawGround = () => { gl.enable(gl.CULL_FACE); gl.bindVertexArray(ground.vao); gl.drawElements(gl.TRIANGLES, ground.n, ground.type, 0); count(ground.n); };
   const drawHouses = () => { gl.enable(gl.CULL_FACE); gl.bindVertexArray(homes.vao); gl.drawElementsInstanced(gl.TRIANGLES, homes.n, homes.type, 0, houses.n); count(homes.n * houses.n); };
   const tex = (p) => (p && p.t ? p.t : blank), rect = (r) => (r ? [r[0], r[2], 1 / (r[1] - r[0]), 1 / (r[3] - r[2])] : [0, 0, 1, 1]);
-  function scene(c) { // land, houses, sky for one camera. c.A, c.B: the stills in use
-    const { A, B } = c, K = (s, hold) => (s ? [(s.w / (2 * s.v.tx)) / ((S.h * S.dpr) / (2 * s.ty)), hold, log2(s.w / s.a.vw) + 1.5] : [1, 0, 0]), F = foci.map((q) => (c.focus ? q.x : 0)), sum = min(1, F.reduce((a, b) => a + b, 0));
+  function scene(c) { // land, houses, sky for one camera. c.A, c.B: the stills in use. c.full: the ground pictures as they are at the end of their fade (the colour correction is measured once, when they arrive)
+    const { A, B } = c, shows = (k) => (c.full ? (pics[k] && pics[k].state === "ready" ? 1 : 0) : have[k].x), K = (s, hold) => (s ? [(s.w / (2 * s.v.tx)) / ((S.h * S.dpr) / (2 * s.ty)), hold, log2(s.w / s.a.vw) + 1.5] : [1, 0, 0]), F = foci.map((q) => (c.focus ? q.x : 0)), sum = min(1, F.reduce((a, b) => a + b, 0));
     const u = {
       uVP: c.vp, uCam: c.eye.pos, uCA: A ? A.eye.pos : c.eye.pos, uCB: B ? B.eye.pos : c.eye.pos, uHz: c.hz, uFlat: c.flat, uMix: c.mix, uGain: c.gain, uFocal: pool[0].h ? pool[0].h / (2 * stills[0].v.ty) : 800,
       tA: tex(A), tB: tex(B), dA: A ? A.a.t : blank, dB: B ? B.a.t : blank, vA: A ? A.a.d : blank, vB: B ? B.a.d : blank, uMA: A ? A.m : c.vp, uMB: B ? B.m : c.vp, uKA: K(A, c.ha), uKB: K(B, c.hb),
-      tCore: tex(pics.core), tNear: tex(pics.near), tFar: tex(pics.far), uRc: rect(J.ortho.core), uRn: rect(J.ortho.near), uRf: rect(J.ortho.far), uHave: [have.core.x, have.near.x, have.far.x],
-      tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.28], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9),
+      tCore: tex(pics.core), tNear: tex(pics.near), tFar: tex(pics.far), uRc: rect(J.ortho.core), uRn: rect(J.ortho.near), uRf: rect(J.ortho.far), uHave: ["core", "near", "far"].map(shows),
+      tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.28], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9), uMist: c.mist || [0, 0, 0, 0],
     };
     P.house.use(u); drawHouses(); P.ground.use(u); drawGround();
     const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, f[0], f[1], f[2]], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
-    gl.disable(gl.CULL_FACE); gl.bindVertexArray(empty); P.sky.use({ ...u, uDir: d, tSky: tex(pics.sky), uSky: [e[0], e[1] - e[0], have.sky.x] }); gl.drawArrays(gl.TRIANGLES, 0, 3); count(3);
+    gl.disable(gl.CULL_FACE); gl.bindVertexArray(empty); P.sky.use({ ...u, uDir: d, tSky: tex(pics.sky), uSky: [e[0], e[1] - e[0], shows("sky")] }); gl.drawArrays(gl.TRIANGLES, 0, 3); count(3);
   }
   const empty = gl.createVertexArray(), foci = Array.from({ length: 9 }, () => tween(0)), rims = Array.from({ length: 9 }, () => ({ draw: tween(0), on: tween(0), col: hex("#E58AA0") })); trash.push(() => gl.deleteVertexArray(empty));
 
@@ -111,7 +111,7 @@ export async function makeLand(o) {
     const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, fly.f);
     if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
     let flat = 0, off = 0;
-    if (fly.f > 0 || fly.a) { c = rise(fly.a || c, above(fly.vb, S.w, S.h), fly.f); flat = lerp(fly.flat, 1, smooth(0.55, 1, fly.f)); off = lerp(fly.off, 1, smooth(0.1, 0.6, fly.f)); }
+    if (fly.f > 0 || fly.a) { c = rise(fly.a || c, above(fly.vb, S.w, S.h), fly.f); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, fly.f)); off = lerp(fly.off, 1, smooth(0.02, 0.34, fly.f)); }
     let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
     const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h;
     now = { c, eye: e, p, i, t, flat, off, tx, ty: c.ty, near, far, vp: matrix(e, tx, c.ty, near, far) }; return now;
@@ -124,9 +124,9 @@ export async function makeLand(o) {
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
     const night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off });
+    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.36, 0.45, 0.47] : [0.9, 0.93, 0.925]), fly.f] });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    if (sign && sign.r) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
+    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)] };
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
@@ -214,7 +214,12 @@ export async function makeLand(o) {
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
     camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
     flyTo(vb, ms = 1200) { if (fly.f > 0) { fly.a = now.c; fly.flat = now.flat; fly.off = now.off; } else { fly.a = null; fly.flat = fly.off = 0; } return travel(0, 1, vb, ms); },
-    flyBack(vb, ms = 1200) { fly.a = null; fly.flat = fly.off = 0; way.set(way.goal); return travel(1, 0, vb, ms); },
+    flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.flat = fly.off = 0; way.set(way.goal); return travel(from, 0, vb, ms * max(0.4, from)); }, // also from the middle of the way
+    get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
+    sheet() { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal
+      const n = at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = fly.vb ? groundAt(fly.vb[0], fly.vb[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
+      return [...col(m[0] * k, m[1] * k, m[3] * k), ...col(m[8] * k, m[9] * k, m[11] * k), ...col(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15])];
+    },
     sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true
       if (!source || !r) { if (sign) { gl.deleteTexture(sign.t); sign = null; wake(); } return; }
       if (!sign || sign.source !== source || sign.w !== source.width || sign.h !== source.height || changed) { if (sign) gl.deleteTexture(sign.t); sign = { source, w: source.width, h: source.height, t: texture(gl, source, { alpha: true, mip: true }).t, r: null }; }

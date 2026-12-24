@@ -190,7 +190,7 @@ One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys c
 The three plot sizes and the price chart are drawn to scale in SVG, with their own version for phones. The same facts are in text or a table.
 
 ### The numbered plan (signature)
-The official FGEHA plan with every plot number. The camera goes down to it, and the plan appears at the same place and scale. The surround is light, the plan is at full strength. The chosen plot is rose with a white number.
+The official FGEHA plan with every plot number. The camera goes down to it, and the plan appears at the same place and scale. The surround is light, the plan is at full strength. The chosen plot is rose with a white number. It opens in one movement: the words fade, a point with the plot number shows where the plot is, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks.
 
 ### The form
 Name and phone number first, then the button. All other questions are optional and closed. An error stands under its own field.

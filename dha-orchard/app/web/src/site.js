@@ -2,17 +2,18 @@
 // The home page itself is src/home-view.js (its HTML) and src/home.js (its behaviour).
 // It shows the official plan and the blocks, never our stock or our clients.
 import { S, G, esc, hooks, toast } from "./core.js";
-import { SITE_DEFAULTS } from "./content.js";
+import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
-import { mapSVG, attachMap, siteFocus, blinkPlot } from "./map.js";
+import { makePlan, miniHTML } from "./plan.js";
 import { head, foot, waHref } from "./home-view.js";
-import { setHome, mapView, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "./home.js";
+import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
 export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
-export const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
+const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
+export const isPlace = (h) => SITE_PAGES.includes(h) || /^plan-[a-h]-\d{1,4}$/.test(h); // #plan-b-310 opens the plan at that plot (the link of the button "Share")
 export const sectionOf = (h) => OLD[h] || h || "home";
 export const sitePageFor = (h) => (["account", "signin"].includes(h) ? h : "home");
 export const isHome = () => S.sitePage === "home";
@@ -32,83 +33,150 @@ export function siteModel() {
 }
 
 // ---------------------------------------------------------------- the numbered plan
-// It opens over the home page: the camera flies down to the block until it looks straight at the plan, and the numbered
-// plan (the same drawing, the same place, the same scale) comes in over it. "Back" is the same way up.
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms));
+// It opens over the home page in one movement: the camera of the live land flies straight to the block or the plot, the plan comes
+// in over the land at its true place, and a sharp drawing with the numbers waits at the end. "Back" is the same way up.
+// The drawing itself and its movements are in src/plan.js; this part opens it, closes it and shows the card of a plot.
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches, phone = () => innerWidth <= 760;
+const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms)), frame = () => new Promise((r) => requestAnimationFrame(r));
+const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const saved = () => (S.account && S.account.saved) || [];
-const share = (text) => `https://wa.me/?text=${encodeURIComponent(text + " " + location.href.split("#")[0])}`;
+const share = (text, h) => `https://wa.me/?text=${encodeURIComponent(text + " " + location.href.split("#")[0] + h)}`;
 const SVG = (d, w = 20) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const plotNo = () => (/^[A-H]-\d{1,4}$/.test(S.sitePlot || "") ? S.sitePlot : ""); // 145 plots have no clear number on the plan: a call about such a plot names only its block
-function mapLayer() {
-  const z = S.planZoom || S.mapOpen, p = S.sitePlot && G.geo.plots[S.sitePlot], sz = p ? SIZES[p.size] : null, at = S.findBlock || (z && z !== "all" ? z : "A");
-  const card = p ? `<div class="plotcard" role="status"><button class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><h3>${plotNo() ? "Plot " + esc(S.sitePlot) : "A plot in Block " + p.block}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${plotNo() ? "" : ". Its number is not clear on the plan: ask us."}</p>
-      <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${p.block}">Book a call about this plot</a>${S.user && !S.me && plotNo() && S.mode !== "artifact" ? `<button class="btn line" data-saveplot="${esc(S.sitePlot)}">${saved().includes(S.sitePlot) ? "Saved" : "Save plot"}</button>` : ""}<a class="btn line" target="_blank" rel="noopener" href="${share((plotNo() ? "Plot " + S.sitePlot : "A plot in Block " + p.block) + " (" + sz.label + ") in DHA Margalla Orchard, on the official plan:")}">Share</a></div></div>` : "";
-  return `<div class="xmaplayer" role="dialog" aria-modal="true" aria-label="Numbered plan${z === "all" ? "" : ", Block " + z}">
-    <div class="planmap mapwrap"><svg role="img" aria-label="The official layout plan of DHA Margalla Orchard with the plot numbers">${mapSVG("site")}</svg>
-      <div class="zoom"><button data-z="in" aria-label="Zoom in">${SVG('<path d="M12 5v14M5 12h14"/>')}</button><button data-z="out" aria-label="Zoom out">${SVG('<path d="M5 12h14"/>')}</button><button data-z="fit" aria-label="Fit to the screen">${SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
-      <div class="tip" hidden></div>${card}</div>
-    <div class="xbar"><button type="button" class="xmapback" data-act="mapClose">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>FGEHA's official layout plan. Tap a plot.</p>
-      <form class="mapsearch" id="searchForm" role="search"><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
+
+let P = null;            // the open plan (src/plan.js)
+let turn = 0;            // each opening, search and closing has its number: an older one stops
+let arriving = false;    // the view is still on its way to the plot: its card waits
+let before = null;       // the button that opened the plan: the focus goes back to it
+let pushed = false, from = [0, 0]; // the plan has its own step in the history, so the Back button of a phone closes it
+const layerOf = () => document.querySelector(".xmaplayer");
+const hold = () => { if (innerWidth === from[0] && Math.abs(scrollY - from[1]) > 1) scrollTo({ top: from[1], behavior: "instant" }); }; // a step back makes some browsers go to the start of the section
+
+function layerHTML(at) {
+  return `<div class="xmaplayer whole" role="dialog" aria-modal="true" aria-label="The numbered plan">
+    <div class="planmap" style="opacity:0"></div><div class="spot" hidden><i></i><b></b></div><div class="tip" hidden></div>
+    <div class="xbar"><button type="button" class="xmapback" data-act="mapClose">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>FGEHA's official layout plan</p>
+      <form class="mapsearch" id="searchForm" role="search" novalidate><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
+    <p class="xerr" role="alert" hidden></p>
+    <nav class="xblocks" aria-label="Go to a block"><p>Choose a block, or type a plot number.</p>${ACTIVE.map((b) => `<button type="button" data-goblock="${b}" aria-label="Block ${b}">${b}</button>`).join("")}</nav>
+    <button type="button" class="mini" aria-label="See the whole plan">${miniHTML()}</button>
+    <div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">${SVG('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" data-z="out" aria-label="Zoom out">${SVG('<path d="M5 12h14"/>')}</button><button type="button" data-z="fit" aria-label="See the whole plan">${SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
+    <div class="cards" role="status"></div>
   </div>`;
 }
-let before = null; // the button that opened the plan: the focus goes back to it
-let pushed = false, from = [0, 0]; // the plan has its own step in the history, so the Back button of a phone closes it
-const hold = () => { if (innerWidth === from[0] && Math.abs(scrollY - from[1]) > 1) scrollTo({ top: from[1], behavior: "instant" }); }; // a step back makes some browsers go to the start of the section
+// what the plan and the market say about a plot. It does not say that the plot is for sale
+function cardHTML(id) {
+  const p = G.geo.plots[id], sz = SIZES[p.size], no = plotNo(), o = PRICED.includes(p.block) && p.size === "1K" ? outlook(p.block) : null, cr = (v) => String(+v.toFixed(2));
+  const name = no ? "Plot " + esc(id) : "A plot in Block " + p.block, price = o ? `${sz.label} plots in Block ${p.block} ask ${o.today[1] > o.today[0] ? cr(o.today[0]) + " to " + cr(o.today[1]) : cr(o.mid)} crore (${o.asOf.replace("Oct", "October").replace("Nov", "November")}).` : "Ask us for the price today.";
+  return `<div class="plotcard"><button type="button" class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><h3>${name}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${no ? "" : ". Its number is not clear on the plan: ask us."}</p><p>${price}</p>
+    <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${p.block}">Book a call about this plot</a>${S.user && !S.me && no && S.mode !== "artifact" ? `<button type="button" class="btn line" data-saveplot="${esc(id)}">${saved().includes(id) ? "Saved" : "Save plot"}</button>` : ""}<a class="btn line" target="_blank" rel="noopener" href="${share(`${no ? "Plot " + id : "A plot in Block " + p.block} (${sz.label}) in DHA Margalla Orchard, on the official plan:`, "#plan-" + (no || p.block).toLowerCase())}">Share</a></div></div>`;
+}
+let shown = "";
+function drawCard() {
+  const box = layerOf() && layerOf().querySelector(".cards"); if (!box) return;
+  const html = S.sitePlot && !arriving ? cardHTML(S.sitePlot) : "", old = box.firstElementChild; if (html === shown) return; shown = html;
+  if (!html) { if (old) { old.classList.add("bye"); old.inert = true; setTimeout(() => old.remove(), calm() ? 0 : 220); } return; }
+  const t = document.createElement("div"); t.innerHTML = html; const c = t.firstElementChild, keep = old && old.contains(document.activeElement) && document.activeElement.dataset.saveplot;
+  if (old && !old.classList.contains("bye")) { c.classList.add("still"); old.replaceWith(c); } else { if (old) old.remove(); box.append(c); }  // from plot to plot the card stays, only its words change
+  if (keep) { const e = c.querySelector("[data-saveplot]"); if (e) e.focus({ preventScroll: true }); }
+}
+function cardHeight(id) { // on a phone the plot stands in the middle of the part above its card
+  const box = layerOf().querySelector(".cards"), t = document.createElement("div"), was = S.sitePlot; t.style.cssText = "position:absolute;left:0;right:0;visibility:hidden"; S.sitePlot = id; t.innerHTML = cardHTML(id); S.sitePlot = was; box.append(t); const h = t.firstElementChild.offsetHeight; t.remove(); return h;
+}
+// a phone closes its keyboard first, then the window is measured (while the keyboard is there, some browsers show half a window)
+async function keyboardGone() {
+  const v = window.visualViewport; if (!v || !matchMedia("(pointer: coarse)").matches || innerWidth > innerHeight * 1.6) return;
+  const long = Math.max(screen.width, screen.height), t = performance.now(); let h = 0, same = 0;
+  while (performance.now() - t < 650) { await frame(); const n = v.height; same = Math.abs(n - h) < 1 ? same + 1 : 0; h = n; if (same > 2 && n > 0.68 * long) return; }
+}
+function stand() { // the flight is over: the plan stands still and answers, the land rests
+  const l = layerOf(); if (!P || !l || l.dataset.closing || document.body.classList.contains("mapopen")) return; P.land(); l.classList.add("in"); document.body.classList.add("mapopen"); stageAsleep(true);
+}
+const goBlock = (b, at) => { turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.go(P.blockView(b, at)); };
+async function goPlot(id) { // from the place where the visitor is to a plot
+  const my = ++turn; stand(); S.findBlock = G.geo.plots[id].block; S.sitePlot = null; arriving = true; renderLayer(); await keyboardGone(); if (my !== turn || !P) return;
+  S.sitePlot = id; P.resize(); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardHeight(id))); if (my === turn && P) arrive();
+}
+function arrive() { arriving = false; drawCard(); P.found(); }
+const handlers = {
+  onPlot(id) { // a tap: the card opens. The view moves only when the plot is under the card or too small to read
+    if (!id) { if (S.sitePlot) { S.sitePlot = null; renderLayer(); } return; }
+    turn++; arriving = false; S.sitePlot = id; S.findBlock = G.geo.plots[id].block; P.aim(null); renderLayer();
+    const p = G.geo.plots[id], v = P.view, k = innerWidth / v[2], x = (p.cx - v[0]) * k, y = (p.cy - v[1]) * k, foot = phone() ? cardHeight(id) : 0, wide = innerWidth, high = innerHeight;
+    if (k * p.sh < 14 || x < 36 || x > wide - 36 || y < 110 || y > high - foot - 36 || (!phone() && x < 0.047 * wide + 460 && y > high - 330)) P.go(P.plotView(id, foot));
+  },
+  onBlock: (b, at) => goBlock(b, at),
+  onView(b, far) { // the letters, the search and the small picture say which block this is
+    const l = layerOf(); if (!l) return; l.querySelector(".xblocks p").textContent = far ? "Choose a block, or type a plot number." : "Tap a plot to see its details."; for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
+    const s = l.querySelector("#qb"); if (b && document.activeElement !== s && !l.querySelector("#q").value) s.value = b;
+  },
+};
+// block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot
 export async function openMap(b, pt, plot) {
   if (S.mapOpen) return;
   if (!G.geo) { // still loading: it opens as soon as it is there
     if (S.bootErr) return toast(S.bootErr, "err");
     waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); return toast("The plan is loading. It opens in a moment.");
   }
-  if (b !== "all" && !G.geo.blocks[b]) return;
-  from = [innerWidth, scrollY];
+  const site = document.querySelector("[data-home]"); if (!site || (b !== "all" && !G.geo.blocks[b])) return;
+  const my = ++turn, byButton = document.activeElement, at = pt ? landPoint(pt) : null; from = [innerWidth, scrollY]; before = byButton;
   if (!/^#plan/.test(location.hash)) { history.pushState({ plan: 1 }, ""); pushed = true; }
-  const vb = mapView(b, pt); before = document.activeElement;
-  S.mapOpen = b; S.planZoom = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; S.vb.site = vb;
+  S.mapOpen = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; arriving = !!plot; shown = "";
+  const t = document.createElement("div"); t.innerHTML = layerHTML(plot ? plot.split("-")[0] : b === "all" ? "A" : b); const layer = t.firstElementChild; site.append(layer); if (plot) layer.querySelector("#q").value = plot.split("-")[1] || "";
   document.body.classList.add("mapmode"); // the page fades away and does not scroll
-  renderLayer();
-  await flyIn(vb);
-  const layer = document.querySelector(".xmaplayer");
-  if (!layer || S.mapOpen !== b) return;
-  layer.classList.add("in");
-  if (plot) { siteFocus(plot); blinkPlot(plot); }
-  await wait(360);
-  if (S.mapOpen) { document.body.classList.add("mapopen"); stageAsleep(true); const k = document.querySelector(".xmapback"); if (k && !plot) k.focus({ preventScroll: true }); }
+  if (plot) await keyboardGone(); if (my !== turn) return;
+  P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
+  if (plot) { S.sitePlot = plot; P.pick(plot); }
+  let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot) arrive(); };   // the card and the buttons come while the view settles
+  if (canFly()) {
+    P.set(view); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
+    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250);
+    if (my !== turn) return;
+  } else { // without the live land the plan comes in over the page, a little wider, and settles
+    const k = calm() ? 1 : plot ? 2.1 : 1.14, c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; P.set([c[0] - (view[2] * k) / 2, c[1] - (view[3] * k) / 2, view[2] * k, view[3] * k]); layer.classList.add("fade"); P.land();
+    if (plot) P.aim(plot); if (k > 1) { setTimeout(come, plot ? 560 : 260); await P.go(view, plot ? 850 : 520); } if (my !== turn) return;
+  }
+  come(); stand();
+  if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; layer.querySelector(typed ? "#q" : ".xmapback").focus({ preventScroll: true }); }
 }
-// draws only the plan (not the page under it)
-export function renderLayer() {
-  const site = document.querySelector("[data-home]"); if (!site) return hooks.render();
-  const old = site.querySelector(".xmaplayer"), box = document.createElement("div"); box.innerHTML = mapLayer();
-  const layer = box.firstElementChild, ae = document.activeElement, keep = old && old.contains(ae) ? ae.id || (ae.dataset.act && `[data-act="${ae.dataset.act}"]`) : null;
-  if (old) { if (old.classList.contains("in")) layer.classList.add("in"); old.replaceWith(layer); } else site.append(layer);
-  attachMap(layer.querySelector(".mapwrap"));
-  if (keep) { const e = layer.querySelector(keep.startsWith("[") ? keep : "#" + keep); if (e) e.focus({ preventScroll: true }); }
+// the state changed (a card closed, a plot saved, the visitor signed in): the plan and its card follow
+export function renderLayer() { if (!P) return; P.pick(S.sitePlot); drawCard(); }
+// the search in the bar of the plan
+export function findPlot(b, n) {
+  const l = layerOf(), e = l.querySelector(".xerr"), say = (t) => { e.textContent = t; e.hidden = !t; l.querySelector("#q").setAttribute("aria-invalid", String(!!t)); };
+  if (!n) { say(""); return goBlock(b); }
+  if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); l.querySelector("#q").select(); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
+  say(""); if (!matchMedia("(pointer:fine)").matches && document.activeElement) document.activeElement.blur(); goPlot(b + "-" + n);
 }
+function put() { const l = layerOf(); if (P) P.dispose(); P = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
 export async function closeMap() {
-  const layer = document.querySelector(".xmaplayer"); if (!S.mapOpen || !layer || layer.dataset.closing) return;
-  if (pushed) { pushed = false; history.back(); }
-  layer.dataset.closing = 1; document.body.classList.remove("mapopen"); stageAsleep(false);
-  const back = flyOut((S.vb.site || []).slice()); // from the view that the visitor is looking at
-  layer.classList.remove("in"); await wait(300); layer.remove(); hold();
-  S.mapOpen = null; S.sitePlot = null; S.planZoom = null;
-  document.body.classList.remove("mapmode"); await back;
+  const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
+  turn++; if (pushed) { pushed = false; history.back(); }
+  layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
+  document.body.classList.remove("mapopen"); stageAsleep(false);
+  if (P && canFly()) { const p = P; layer.classList.remove("in"); await flyOut(p.view, [layer.clientWidth, layer.clientHeight], (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
+  else { layer.classList.add("fadeout"); await wait(240); }
+  put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   if (before && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
 }
 // a link in the plan ("Book a call about this plot") leaves it at once
-export function leaveMap() { const step = pushed; pushed = false; S.mapOpen = null; S.planZoom = null; const l = document.querySelector(".xmaplayer"); if (l) l.remove(); document.body.classList.remove("mapopen", "mapmode"); mapModeOff(); return step; }
-if (typeof window !== "undefined") addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
+export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); return step; }
+if (typeof window !== "undefined") {
+  addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
+  addEventListener("click", (e) => { const g = e.target.closest && e.target.closest("[data-goblock]"); if (g && P) goBlock(g.dataset.goblock); });
+  addEventListener("input", (e) => { if (e.target.id === "q" && S.mapOpen) { const m = document.querySelector(".xerr"); if (m) m.hidden = true; e.target.setAttribute("aria-invalid", "false"); } });
+  addEventListener("keydown", (e) => {
+    if (!S.mapOpen) return;
+    if (e.key === "Escape") { if (S.sitePlot && !arriving) { S.sitePlot = null; hooks.render(); } else closeMap(); }
+    if (e.key === "Tab") { // the focus stays in the plan while it is open
+      const f = [...document.querySelectorAll(".xmaplayer button,.xmaplayer a,.xmaplayer input,.xmaplayer select")].filter((q) => q.offsetParent && getComputedStyle(q).visibility !== "hidden"); if (!f.length) return;
+      const a = document.activeElement, first = f[0], last = f[f.length - 1];
+      if (!f.includes(a) || (e.shiftKey && a === first) || (!e.shiftKey && a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    }
+  });
+}
 setHome({ openMap, leaveMap: () => S.mapOpen && leaveMap(), pick: (b) => { S.siteBlocks.add(b); S.siteSent = false; hooks.render(); } });
-if (typeof window !== "undefined") addEventListener("keydown", (e) => {
-  if (!S.mapOpen) return;
-  if (e.key === "Escape") { if (S.sitePlot) { S.sitePlot = null; hooks.render(); } else closeMap(); }
-  if (e.key === "Tab") { // the focus stays in the plan while it is open
-    const f = [...document.querySelectorAll(".xmaplayer button,.xmaplayer a,.xmaplayer input,.xmaplayer select")]; if (!f.length) return;
-    const a = document.activeElement, first = f[0], last = f[f.length - 1];
-    if (!f.includes(a) || (e.shiftKey && a === first) || (!e.shiftKey && a === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-  }
-});
 
 // ---------------------------------------------------------------- the small pages: sign in, account
 export function sitePage() {
@@ -149,7 +217,11 @@ function account() {
 let waiting = null;
 export function toSection(h) {
   const id = sectionOf(h);
-  if (/^plan/.test(id)) { const plot = S._openPlot; S._openPlot = null; if (G.geo) openMap(plot ? plot.split("-")[0] : id.slice(5).toUpperCase() || "all", null, plot); else waiting = h; return; }
+  if (/^plan/.test(id)) {
+    if (!G.geo) { waiting = h; return; }
+    const link = id.slice(5).toUpperCase(), plot = S._openPlot || (/-\d/.test(link) ? link : null); S._openPlot = null; // a saved plot, or the plot of the link
+    openMap((plot || link).split("-")[0] || "all", null, plot && G.geo.plots[plot] ? plot : null); return;
+  }
   goTo(id, false);
 }
 export function planReady() { if (waiting) { const h = waiting; waiting = null; toSection(h); } }

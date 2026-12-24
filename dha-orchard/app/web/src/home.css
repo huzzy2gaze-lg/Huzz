@@ -6,7 +6,8 @@
 @font-face{font-family:"Gloock R";src:local("Georgia"),local("Times New Roman");size-adjust:101%;ascent-override:98%;descent-override:30%;line-gap-override:0%}
 @font-face{font-family:"Instrument R";src:local("Arial"),local("Helvetica Neue"),local("Roboto");size-adjust:99%;ascent-override:97%;descent-override:25%;line-gap-override:0%}
 @keyframes rise{from{transform:translateY(.46em)}}
-@keyframes ring{from{stroke-width:3px;stroke-opacity:.95}to{stroke-width:46px;stroke-opacity:0}}
+@keyframes ring{from{transform:scale(.3);opacity:0}12%{opacity:1}55%{opacity:.8}to{transform:none;opacity:0}}
+@keyframes barin{from{transform:translateY(-101%)}}
 @keyframes cardup{from{transform:translateY(14px);opacity:0}}
 @keyframes sheetup{from{transform:translateY(100%)}}
 /* the small drawings (home-art.js), in the units of the drawing */
@@ -106,7 +107,7 @@
 .road.on path{stroke-dashoffset:0;transition:stroke-dashoffset 1.6s var(--move) .25s}
 
 /* ---------------------------------------------------------------- header */
-.hdr{position:fixed;left:0;right:0;top:0;z-index:40;color:var(--abyss);transition:color .2s ease,transform .32s var(--sheet)}
+.hdr{position:fixed;left:0;right:0;top:0;z-index:40;color:var(--abyss);transition:color .2s ease,transform .32s var(--sheet),opacity .3s ease}
 .hdr[data-tone="light"]{color:#fff}
 .hdr::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .2s ease}
 .hdr[data-tone="light"]::before{opacity:1;background:linear-gradient(180deg,rgba(6,37,42,0.62) 0%,rgba(6,37,42,0.593) 12.5%,rgba(6,37,42,0.523) 25%,rgba(6,37,42,0.424) 37.5%,rgba(6,37,42,0.31) 50%,rgba(6,37,42,0.196) 62.5%,rgba(6,37,42,0.097) 75%,rgba(6,37,42,0.027) 87.5%,rgba(6,37,42,0) 100%);bottom:-60px}
@@ -377,41 +378,74 @@
 /* a far jump inside the page: a short dip to dark, not ten screens that fly past */
 .dip{position:fixed;inset:0;z-index:45;background:#06252A;opacity:0;pointer-events:none;transition:opacity .4s ease}.dip.on{opacity:1;transition-duration:.15s}
 
-/* ---------------------------------------------------------------- the numbered plan over the page */
+/* ---------------------------------------------------------------- the numbered plan over the page (src/site.js opens it, src/plan.js draws it) */
 &.mapmode{overflow:hidden}
-.hm main,.hm .hdr,.hm .ft{transition:opacity .3s ease}
-&.mapmode .hm main,&.mapmode .hm .ft,&.mapmode .hm .shade,&.mapmode .hm .tags{opacity:0;pointer-events:none}
-&.mapmode .hm main *{pointer-events:none!important}
+.hm main,.hm .ft,.mega{transition:opacity .3s ease}
+/* the words, the menu and the strip of hills go before the camera moves. On the way back the words come while the camera settles (mapback); the headline waits for its hills */
+&.mapmode:not(.mapback) :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags),&.mapmode .hm .mega,&.mapmode .hm .ridge{opacity:0;transition:opacity .14s ease}
+&.mapback :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags){transition:opacity .45s ease}
+&.mapmode .hm main,&.mapmode .hm .ft,&.mapmode .hm .hdr{pointer-events:none}&.mapmode .hm main *{pointer-events:none!important}
 &.mapmode .cbar{display:none!important}
-.xmaplayer{position:fixed;inset:0;z-index:50;opacity:0;pointer-events:none;transition:opacity .35s ease;color:var(--abyss);background:#F3F5F5}
-.xmaplayer.in{opacity:1;pointer-events:auto}
-.xmaplayer .mapwrap{position:absolute;inset:0;background:#F3F5F5}
+.xmaplayer{position:fixed;inset:0;z-index:50;overflow:hidden;pointer-events:none;color:var(--abyss)}
+.xmaplayer.in{pointer-events:auto;background:#F3F5F5}
+.xmaplayer.fade .planmap{animation:a-in .34s ease}
+.xmaplayer.fadeout{opacity:0;transition:opacity .24s ease}
+.planmap{position:absolute;inset:0;overflow:hidden;background:#F3F5F5;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.xmaplayer.drag .planmap{cursor:grabbing!important}
+.under,.sheet{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
+.under{pointer-events:none}.under img{width:100%;height:100%;display:block}
+.sheet svg{width:100%;height:100%;display:block;overflow:hidden}
+.sheet.soft{transition:opacity .16s linear}
 /* the plan is always the light official map (never darkened), so the numbers are dark ink: about 14:1 */
-.hm svg .plan{filter:none;opacity:1}
-@media (hover:hover){.hm svg.far .bcard.hit:hover{fill:rgba(211,166,66,.26)}}
-.hm svg .pn,.hm svg .pn.on{font-family:var(--body);fill:#06252A;stroke:#EAF1EE;stroke-width:.45;paint-order:stroke;font-weight:600}
-@media (hover:hover){.hm svg .p:not(.sel):hover{stroke:#06252A;stroke-width:1.1;fill:rgba(211,166,66,.34)}}
-.hm svg .p.sel{stroke:#7F2C40;stroke-width:1.1;stroke-linejoin:round;fill:#B04761}
-.hm svg .pn.on{fill:#fff;stroke:none}
-/* the found plot calls for attention three times, then it is quiet */
-.hm svg .beacon{fill:none;stroke:#B04761;stroke-width:6px;stroke-opacity:0;animation:ring 1.1s var(--out) 3}
-.xbar{position:absolute;left:0;right:0;top:0;height:var(--hdr);padding:env(safe-area-inset-top,0) var(--m) 0;background:var(--abyss);color:#fff;display:flex;align-items:center;gap:24px}
+.hm .sheet .edges{fill:none;stroke:#23595B;stroke-opacity:.5;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
+.hm .sheet .pn{font-family:var(--body);fill:#06252A;stroke:#EAF1EE;stroke-width:.45;paint-order:stroke;font-weight:600}
+.hm .sheet .p{transition:none}.hm .sheet .p.unread{stroke:none}
+.hm .sheet .p.sel{fill:#B04761;stroke:#7F2C40;stroke-width:1.1;stroke-linejoin:round}.hm .sheet .pn.on{fill:#fff;stroke:none}
+.bdot{fill:var(--abyss);pointer-events:none}.bname{fill:#fff;font-family:var(--disp);pointer-events:none}
+.hm .sheet svg.far .labels{display:inline}
+@media (hover:hover){.hm .sheet .p:not(.sel):hover{stroke:#06252A;stroke-width:1.1;fill:rgba(211,166,66,.34)}.hm .sheet svg.far .bcard.hit:hover{fill:rgba(211,166,66,.3)}}
+/* the plot that the visitor looks for: a point during the flight, then a ring around the plot, three times */
+.spot{position:absolute;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}
+.spot i{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:var(--rose);box-shadow:0 0 0 3px #fff,0 3px 14px rgba(6,37,42,.55);animation:a-pop .34s var(--out)}
+.spot b{position:absolute;left:0;bottom:22px;transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:var(--abyss);color:#fff;font:600 18px/1 var(--body);white-space:nowrap;animation:a-in .3s ease}.spot b:empty{display:none}
+.spot i,.spot b{transition:opacity .22s ease}.spot.in i,.spot.in b{opacity:0}
+.spot.found::after{content:"";position:absolute;left:-75px;top:-75px;width:150px;height:150px;border-radius:50%;box-sizing:border-box;border:5px solid var(--rose);opacity:0;animation:ring 1.1s cubic-bezier(.25,.6,.4,1) 3}
+/* the bar: back, block and number */
+.xbar{position:absolute;left:0;right:0;top:0;z-index:4;height:var(--hdr);padding:env(safe-area-inset-top,0) var(--m) 0;background:var(--abyss);color:#fff;display:flex;align-items:center;gap:24px;pointer-events:auto;animation:barin .4s var(--enter);transition:transform .3s var(--sheet)}
+.xmaplayer.out .xbar{transform:translateY(-101%)}
 .xbar p{margin-right:auto;font-size:17px;color:#D8E4E2}
 .hm .xmapback{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 18px 0 12px;border:1.5px solid rgba(255,255,255,.75);border-radius:8px;font-weight:600;transition:background-color .16s ease}
 @media (hover:hover){.hm .xmapback:hover{background:rgba(255,255,255,.14)}}
 .mapsearch{display:flex;gap:8px}
 .hm .mapsearch select,.hm .mapsearch input{height:46px;border-radius:8px;border:1.5px solid rgba(234,241,238,.6);background:transparent;color:#fff;padding:0 12px;font:600 17px var(--body);width:auto}
 .hm .mapsearch select option{color:#06252A}.hm .mapsearch input{width:170px}.hm .mapsearch input::placeholder{color:#C4D5D4;opacity:1;font-weight:400}
+.hm .mapsearch input[aria-invalid="true"]{border-color:var(--gold-hi)}
 .hm .mapsearch .btn{min-height:46px;padding:0 20px}
-.zoom{position:absolute;right:var(--m);top:calc(var(--hdr) + 20px);display:grid;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px rgba(6,37,42,.25);z-index:2}
-.hm .zoom button{width:48px;height:48px;display:grid;place-items:center}.hm .zoom button + button{border-top:1px solid #C6D5D2}
-@media (hover:hover){.hm .zoom button:hover{background:#E4ECE9}}
-.tip{position:absolute;top:calc(var(--hdr) + 20px);left:50%;transform:translateX(-50%);pointer-events:none;background:var(--abyss);color:#fff;border-radius:8px;padding:10px 16px;font-size:16px;line-height:1.3;z-index:3;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
-.tip .k{display:none}.tip b{font-weight:600}.tip .meta{color:var(--sage)}
-.plotcard{position:absolute;left:var(--m);bottom:32px;z-index:5;width:min(440px,calc(100% - 2*var(--m)));background:var(--abyss);color:#fff;border-radius:12px;padding:22px 24px 24px;display:grid;gap:6px;animation:cardup .28s var(--out)}
+.xerr{position:absolute;left:0;right:0;top:var(--hdr);z-index:3;padding:12px var(--m);background:var(--gold-hi);color:var(--abyss);font-weight:600;text-align:right;pointer-events:auto;animation:barin .24s var(--out)}
+/* what helps to find the way: all blocks in a small picture, the letters of the blocks, the zoom. They come when the plan stands still */
+.mini,.zoom,.xblocks{position:absolute;z-index:2;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s .28s}
+.xmaplayer.in :is(.mini,.zoom,.xblocks){opacity:1;visibility:visible;transition:opacity .28s ease}
+.xmaplayer:is(.out,.whole) .mini,.xmaplayer.out :is(.zoom,.xblocks){opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s .16s}
+.hm .mini{right:var(--m);top:calc(var(--hdr) + 20px);width:184px;padding:10px;border-radius:10px;background:#fff;box-shadow:0 0 0 1.5px rgba(6,37,42,.2)}
+.mini svg{display:block;width:100%;height:auto;overflow:visible}.mini polygon{fill:#C9D8D4;stroke:#fff;stroke-width:9;transition:fill .2s ease}.mini polygon.on{fill:var(--rose)}
+.mini rect{fill:rgba(6,37,42,.06);stroke:var(--abyss);stroke-width:2px;vector-effect:non-scaling-stroke}
+.zoom{right:var(--m);bottom:32px;display:grid;border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px rgba(6,37,42,.2)}
+.hm .zoom button{width:50px;height:50px;display:grid;place-items:center}.hm .zoom button + button{border-top:1px solid #C6D5D2}
+.xblocks{right:calc(var(--m) + 66px);bottom:32px;display:grid;grid-template-columns:repeat(8,46px);border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px rgba(6,37,42,.2)}
+.xblocks p{grid-column:1/-1;padding:9px 14px 0;font-size:15px;line-height:1.35;color:var(--slate)}
+.hm .xblocks button{height:50px;font:600 19px/1 var(--body);position:relative}
+.hm .xblocks button[aria-pressed="true"]{color:#fff}.xblocks button::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:7px;transition:background-color .16s ease}.xblocks button{isolation:isolate}.xblocks button[aria-pressed="true"]::before{background:var(--abyss)}
+@media (hover:hover){.hm .zoom button:hover{background:#E4ECE9}.xblocks button:not([aria-pressed="true"]):hover::before{background:#E4ECE9}}
+.tip{position:absolute;top:calc(var(--hdr) + 20px);left:50%;transform:translateX(-50%);pointer-events:none;background:var(--abyss);color:#fff;border-radius:8px;padding:10px 16px;font-size:17px;line-height:1.3;z-index:3;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+.tip b{font-weight:600}.tip span{color:var(--sage)}
+.cards{position:absolute;left:var(--m);bottom:32px;z-index:5;width:min(440px,calc(100% - 2*var(--m)))}
+.plotcard{position:relative;pointer-events:auto;background:var(--abyss);color:#fff;border-radius:12px;padding:22px 24px 24px;display:grid;gap:6px;animation:cardup .34s var(--out);transition:transform .2s ease,opacity .2s ease}
+.plotcard.still{animation:none}.plotcard.bye{opacity:0;transform:translateY(14px)}
 .hm .plotcard h3{font:400 34px/1.1 var(--disp)}.plotcard p{color:#D8E4E2}.plotcard .row{margin-top:12px}
 .hm .plotcard .x{position:absolute;right:10px;top:10px;width:46px;height:46px;display:grid;place-items:center;border-radius:8px}
-.xmaplayer :focus-visible,.hm .plotcard :focus-visible{outline-color:var(--gold-hi)}.hm .zoom :focus-visible{outline-color:var(--gold-ink);outline-offset:-4px}
+.xmaplayer :focus-visible,.hm .plotcard :focus-visible{outline-color:var(--gold-hi)}.hm :is(.zoom,.xblocks,.mini) :focus-visible,.hm .mini:focus-visible{outline-color:var(--gold-ink);outline-offset:-4px}
+.xmaplayer:has(.plotcard:not(.bye)) .xblocks p,.xmaplayer.quiet .xblocks p{display:none}
+@media (min-width:761px) and (max-width:1080px){.xmaplayer:has(.plotcard:not(.bye)) .xblocks{opacity:0;visibility:hidden}.xbar p{display:none}.xbar{justify-content:space-between}}
 
 /* ---------------------------------------------------------------- the small pages: sign in, account */
 .sub main{min-height:76vh}
@@ -509,16 +543,21 @@
   .hm .cb{display:grid;justify-items:center;align-content:center;gap:3px;min-width:78px;height:50px;color:#fff;text-decoration:none;font:600 14px/1 var(--body)}
   .cbar .btn{min-height:50px;padding:0 10px;font-size:17px;white-space:nowrap}
   .cbar.away{transform:translateY(110%)}
-  /* the numbered plan: one bar at the top, the zoom at the thumb, the plot as a sheet at the bottom */
+  /* the numbered plan: one bar at the top, the letters and the zoom at the thumb, the plot as a sheet at the bottom */
   .xbar{padding:env(safe-area-inset-top,0) 8px 0;gap:8px}.xbar p,.xmapback span{display:none}
   .hm .xmapback{width:46px;padding:0;justify-content:center;flex:none}
   .mapsearch{flex:1}.mapsearch .grow{flex:1}.hm .mapsearch input{width:100%;min-width:0}.hm .mapsearch select{padding:0 8px}.hm .mapsearch .btn{padding:0 14px}
-  .zoom{right:12px;top:auto;bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  .xerr{padding:11px 16px;text-align:left}
+  .hm .mini{right:12px;top:calc(var(--hdr) + 12px);width:112px;padding:7px}
+  .xblocks{left:0;right:0;bottom:0;border-radius:0;box-shadow:0 -1px 0 rgba(6,37,42,.2);grid-template-columns:repeat(8,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+  .xblocks p{padding:0 8px 4px;font-size:16px}.hm .xblocks button{height:48px;font-size:20px}
+  .zoom{right:12px;bottom:calc(112px + env(safe-area-inset-bottom,0px))}
   .tip{display:none!important}
-  .plotcard{left:0;right:0;bottom:0;width:auto;border-radius:14px 14px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom,0px));animation-name:sheetup}
+  .cards{left:0;right:0;bottom:0;width:auto}
+  .plotcard{border-radius:14px 14px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom,0px));animation:sheetup .42s var(--sheet)}.plotcard.bye{transform:translateY(101%);opacity:1}
   .plotcard .row{flex-wrap:nowrap}.hm .plotcard .row .btn{flex:0 1 auto;padding:0 16px;white-space:nowrap}.hm .plotcard .row .rose{flex:1 0 auto}
   .hm .plotcard:has([data-saveplot]) .row{flex-wrap:wrap}.hm .plotcard:has([data-saveplot]) .row .btn{flex:1}.hm .plotcard:has([data-saveplot]) .row .rose{flex:1 0 100%}
-  .xmaplayer:has(.plotcard) .zoom{display:none}
+  .xmaplayer:has(.plotcard:not(.bye)) :is(.zoom,.xblocks){opacity:0;visibility:hidden}
 }
 @media (max-width:345px){.hdnav button{display:none!important}}
 @media (max-width:374px){.hdnav{gap:14px}.hm .brand{gap:7px}}
