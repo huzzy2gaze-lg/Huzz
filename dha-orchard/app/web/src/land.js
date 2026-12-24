@@ -27,7 +27,7 @@ export async function makeLand(o) {
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, done: null };
-  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
@@ -106,7 +106,7 @@ export async function makeLand(o) {
       tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.42], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9), uMist: c.mist || [0, 0, 0, 0], ...(c.life || NOLIFE),
     };
     P.house.use(u); drawHouses(); P.ground.use(u); drawGround();
-    const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, f[0], f[1], f[2]], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
+    const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, ...f.map((v, i) => v + up[i] * c.ty * (c.low || 0))], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
     gl.disable(gl.CULL_FACE); gl.bindVertexArray(empty); P.sky.use({ ...u, uDir: d, tSky: tex(pics.sky), uSky: [e[0], e[1] - e[0], shows("sky")] }); gl.drawArrays(gl.TRIANGLES, 0, 3); count(3);
   }
   const empty = gl.createVertexArray(), foci = Array.from({ length: 9 }, () => tween(0)), rims = Array.from({ length: 9 }, () => ({ draw: tween(0), on: tween(0), col: hex("#E58AA0") })); trash.push(() => gl.deleteVertexArray(empty));
@@ -116,19 +116,32 @@ export async function makeLand(o) {
     if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
     let flat = 0, off = 0;
     if (fly.f > 0 || fly.a) { c = rise(fly.a || c, above(fly.vb, S.w, S.h), fly.f); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, fly.f)); off = lerp(fly.off, 1, smooth(0.02, 0.34, fly.f)); }
-    let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
-    const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h;
-    now = { c, eye: e, p, i, t, flat, off, tx, ty: c.ty, near, far, vp: matrix(e, tx, c.ty, near, far) }; return now;
+    return (now = through(c, { p, i, t, flat, off, low: ((low * 2) / S.h) * (1 - smooth(0, 0.5, fly.f)) }));
   }
+  function through(c, q) { // the camera with everything that the drawing needs. q.low: the picture stands lower on the screen (in half heights); the camera itself does not turn
+    let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - q.flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
+    const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - q.flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h, vp = matrix(e, tx, c.ty, near, far);
+    if (q.low) for (let k = 0; k < 16; k += 4) vp[k + 1] -= q.low * vp[k + 3];
+    return { ...q, c, eye: e, tx, ty: c.ty, near, far, vp };
+  }
+  const held = () => { // the picture in the upper window while the next one is already open below it: the camera at rest
+    if (!strip || fly.f > 0 || fly.a || fly.t < 1) return null; if (strip.n) return strip.n;
+    const p = clamp(strip.p, 0, last), i = min(floor(p), last); return (strip.n = through(between(poses[i], poses[min(i + 1, last)], p - i), { p, i, t: p - i, flat: 0, off: 0, low: 0 }));
+  };
   function draw() {
-    calls = tris = 0; const n = look(), W = canvas.width, H = canvas.height, ready = (s) => s && s.state === "ready" && n.off < 1;
+    calls = tris = 0; const n = look(), up = held();
+    if (up) { paint(up, 0, strip.y); paint(n, strip.y, S.h); } else paint(n);
+    S.frames++;
+  }
+  function paint(n, y0 = 0, y1 = S.h) { // one camera; y0, y1: the part of the screen that it fills
+    const W = canvas.width, H = canvas.height, part = y0 > 0 || y1 < S.h, ready = (s) => s && s.state === "ready" && n.off < 1;
     let A = stills[n.i], B = stills[n.i + 1];
     let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
     if (B && B.night && n.t <= 0.25) ob = 0;                                       // the night still comes with the dusk, not before
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
     const night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
-    solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); if (part) { const a = round(y0 * S.dpr), b = round(y1 * S.dpr); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, W, b - a); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.2, 0.24, 0.2] : [0.38, 0.38, 0.26]), fly.f], life: A && A.i === 0 && life.x > 0 && life.values() });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
@@ -139,7 +152,7 @@ export async function makeLand(o) {
     if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
     if (plan && areas.x > 0.004) plan.rims.flat().forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
     if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
-    gl.bindVertexArray(null); S.frames++;
+    gl.bindVertexArray(null); if (part) gl.disable(gl.SCISSOR_TEST);
   }
   const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
   const ropeMesh = (r) => { const m = mesh(gl, r.data, null, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.FLOAT, false, 16, 32], [2, 3, gl.FLOAT, false, 16, 64]]); m.count = r.n * 2; return m; };
@@ -148,7 +161,7 @@ export async function makeLand(o) {
   const everything = () => [lines, areas, road.draw, road.on, ...Object.values(have), ...foci, ...rims.flatMap((r) => [r.draw, r.on]), ...stills.map((s) => s.on)];
   function wake() { S.dirty = true; if (!raf && !S.asleep && !S.dead && ground) raf = requestAnimationFrame(tick); }
   function tick(t) {
-    raf = 0; if (S.dead || S.asleep) return;
+    raf = 0; if (S.dead || S.asleep) return; if (o.before) { o.before(); if (S.dead || S.asleep) return; } // the page first tells where it is: the picture and the page move in the same frame
     if (S.dirty) quiet = false; const gap = clock ? t - clock : 0; if (quiet && gap > 0 && gap < 24) { raf = requestAnimationFrame(tick); return; } // for the light alone 30 frames in a second are enough
     const dt = clock ? clamp(gap / 1000, 0, o.step || 0.05) : 1 / 60; // step: longest step of time in one frame (the tests use a long one)
     clock = t; let go = false;
@@ -196,12 +209,12 @@ export async function makeLand(o) {
   function freePlan() { if (!plan) return; plan.lines.free(); plan.rims.flat().forEach((m) => m.free()); gl.deleteTexture(plan.mask); plan = null; }
 
   // ---- points of the stage and points of the land
-  const at = () => now || look();
+  const at = () => now || look(), over = (y) => (strip && y < strip.y ? held() : null) || at();
   function ray(x, y) { // the point of the ground under a point of the stage, or null for the sky
-    const n = at(), a = ((x / S.w) * 2 - 1) * n.tx, b = (1 - (y / S.h) * 2) * n.ty, { pos: e, f, r, u } = n.eye, d = [0, 1, 2].map((i) => f[i] + r[i] * a + u[i] * b), k = 1 - n.flat, over = (t) => e[1] + d[1] * t - groundAt(e[0] + d[0] * t, e[2] + d[2] * t) * k;
+    const n = over(y), a = ((x / S.w) * 2 - 1) * n.tx, b = (1 - (y / S.h) * 2 + n.low) * n.ty, { pos: e, f, r, u } = n.eye, d = [0, 1, 2].map((i) => f[i] + r[i] * a + u[i] * b), k = 1 - n.flat, above_ = (t) => e[1] + d[1] * t - groundAt(e[0] + d[0] * t, e[2] + d[2] * t) * k;
     if (n.flat >= 1) { const t = -e[1] / d[1]; return t > 0 ? [e[0] + d[0] * t, 0, e[2] + d[2] * t] : null; }
-    let t = 0.02, s = 0.02; while (t < 130 && over(t) > 0) { s = max(0.012, t * 0.012); t += s; } if (t >= 130) return null;
-    let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (over(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
+    let t = 0.02, s = 0.02; while (t < 130 && above_(t) > 0) { s = max(0.012, t * 0.012); t += s; } if (t >= 130) return null;
+    let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (above_(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
   }
   const onPlan = (vb) => { const m = map || planMap(o.world || [0, 0, 4367, 3575], null), c = m.toScene(vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return [c[0], c[1], (vb[2] / 2) * m.k, (vb[3] / 2) * m.k]; };
   function travel(from, to, vb, ms) {
@@ -220,11 +233,15 @@ export async function makeLand(o) {
     },
     lines(v, ms = 400) { v = clamp(+v || 0); if (v !== lines.goal) { lines.to(v, reduced ? 0 : ms); wake(); } },                          // strength of all plot lines
     words(a, b) { if ((words ? words[1] : 0) !== (b || 0)) { words = b ? [a, b] : null; wake(); } },                                      // the words stand left of a..b (css px): lines on the land fade out there
+    frame(dy, s) { // the picture comes in with its window: it stands dy css px lower. s: { y, p, names }: above y the screen still shows the picture of place p; names: project() is for that one
+      dy = dy || 0; const a = strip, same = !s === !a && (!s || (a.y === s.y && a.p === s.p && a.names === s.names)); if (dy === low && same) return;
+      if (!same) strip = s ? { ...s, n: a && a.p === s.p ? a.n : null } : null; low = dy; wake();
+    },
     areas(v, ms = 700) { v = clamp(+v || 0); if (v !== areas.goal) { areas.to(v, reduced ? 0 : ms); wake(); } },                          // a thin line around every block
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
     resize(w, h, d) { if (!(w > 0 && h > 0)) return; const f = best(d); if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
-    project([x, y, z]) { const n = at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
+    project([x, y, z]) { const n = (strip && strip.names && held()) || at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
     ground: groundAt,
     planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
@@ -257,7 +274,7 @@ export async function makeLand(o) {
       for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
     },
   };
-  function setPoses() { poses = stills.map((s) => pose(s.v, S.w, S.h)); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
+  function setPoses() { if (strip) strip.n = null; poses = stills.map((s) => pose(s.v, S.w, S.h)); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
 
   // ---- the start: the still of the first pose, the heights and the houses. The rest comes after the first frame
   try {

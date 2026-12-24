@@ -159,7 +159,7 @@ Gloock for everything that is said loud (headings, prices, names of steps), Inst
 ## Layout
 
 - One margin for every section (`--m`, 20 to 88px, more on very wide screens). Left and right edges are the same everywhere.
-- On the land, text stands in one column on the left (about 42% of the width) and the land stays free on the right. On a phone the land is in the upper part and the text comes in a teal panel below it.
+- On the land, text stands in one column on the left (about 42% of the width) and the land stays free on the right. On a phone the land is in the upper part and the text comes in a teal panel below it. The picture travels in with its window (`land.frame`, `frame()` in `src/home.js`): a visitor first sees the hills or the plan, never a strip of near ground. Two windows that are open at once each keep their own picture.
 - On paper, two unequal columns (5 to 7); the side changes from section to section. No row of equal cards.
 - Phones: the header has the logo and two links. A bar at the bottom has Call, WhatsApp and Book a call; it names the block on the screen, and one tap lands on the form with name, number and button in view.
 - Screens of 1680px and more get larger text, not more empty space.

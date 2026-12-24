@@ -73,7 +73,7 @@ function mount(root) {
   const off = new AbortController(), q = (s) => root.querySelector(s), on = (t, ev, f, o = {}) => t.addEventListener(ev, f, { signal: off.signal, ...o });
   H = {
     root, off, io: [], raf: 0, s: {}, m: null, tags: new Map(), hover: null, pan: "A", dirty: true, film: { k: -1, want: true },
-    stage: q(".stage"), stills: q(".stills"), tagbox: q(".tags"), main: q("main"), hdr: q(".hdr"), bar: q(".cbar"), h1: q(".mega"), end: q(".heroend"), ridge: q(".ridge"),
+    stage: q(".stage"), stills: q(".stills"), shade: q(".shade"), tagbox: q(".tags"), main: q("main"), hdr: q(".hdr"), bar: q(".cbar"), h1: q(".mega"), end: q(".heroend"), ridge: q(".ridge"),
     hero: q(".a-hero"), filmsec: q(".film"), pin: q(".filmpin"), box: q(".filmbox"), video: q(".filmv"), where: q(".a-where"), cols: [...root.querySelectorAll(".col")],
     prices: q(".a-prices"), light: q(".light"), wipe: q(".wipe"), light2: q(".light.l2"), night: q(".a-night"), foot: q(".ft"),
   };
@@ -108,8 +108,9 @@ function measure() {
     vw, vh, sv, phone, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
     w0, c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
-    // (a phone: the window with the land slides in on the whole plan, then the camera flies to Block A in it)
-    knots: [[w0, 2], ...(phone ? [[c2 - 0.98 * sv, 2.02], [c2 - 0.42 * sv, 3], [p0 - 0.32 * sv, 3.02], [p0 + 0.09 * PL, 4]] : [[c2 - 0.8 * sv, 2.03], [c2 - 0.12 * sv, 3], [p0 - 0.64 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
+    // (a phone: the land is seen through a window above the words of each part; the camera flies while the window comes in)
+    wins: phone ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
+    knots: [[w0, 2], ...(phone ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.8 * sv, 2.03], [c2 - 0.12 * sv, 3], [p0 - 0.64 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
     rest: { A: p0 + (phone ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
     colR: phone ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
@@ -149,13 +150,12 @@ function tick() {
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - FIRST, 0, 2)] : null;
   s.named = s.block && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
-  camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
+  frame(y, s); camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
   const fade = 1 - clamp((y - (m.phone ? 0.12 : 0.22) * sv) / ((m.phone ? 0.24 : 0.34) * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
   if (!H.signed) { // the words dissolve just before they reach the header (its text would lie on them)
     const cut = Math.round(clamp(y + m.hdr - m.h1[0] + 6, -48, m.h1[1] + 8)), soft = Math.round(clamp(y, 0, 48)), k = y > 1 && cut > -48 ? cut + " " + soft : "";
     if (k !== H.cut) { H.cut = k; H.h1.style.webkitMaskImage = H.h1.style.maskImage = k ? `linear-gradient(transparent ${cut}px,#000 ${cut + soft}px)` : ""; }
   }
-  if (m.phone && s.zone === 2) { const k = clamp((y - m.n0 + 0.7 * sv) / (0.5 * sv)).toFixed(3); if (k !== H.ns) H.stage.style.setProperty("--ns", (H.ns = k)); } // night on a phone: first the land with its lamps, then the shade for the words
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
@@ -180,7 +180,24 @@ function camera(s) {
     H.stage.dataset.shade = s.act === "hero" ? "foot" : !phone && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
     if (L) { const other = s.zone !== o.zone; edge(); L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
   }
-  if (!H.live) pictures(s.p);
+  if (!H.live) pictures(H.m.phone ? Math.max(H.nth, s.p) : s.p); // a phone: every window opens with its own picture
+}
+// the land comes in with its window, like a picture on the page: it stands lower while the upper edge of the window is still on the screen (0.86: a little slower
+// than the page, so it lies deeper). On a phone two windows can be open at once: the upper one keeps its own picture until it has left the screen
+function frame(y, s) {
+  const m = H.m, list = s.zone === 1 ? m.wins : s.zone === 2 ? [[m.n0, 1e9, "night", 7]] : []; let i = list.length - 1; while (i > 0 && list[i][0] >= y + m.sh) i--;
+  const w = list[i], top = w ? clamp(w[0] - y, 0, m.sh) : 0, u = top > 0 && list[i - 1], low = top * (m.calm ? 1 : 0.86);
+  H.strip = u && u[1] > y ? { y: (u[1] + w[0]) / 2 - y, p: along(w[0] - m.sh), names: s.act === u[2] } : null; H.nth = w ? w[3] : 0; H.mine = !m.phone || !w || s.act === w[2] || !!(H.strip && H.strip.names); // mine: the window of these names is on the screen
+  if (L) L.frame(low, H.strip);
+  if (low !== H.low) { H.low = low; H.stills.style.transform = H.shade.style.transform = lower(low); }
+  if (!H.live) { upper(H.strip); const e = H.stage.querySelector(".road"); if (e) e.style.transform = H.strip ? "" : lower(low); }
+}
+const lower = (d) => (d ? `translateY(${d.toFixed(1)}px)` : "");
+function upper(q) { // without the live land: the picture in the upper window
+  let e = H.stage.querySelector(".stills2"); if (!q) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement("div"); e.className = "stills2"; H.stills.after(e); }
+  const k = PATH[Math.round(q.p)]; if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = still(k).replace(' loading="lazy"', ""); e.firstElementChild.classList.add("on"); }
+  e.style.clipPath = `inset(0 0 calc(100% - ${q.y.toFixed(0)}px) 0)`;
 }
 function pictures(p) { // without the live land: the picture of the nearest view, with a soft change
   const i = Math.round(p);
@@ -195,7 +212,7 @@ function road() { // Park Road from the main gate, drawn over the still picture 
   if (!on) { if (e) e.classList.remove("on"); return; }
   const pts = route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind); if (pts.length < 2) return;
   if (!e) { H.stage.insertBefore(document.createRange().createContextualFragment('<svg class="road"><path pathLength="1"/><path pathLength="1"/></svg>'), H.stage.querySelector(".shade")); e = H.stage.querySelector(".road"); }
-  const d = "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L"); for (const k of e.children) k.setAttribute("d", d);
+  const d = "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L"); for (const k of e.children) k.setAttribute("d", d); e.style.transform = H.strip ? "" : lower(H.low);
   void e.getBoundingClientRect(); e.classList.add("on");
 }
 // where a point of the land is on the screen, from the camera of a still picture (cover, centred)
@@ -205,7 +222,8 @@ function place(p, i) {
   const f = un(sub(v.look, v.pos)), r = un(cr(f, [0, 1, 0])), u = cr(r, f), d = sub([p[0], p[1] || 0, p[2]], v.pos), z = dot(d, f), k = Math.max(sw / (2 * v.tx), sh / (2 * v.ty));
   return { x: sw / 2 + (dot(d, r) / z) * k, y: sh / 2 - (dot(d, u) / z) * k, behind: z <= 0 };
 }
-const spot = (p) => (H.live && L ? L.project(p) : place(p, H.pic || 0));
+const shown = () => (H.strip && H.strip.names ? Math.round(H.strip.p) : H.pic || 0); // without the live land: the picture that has the names
+const spot = (p) => { if (H.live && L) return L.project(p); const q = place(p, shown()); if (q && !(H.strip && H.strip.names)) q.y += H.low || 0; return q; };
 
 // the first picture is on the screen (or three seconds are over)
 const painted = () => new Promise((f) => {
@@ -226,7 +244,7 @@ function startLand() {
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
@@ -330,7 +348,7 @@ function names(s) {
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
   if (flight && L) return flight(L.sheet(), L.flown);
-  const W = H.m.sw, B = H.m.sh, p = H.s.p || 0, rest = Math.abs(p - Math.round(p)) < 0.35 && (H.live || H.pic === Math.round(p)), side = H.s.zone === 1 ? H.m.colR : 0, list = [];
+  const W = H.m.sw, B = H.m.sh, p = H.s.p || 0, rest = H.mine && Math.abs(p - Math.round(p)) < 0.35 && (H.live || shown() === Math.round(p)), side = H.s.zone === 1 ? H.m.colR : 0, list = [];
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;

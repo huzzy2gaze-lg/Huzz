@@ -21,6 +21,7 @@ npx vite preview --port 4173 --outDir /tmp/dist-t
 | `land/poses.cjs` | At each camera stop the live 3D equals the picture from Blender | `npx vite --port 5199 --strictPort` |
 | `land/fly.cjs` | The flight from the land to the numbered plan ends exactly on the plan | the same |
 | `land/points.cjs` | A tap on the land finds the right plot and block | the same |
+| `land/window.cjs` | The picture travels with its window: the same picture, only lower; names and taps go with it; two open windows each keep their own picture | the same |
 | `land/life.cjs` | The 3D sleeps when nothing moves, resizes, ends without errors, and tells the page when the graphics card stops it | the same |
 | `land/light.cjs` | The living first screen: the clouds move, evening and night come after a while, the button for night and day, the light rests when the visitor scrolls on, nothing stays in memory | the same |
 | `flow-art.cjs`, `flow5-art.cjs` | The old claude.ai test page. Not kept up to date since the new design of December 2026 | `npm run build:artifact`, then a static server on port 8766 |
