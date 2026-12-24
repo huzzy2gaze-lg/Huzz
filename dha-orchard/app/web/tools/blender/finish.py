@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turns a render of land_scene.py into a finished picture: sky and thin cloud, air between the camera and the hills,
 light of the street lamps, bloom, tone curve (AgX from Blender's own colour files).
-  python3 finish.py <land dir> <in.exr> <out.png|jpg|webp> --view hero-w --state gold [--ev 0.0] [--q 90] [--w 1600]
+  python3 finish.py <land dir> <in.exr> <out.png|jpg|webp> --view hero-w --state gold [--ev 0.0] [--q 90] [--w 1600] [--moon hero-w-dim.exr]
+--moon: a second render of the same view in even light. A night gets the shape of the land from it (state values "moon", "mixed").
 The sky comes from land_scene.py sky (sky-<state>.exr, a full panorama), so the picture and the live scene have one sky."""
 import sys, os, json, math
 import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
@@ -75,11 +76,22 @@ else:
         w_ = (sm(dist, 11000, 19500) * (1 - sm(pos[..., 2], 260, 430)) * (d[..., 1] < 0) * ab * (al[..., 0] > .02))[..., None]; far_ = sky_ + (pl - sky_) * k_; land = land + (far_ - land) * w_
     full = land * al + bg * (1 - al)
     disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
+    if opt('moon'):                                                                # moon light: a second render of the same view in soft daylight, very weak and blue, stronger on the scheme
+        qm = exr(opt('moon')); mo = np.stack([pick(qm, 'Combined.' + c) for c in 'RGB'], -1); mo = cv2.resize(np.nan_to_num(mo), (w, h), interpolation=cv2.INTER_AREA) if mo.shape[:2] != (h, w) else np.nan_to_num(mo); q_ = np.load(LAND + '/scheme.npz'); U_ = 436.7; ph, pw_ = q_['use'].shape
+        ins_ = cv2.remap(cv2.GaussianBlur(q_['inside'].astype(np.float32), (0, 0), 9), (pos[..., 0] / M * U_ + pw_ / 2).astype(np.float32), (-pos[..., 1] / M * U_ + ph / 2).astype(np.float32), cv2.INTER_LINEAR, borderValue=0) * (dist > 0); lu = (mo @ np.float32([.2126, .7152, .0722]))[..., None]
+        full = full + (lu * .55 + mo * .45) * np.float32(ST.get('moon_tint', (.62, .80, 1.25))) * (ST.get('moon', .02) * (ST.get('moon_out', .45) + (1 - ST.get('moon_out', .45)) * ins_))[..., None] * T * (dist > 0)[..., None]
     if ST['night'] > 0:
         gl = ST.get('ground', 1.); lit = full.max(axis=2, keepdims=True); full = np.where(dist[..., None] > 0, full * (1 + (gl - 1) * np.exp(-lit / .35) * np.exp(-np.maximum(dist[..., None], 0) / 4200)), full)   # the light of the lamps on streets and plots, a little stronger (the bright windows stay)
+    if ST.get('streets'):                                                          # the asphalt of the scheme shines in the light of its lamps: from far away a street at night is a warm line, not a row of dots
+        q_ = np.load(LAND + '/scheme.npz'); D = np.load(LAND + '/lamps.npz'); k_ = D['scheme']; L = D['p'][k_]; U_ = 436.7; mp = M / U_; ph, pw_ = q_['use'].shape; road = cv2.GaussianBlur((q_['use'] == 1).astype(np.float32), (0, 0), .8)
+        some = np.random.default_rng(5).uniform(1 - ST.get('mixed', 0), 1 + ST.get('mixed', 0), len(L)).astype(np.float32); big = L[:, 2] > 8.4; I = np.zeros((ph, pw_), np.float32); np.add.at(I, ((L[:, 1] * U_ + ph / 2).astype(int).clip(0, ph - 1), (L[:, 0] * U_ + pw_ / 2).astype(int).clip(0, pw_ - 1)), some * np.where(big, ST.get('avenue', 2.6), 1.))
+        near_, far_ = (cv2.GaussianBlur(I, (0, 0), s_ / mp) * 2 * np.pi * (s_ / mp) ** 2 for s_ in ST.get('pools', (6.5, 19.))); G = (near_ * .6 + far_ * .4) * (road + (1 - road) * ST.get('spill', .16))
+        X_, Z_ = pos[..., 0] / M * U_ + pw_ / 2, -pos[..., 1] / M * U_ + ph / 2; g = (cv2.remap(G, X_.astype(np.float32), Z_.astype(np.float32), cv2.INTER_LINEAR, borderValue=0) * (dist > 0))[..., None]
+        if opt('moon'): al_ = mo / np.maximum(np.median(mo[(g[..., 0] > .8) & (dist > 0)], 0), 1e-6); g = g * np.clip(al_, 0, 2.2)       # asphalt, grass and trees each send back their own part of the light
+        full = full + g * np.float32([1., .60, .27]) * ST['streets'] * T
     if ST['night'] > 0:                                                            # the lamp heads: small warm lights, hidden behind hills and houses
         D = np.load(LAND + '/lamps.npz'); L = D['p']; P3 = np.stack([L[:, 0], D['y'] + L[:, 2] / M * 1.0, L[:, 1]], 1) - p; zc = P3 @ f; ok = zc > .05; sx, sy = (P3 @ r)[ok] / zc[ok] / v['tx'], (P3 @ u)[ok] / zc[ok] / v['ty']; zc = zc[ok]; inn = (np.abs(sx) < 1) & (np.abs(sy) < 1); sx, sy, zc = sx[inn], sy[inn], zc[inn]; st = L[ok][inn][:, 3]; ins = D['scheme'][ok][inn]
-        ix, iy = ((sx + 1) / 2 * w).astype(int), ((1 - sy) / 2 * h).astype(int); md = dist[iy, ix]; vis = (md == 0) | (md > zc * M * .985); I = np.zeros((h, w, 3), np.float32); pw = ST['night'] * st * (max(w, h) / 2592) ** 2 * np.clip(30 / zc ** 2, .02, 6) * np.exp(-zc * M / 9000); np.add.at(I, (iy[vis], ix[vis]), (np.where(ins[:, None], np.float32([1, .68, .36]), np.float32([1, .60, .28])) * pw[:, None])[vis])
+        ix, iy = ((sx + 1) / 2 * w).astype(int), ((1 - sy) / 2 * h).astype(int); md = dist[iy, ix]; vis = (md == 0) | (md > zc * M * .985); I = np.zeros((h, w, 3), np.float32); st = np.where(ins, st * ST.get('heads', 1.) * np.random.default_rng(6).uniform(1 - ST.get('mixed', 0), 1 + ST.get('mixed', 0), len(st)), st); pw = ST['night'] * st * (max(w, h) / 2592) ** 2 * np.clip(30 / zc ** 2, .02, 6) * np.exp(-zc * M / 9000); np.add.at(I, (iy[vis], ix[vis]), (np.where(ins[:, None], np.float32([1, .68, .36]), np.float32([1, .60, .28])) * pw[:, None])[vis])
         k = max(w, h) / 2592; h1, h2, h3 = ST.get('halo', (5, 9, 11)); full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * h1 + cv2.GaussianBlur(I, (0, 0), 5 * k) * h2 + blur(I, 26 * k) * h3) * ST.get('lampgain', 1.) * v.get('lamp', 1.)   # a small halo only: a wide one hides the lit streets
 
 ev = 2 ** (ST.get('ev', 0) + float(opt('ev', 0))); img = np.maximum(full, 0) * ev * np.float32(ST.get('wb', (1, 1, 1)))

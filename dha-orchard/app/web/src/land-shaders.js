@@ -88,7 +88,7 @@ vec2 turnOver(float t, float a, float b) { float c = .5 + clamp(.15 * log2((a + 
 
 // ---- the living light of the first picture (src/land-life.js): five pictures from one camera, mixed for every dot
 const LIFE = `
-uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from and to; the land in the sun, from and to; clouds: four soft noises that repeat
+uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from (day) and to (dusk); the land in the sun, from (high) and to (low), and while the lamps are on tU0 is the night; clouds: four soft noises that repeat
 uniform vec4 uLife;                                                               // how much of the living light; way from tS0 to tS1; way from tU0 to tU1; how strong the sun is
 uniform vec4 uWind;                                                               // where the wind has carried the clouds: over the land (north, east), in the sky (north, east)
 uniform vec4 uLamp;                                                               // height under which the last sun is gone; the lamps come on: 0..1, or -1; how dark the day pictures get; how much cloud
@@ -103,13 +103,15 @@ float lampAt(vec3 p) {                                                          
   float at = mix(.13 + .5 * smoothstep(.2, .8, n), d / 13.5 * .75, in_), far = smoothstep(6., 17., length(p.xz)); at = mix(at, .2, far); return smoothstep(at, at + mix(mix(.36, .14, in_), .74, far), uLamp.y); // the far plain, seen flat: all of it together, softly
 }
 vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
-  vec3 a = textureGrad(tS0, uv, gx, gy).rgb;
-  if (uLamp.y >= 0.) {                                                            // the dark comes everywhere at the same time, the lamps come on one after the other. Lamp light is warm: that is how it is found in the night picture
-    vec3 n = textureGrad(tS1, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q);
+  vec3 a = textureGrad(tS0, uv, gx, gy).rgb; bool lamps = uLamp.y >= 0.;
+  if (uLife.z > 0. && uLife.y < 1.) a = toShow(toLight(a) * mix(vec3(1.), vec3(1.42, 1.02, .66), uLife.z)); // under a low sun the shade gets its light from a yellow sky. Blue shade beside orange land looks like a lake
+  if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
+  if (lamps) {                                                                    // the dark comes everywhere at the same time, the lamps come on one after the other. Lamp light is warm: that is how it is found in the night picture
+    vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q);
     a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + (toLight(n) - l) * lampAt(p));
-  } else if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
-  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= sunAt(p.xz); if (s < .004) return a;
-  vec3 b = textureGrad(tU0, uv, gx, gy).rgb; if (uLife.z > 0.) b = mix(b, textureGrad(tU1, uv, gx, gy).rgb, uLife.z);
+  }
+  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); if (s < .004) return a;
+  vec3 b = uLife.z > 0. ? textureGrad(tU1, uv, gx, gy).rgb : vec3(0.); if (!lamps && uLife.z < 1.) b = mix(textureGrad(tU0, uv, gx, gy).rgb, b, uLife.z);
   vec3 l = toLight(a); return toShow(l + (toLight(b) - l) * s);
 }
 `;
@@ -263,7 +265,7 @@ float streaks(vec3 d) {                                                         
   return pow(clamp((n - .47) / .34, 0., 1.), 1.3) * clamp((big - .36) / .24, 0., 1.) * clamp((d.y - .02) / .10, 0., 1.);
 }
 vec3 heaven(vec2 uv, vec3 d) {
-  vec3 a = mix(texture(tS0, uv).rgb, texture(tS1, uv).rgb, uLamp.y >= 0. ? uLamp.y : uLife.y); if (uLife.w > 0.) a = mix(a, mix(texture(tU0, uv).rgb, texture(tU1, uv).rgb, uLife.z), uLife.w);
+  vec3 a = mix(texture(tS0, uv).rgb, texture(tS1, uv).rgb, uLife.y), u = texture(tU0, uv).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, texture(tU1, uv).rgb, uLife.z), uLife.w);
   float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud * (.72 + .7 * pow(max(dot(normalize(d.xz), vec2(.27066, -.96267)), 0.), 3.)); return toShow(mix(l, sun, n));
 }
 `;

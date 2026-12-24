@@ -4,6 +4,7 @@
 const { chromium } = require('playwright');
 const [, , part = 'all', port = '4173', gl] = process.argv; const URL = `http://localhost:${port}/?demo`; let bad = 0;
 const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more); if (!c) bad++; };
+const NET = require('../public/land/land.json').net.length;
 (async () => {
   const b = await chromium.launch({ args: gl ? ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] : [] });
   const open = async (w, h, o = {}) => {
@@ -24,7 +25,9 @@ const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more);
     await p.click('.heroend [data-mapopen]'); await p.waitForSelector('.xmaplayer svg', { timeout: 20000 }); await p.waitForTimeout(700); ok(true, 'the plan opens');
     await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.xmaplayer'), null, { timeout: 8000 }); await p.waitForTimeout(200);
     ok(await p.evaluate(() => /See the plan/.test(document.activeElement.textContent)), 'Escape closes it and the focus goes back');
-    await p.evaluate(() => document.querySelector('#numbers').scrollIntoView({ block: 'end', behavior: 'instant' })); await p.waitForTimeout(500);
+    // the finder of a wide screen fades in at its place. The keyboard reaches it before: then the page goes there
+    await p.evaluate(() => { location.hash = '#where'; }); await p.waitForTimeout(700); await p.evaluate(() => document.querySelector('#hf_n').focus({ preventScroll: true })); await p.waitForTimeout(2000);
+    ok(inView(await box(p, '#homeFind')) && await p.evaluate(() => getComputedStyle(document.querySelector('#numbers')).opacity === '1'), 'a keyboard user comes to the place where the finder stands');
     await p.fill('#hf_n', '99999'); await p.click('#homeFind button'); await p.waitForTimeout(200); ok(/has no plot 99999/.test(await p.textContent('#hf_err')), 'a wrong plot number gives a clear message');
     await p.fill('#hf_n', '120'); await p.click('#homeFind button'); await p.waitForSelector('.plotcard', { timeout: 15000 }); ok(/A-120/.test(await p.textContent('.plotcard')), 'plot A-120 opens with its card');
     await p.click('.plotcard .rose'); await p.waitForTimeout(1500); ok(await p.evaluate(() => !document.querySelector('.xmaplayer') && /A-120/.test((document.querySelector('.about') || {}).textContent || '')), 'the call is about this plot');
@@ -91,12 +94,12 @@ const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more);
     ok(r.play === 0, 'no film starts by itself'); ok(r.hidden === 0, 'no text stays hidden'); await done(p, 'reduced motion');
     // the names on the still pictures: scrolled in steps from Park Road to the whole plan and to the prices, on a laptop and a phone
     for (const [w, h, o, t] of [[1440, 900, {}, 'laptop'], [390, 844, phone, 'phone']]) {
-      const n = await open(w, h, o), c = await n.evaluate(() => document.querySelectorAll('.a-where .col')[1].getBoundingClientRect().top + scrollY), up = o.isMobile ? 0.62 : 0;
+      const n = await open(w, h, o), c = await n.evaluate((m) => (m ? document.querySelectorAll('.a-where .col')[1].getBoundingClientRect().top : document.querySelector('.a-where .col').getBoundingClientRect().bottom) + scrollY, !!o.isMobile), up = o.isMobile ? 0.62 : 0;
       const names = (list) => n.waitForFunction((l) => [...document.querySelectorAll('.tags .tag.on')].map((e) => e.textContent.replace(/\u00a0/g, ' ')).sort().join() === l, list, { timeout: 6000, polling: 100 }).then(() => true, () => false), go = (y) => n.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y);
       for (const k of [-1.4, -0.9, -0.5, -0.1, 0.05]) { await go(c + (k - up) * h); await n.waitForTimeout(250); } ok(await names('A,B,C,D,E,F,G,H'), t + ' without 3D: the eight blocks have their letters');
       // the lines around the blocks. pieces: how many borders; the box of the line and the free part of the picture (right of the words, or above them on a phone)
       const lines = () => n.evaluate(() => { const e = document.querySelector('.rims'); if (!e || !e.classList.contains('on')) return null; const q = e.querySelector('.rim'), r = q.getBoundingClientRect(), s = document.querySelector('.tag.hot.on'), d = s && s.getBoundingClientRect(); return { pieces: (q.getAttribute('d').match(/M/g) || []).length, one: e.classList.contains('one'), l: r.left, r: r.right, t: r.top, b: r.bottom, colour: getComputedStyle(q).stroke, words: innerWidth > 760 ? document.querySelector('.pcol').getBoundingClientRect().right : 0, low: innerWidth > 760 ? innerHeight : document.querySelector('.pcol').getBoundingClientRect().top, pin: d && d.left > r.left && d.left < r.right && d.bottom > r.top && d.bottom < r.bottom }; });
-      let l = await lines(); ok(l && l.pieces === 8 && !l.one, t + ' without 3D: thin lines around all eight blocks', JSON.stringify(l));
+      let l = await lines(); ok(l && l.pieces === NET && !l.one, t + ' without 3D: thin lines between all eight blocks', JSON.stringify(l)); // one line for each border
       const pr = await n.evaluate(() => document.querySelector('.a-prices').getBoundingClientRect().top + scrollY); for (const k of [-0.4, -0.1, 0.1]) { await go(pr + k * h); await n.waitForTimeout(250); } ok(await names('Block A'), t + ' without 3D: then only Block A has its name');
       const PL = await n.evaluate(() => document.querySelector('.a-prices').offsetHeight - innerHeight); for (const [k, f] of [['A', 0.14], ['B', 0.51], ['C', 0.93]]) { await go(pr + f * PL); await names('Block ' + k); await n.waitForTimeout(500); l = await lines(); ok(l && l.one && l.pieces === 1 && l.pin && /229, 138, 160/.test(l.colour) && l.r < w - 1 && l.l > (l.words ? l.words - 40 : 1) && l.b < l.low, `${t} without 3D: the whole of Block ${k} has its rose line, its name stands in it`, JSON.stringify(l)); }
       // lines, names and picture belong together at every place between Park Road and Block C (phone: the upper window keeps its own until it has left the screen)

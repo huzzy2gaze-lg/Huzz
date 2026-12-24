@@ -7,7 +7,7 @@
 //     Their only script is tools/pages/page.js; without it nothing is missing
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
-import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, SOURCES, DISTANCES, PLOT_SIZES, WHO } from "../src/content.js";
+import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, HOME_FAQ, answerText, answerHTML, SOURCES, DISTANCES, PLOT_SIZES, WHO } from "../src/content.js";
 import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot } from "../src/home-view.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,9 +31,11 @@ const possession = MILESTONES.find((m) => /possession/i.test(m[1]));
 
 export const TITLE = "DHA Margalla Orchard Plots: 1 Kanal, 14 & 10 Marla | WH Ventures";
 export const DESCRIPTION = "Plots in DHA Margalla Orchard, Islamabad, an FGEHA scheme developed by DHA Islamabad. 1 Kanal, 14 and 10 Marla. Block A possession target July 2027.";
-const INTRO = `DHA Margalla Orchard is a housing scheme of FGEHA (the Federal Government Employees Housing Authority) on Main Park Road, Chak Shahzad, Islamabad, opposite COMSATS University. DHA Islamabad carries out the development under the agreement of September 2025. ${LEGAL} helps buyers choose, buy and transfer plots in the scheme.`;
+const INTRO = `DHA Margalla Orchard is a housing scheme of FGEHA (the Federal Government Employees Housing Authority) on Main Park Road, Chak Shahzad, Islamabad, opposite COMSATS University. DHA Islamabad carries out the development under the agreement of September 2025. ${LEGAL} is a private property company, not DHA or FGEHA. It helps buyers choose, buy and transfer plots in the scheme.`;
 
 // ---------------------------------------------------------------- structured data
+// questions and answers for search engines: only those that a visitor sees on the same page
+const questions = (id, list) => ({ "@type": "FAQPage", "@id": id, mainEntity: list.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: answerText(a) } })) });
 function jsonLd(site) {
   const org = {
     "@type": "RealEstateAgent", "@id": site + "/#company", name: "WH Ventures", legalName: LEGAL, url: site + "/",
@@ -49,7 +51,7 @@ function jsonLd(site) {
     containedInPlace: { "@type": "City", name: "Islamabad" },
   };
   const web = { "@type": "WebSite", "@id": site + "/#website", name: "WH Ventures", url: site + "/", publisher: { "@id": site + "/#company" }, inLanguage: "en" };
-  const faq = { "@type": "FAQPage", "@id": site + "/#faq", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  const faq = questions(site + "/#faq", HOME_FAQ);
   return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": [org, web, scheme, faq] })}</script>`;
 }
 
@@ -82,9 +84,9 @@ h1{font:400 clamp(44px,6.1vw,100px)/1 var(--disp);letter-spacing:-.018em;word-sp
 .lead .fine{font-size:16px;color:var(--sage)}
 .toc{display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:26px}.toc a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
 .pair{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,5vw,88px);align-items:center;padding:clamp(56px,10vh,108px) var(--m) 0}
-.pair h2{font:400 clamp(34px,3.7vw,58px)/1.05 var(--disp);letter-spacing:-.012em;word-spacing:.05em;text-wrap:balance}.pair p{margin-top:16px;max-width:30em}.pair .fine{font-size:16px;color:var(--slate)}.pair .btn{margin-top:26px}
+.pair h2{font:400 clamp(34px,3.7vw,58px)/1.05 var(--disp);letter-spacing:-.012em;word-spacing:.05em;text-wrap:balance}.pair p{margin-top:16px;max-width:30em}.pair .fine{font-size:16px;color:var(--slate)}
 .map{position:relative;display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#3B4229;color:#fff;text-decoration:none}.map img{position:absolute;inset:0;width:100%;height:100%;display:block;transition:transform .7s var(--out)}
-.map span{position:absolute;left:18px;bottom:18px;display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--abyss);font-weight:600;font-size:17px}
+.map span{position:absolute;left:18px;bottom:18px;display:flex;align-items:center;min-height:50px;padding:0 22px;border-radius:8px;background:var(--abyss);font-weight:600;font-size:17px;transition:transform .12s ease}.map:active span{transform:scale(.975)}
 .tab{width:100%;border-collapse:collapse;margin-top:24px}.tab :is(th,td){text-align:left;white-space:nowrap;padding:11px 12px 11px 0;border-top:1px solid var(--line);font-weight:400}.tab thead th{border:0;padding-top:0;font-size:16px;color:var(--slate)}.tab tbody th{font-weight:600}.tab :is(th,td):last-child{text-align:right;padding-right:0}
 .body{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(44px,8vh,88px) clamp(32px,5vw,88px);padding:clamp(56px,10vh,108px) var(--m)}
 @media (min-width:901px){.body h2{position:sticky;top:36px;align-self:start}}
@@ -97,15 +99,15 @@ h1{font:400 clamp(44px,6.1vw,100px)/1 var(--disp);letter-spacing:-.018em;word-sp
 .st5,.tl{list-style:none}${shared("motion")}${shared("dates")}${shared("dates-tall")}.tl{margin-top:4px}.tl li,.tl li.last{padding-right:120px}.tl .art,.tl li.last .art{width:96px;max-height:84px}
 ${shared("steps")}.qa dt{display:block;font-weight:600;font-size:19px;line-height:1.35}
 .dates{list-style:none}.dates li{display:grid;grid-template-columns:11em 1fr;gap:20px;padding:16px 0;border-top:1px solid var(--line)}.dates > li > span{color:var(--gold-ink);font-weight:600}
-.qa dt{padding-top:18px;border-top:1px solid var(--line)}.qa dd{margin:6px 0 20px}
+.qa dt{padding-top:18px;border-top:1px solid var(--line)}.qa dd{margin:6px 0 20px}.qa dd > * + *{margin-top:8px}
 .body ul.dots{padding-left:1.2em}.body ul.dots li + li{margin-top:8px}
 .doc{max-width:48em;padding:0 var(--m) clamp(56px,10vh,108px);margin:0 auto;box-sizing:content-box}.doc h2{font:400 30px/1.15 var(--disp);margin:44px 0 12px}.doc p + p{margin-top:12px}.doc ul{padding-left:1.2em;margin:10px 0 12px}.doc li + li{margin-top:7px}.doc .date{color:var(--slate);margin:26px 0}.doc .box{border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:20px 0}
 .talk{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px clamp(32px,5vw,88px);align-items:end;padding:clamp(56px,9vh,96px) var(--m);background:var(--teal)}.talk h2{font:400 clamp(38px,4.45vw,68px)/1.04 var(--disp);letter-spacing:-.012em;word-spacing:.05em;text-wrap:balance}.talk p{text-wrap:balance;font-size:clamp(18px,1.4vw,21px);line-height:1.5;color:#D8E4E2;max-width:34em}.row{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
-footer{padding:clamp(44px,7vh,72px) var(--m) 40px;color:#D8E4E2}.ftname{font:400 32px/1 var(--disp);word-spacing:.07em;color:#fff}footer nav{display:flex;flex-wrap:wrap;gap:0 30px;margin:20px 0 20px}footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff;text-decoration:none}footer p{font-size:15px;line-height:1.55;color:var(--sage);max-width:62em}footer p + p{margin-top:12px}footer p a{white-space:nowrap}
+footer{padding:clamp(44px,7vh,72px) var(--m) 40px;color:#D8E4E2}.ftname{font:400 32px/1 var(--disp);word-spacing:.07em;color:#fff}footer nav{display:flex;flex-wrap:wrap;gap:0 30px;margin:20px 0 20px}footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff;text-decoration:none}footer p{font-size:15px;line-height:1.55;color:var(--sage);max-width:62em}footer p + p{margin-top:12px}footer .ftnot{font-size:18px;line-height:1.5;color:#fff;max-width:36em}footer p a{white-space:nowrap}
 @media (hover:hover){.map:hover img,.others a:hover img{transform:scale(1.03)}.others a:hover b{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}.btn.rose:hover{background:var(--rose-hi)}.btn.line:hover{background:rgba(255,255,255,.12)}.hd nav a:hover{border-bottom-color:currentColor}footer nav a:hover{text-decoration:underline}}
 @media (max-width:1080px){.hd nav a:not(.k){display:none}}
-@media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair .say{display:contents}.pair .map{order:1;margin-top:26px}.pair .tab{order:2}.pair .tab ~ *{order:3}.pair .btn{justify-self:start}.body{grid-template-columns:minmax(0,1fr);gap:18px}.body section > div{margin-bottom:38px}.talk{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:1fr 1fr;justify-content:stretch}}
-@media (max-width:640px){body{font-size:17px}.hd{height:66px;gap:18px}.brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}.hd nav a{font-size:16px}.hd .btn{display:none}.dates li,.who > div{grid-template-columns:1fr;gap:2px}.row .btn{width:100%}.pair .map{margin:26px calc(-1*var(--m)) 0;border-radius:0}.pair .btn{justify-self:stretch}.tab .yd{display:none}.others{grid-template-columns:1fr}.others a{grid-template-columns:112px 1fr}
+@media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair .say{display:contents}.pair .map{order:1;margin-top:26px}.pair .tab{order:2}.pair .tab ~ *{order:3}.body{grid-template-columns:minmax(0,1fr);gap:18px}.body section > div{margin-bottom:38px}.talk{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:1fr 1fr;justify-content:stretch}}
+@media (max-width:640px){body{font-size:17px}.hd{height:66px;gap:18px}.brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}.hd nav a{font-size:16px}.hd .btn{display:none}.dates li,.who > div{grid-template-columns:1fr;gap:2px}.row .btn{width:100%}.pair .map{margin:26px calc(-1*var(--m)) 0;border-radius:0}.tab .yd{display:none}.others{grid-template-columns:1fr}.others a{grid-template-columns:112px 1fr}
 .tl li,.tl li.last{padding-right:96px}.tl .art,.tl li.last .art{width:80px}${shared("steps-small")}
 .cbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--abyss);color:#fff;border-top:1px solid rgba(234,241,238,.18);transition:transform .32s var(--sheet);view-transition-name:bar}.cbar.away{transform:translateY(110%);visibility:hidden;transition:transform .32s var(--sheet),visibility 0s .32s}
 .cb{display:grid;justify-items:center;align-content:center;gap:3px;min-width:78px;height:50px;text-decoration:none;font:600 14px/1 var(--body)}.cbar .btn{padding:0 10px}.has-bar footer{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}}
@@ -133,7 +135,7 @@ const SCRIPT = `assets/page-${short("tools/pages/page.js")}.js`;
 const FOOT = foot(defaultModel(Date.now())).replace(/<button[^>]*data-mapopen[^>]*>(.*?)<\/button>/, '<a href="/#plan">$1</a>');
 
 // about: what the visitor writes to us about (WhatsApp). book: the address of the form; #book-a already knows the block
-function page(site, path, title, description, { pic = "", lead, body, about = "plots in DHA Margalla Orchard", book = "/#book", bar = true }, font) {
+function page(site, path, title, description, { pic = "", lead, body, about = "plots in DHA Margalla Orchard", book = "/#book", bar = true, ld }, font) {
   const chat = wa(`I want to know about ${about}.`), calls = callBar(defaultModel(Date.now())).replace(/href="https:\/\/wa\.me[^"]*"/, `href="${chat}"`).replace('href="#book"', `href="${book}"`);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -141,7 +143,7 @@ function page(site, path, title, description, { pic = "", lead, body, about = "p
 <link rel="canonical" href="${site}${path}"><link rel="icon" href="/favicon-64.png" type="image/png">
 <meta property="og:type" content="website"><meta property="og:site_name" content="WH Ventures"><meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${site}${path}"><meta property="og:image" content="${site}${OG}"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#06252A"><link rel="preload" href="/${font.gloock}" as="font" type="font/woff2" crossorigin><link rel="preload" href="/${font.sans}" as="font" type="font/woff2" crossorigin>${crumbs(site, path, title)}<style>${CSS(font)}</style><script src="/${SCRIPT}" defer></script></head>
+<meta name="theme-color" content="#06252A"><link rel="preload" href="/${font.gloock}" as="font" type="font/woff2" crossorigin><link rel="preload" href="/${font.sans}" as="font" type="font/woff2" crossorigin>${crumbs(site, path, title)}${ld ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...ld })}</script>` : ""}<style>${CSS(font)}</style><script src="/${SCRIPT}" defer></script></head>
 <body${bar ? ' class="has-bar"' : ""}><a class="skip" href="#text">Skip to the text</a>
 <header class="hd dark"><a class="brand" href="/"><img src="/emblem.svg" alt="" width="44" height="42"><span>WH Ventures</span></a><nav aria-label="Main">${LINKS.map(([h, l, k]) => `<a href="${h}"${k ? ` class="${k}"` : ""}${h === path ? ' aria-current="page"' : ""}>${l}</a>`).join("")}</nav><a class="btn rose" href="${book}">Book a call</a></header>
 <main id="text"><div class="dark">${pic}<div class="lead">${nb(lead)}</div></div>
@@ -169,10 +171,10 @@ function blockPage(site, b, font) {
   const facts = [fact(`about ${tens(x.plots)}`, `plots in Block ${b}`), fact(esc(x.sizes.replace(" · ", ", ")), "plot sizes")];
   if (x.price) facts.push(fact(ask(b), `asking price for 1 Kanal, ${when(x.asOf)}`));
   if (possession) facts.push(fact(month(possession[0]), "FGEHA's target for Block A possession"));
-  const low = b.toLowerCase(), book = `/#book-${low}`;
+  const low = b.toLowerCase(), book = `/#book-${low}`, other = PLOT_SIZES.slice(1).map(([n]) => n).filter((n) => PLOTS.filter((p) => p[0] === b && p[2] === KEY[n]).length > 4).join(" or ");
   const others = PAGES_BLOCKS.filter((o) => o !== b).map((o) => `<a href="/block-${o.toLowerCase()}"><i><img src="${above(o, "t")}" width="320" height="320" loading="lazy" decoding="async" alt=""></i><div><b>Block ${o}</b><span>About ${tens(BLOCKS[o].plots)} plots, ${sizesOf(o)}</span><span>${ask(o)} for 1 Kanal</span></div></a>`).join("");
-  const body = `<section class="pair"><div class="say"><h2>The plots of Block ${b}</h2><p>From straight above, on FGEHA's approved layout plan. Open the plan and tap a plot to see its number and size.</p>${sizeTable(b)}<p class="fine">Counted on the official plan.${b === "C" ? "" : " Some corner plots have other sizes."}</p><a class="btn line" href="/#plan-${low}">Open Block ${b} on the plan</a></div>
-<a class="map" href="/#plan-${low}" tabindex="-1" aria-hidden="true" data-ahead="${font.ahead}"><picture><source media="(max-width: 640px)" srcset="${above(b, "s")}"><img src="${above(b, "l")}" width="1400" height="1400" loading="lazy" decoding="async" alt=""></picture><span>Open the plan</span></a></section>
+  const body = `<section class="pair"><div class="say"><h2>The plots of Block ${b}</h2><p>From straight above, on FGEHA's approved layout plan. Open the plan and tap a plot to see its number and size.</p>${sizeTable(b)}<p class="fine">Counted on the official plan.${b === "C" ? "" : " Some corner plots have other sizes."}</p>${other ? `<p>The price on this page is for 1 Kanal. For ${other}, <a href="${wa(`what is today's price of a ${other} plot in Block ${b} of DHA Margalla Orchard?`)}" target="_blank" rel="noopener">ask us for today's price</a>.</p>` : ""}</div>
+<a class="map" href="/#plan-${low}" data-ahead="${font.ahead}"><picture><source media="(max-width: 640px)" srcset="${above(b, "s")}"><img src="${above(b, "l")}" width="1400" height="1400" loading="lazy" decoding="async" alt=""></picture><span>Open Block ${b} on the plan</span></a></section>
 <div class="body">${part("Where it is", `<p>${esc(INTRO)}</p><p class="cap">By road from the main gate</p><dl class="rows">${DISTANCES.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl><p class="fine">The shortest way on OpenStreetMap roads, in whole kilometres.</p>`)}
 ${part(`How to buy a plot in Block ${b}`, `${stepList()}<p>More in the <a href="/buying-guide">buying guide</a>.</p>`)}
 ${part("Other blocks", `<div class="others">${others}</div><p><a href="/#prices">Compare the prices of Blocks A, B and C</a></p><p class="fine">Prices change from plot to plot. Ask us for today's price of a plot.</p>`)}</div>`;
@@ -184,14 +186,14 @@ ${part("Other blocks", `<div class="others">${others}</div><p><a href="/#prices"
 function guidePage(site, font) {
   const m = defaultModel(Date.now()), toc = [["steps", "The six steps"], ["who", "Who does what"], ["questions", "Questions buyers ask"], ["dates", "Dates"], ["check", "Check it yourself"]];
   const body = `<div class="body">${anchor("steps", "The six steps", stepList())}
-${anchor("who", "Who does what", `<p>${esc(INTRO)}</p><dl class="who" style="margin-top:26px">${WHO.map(([n, v, d]) => `<div><dt>${esc(n)}<span>${esc(v)}</span></dt><dd>${esc(d)}</dd></div>`).join("")}</dl><p class="plain">${LEGAL} is a private property company. We are not DHA or FGEHA.</p>`)}
-${anchor("questions", "Questions buyers ask", `<dl class="qa">${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>`)}
+${anchor("who", "Who does what", `<dl class="who">${WHO.map(([n, v, d]) => `<div><dt>${esc(n)}<span>${esc(v)}</span></dt><dd>${esc(d)}</dd></div>`).join("")}</dl><p class="plain">${LEGAL} is a private property company. We are not DHA or FGEHA.</p>`)}
+${anchor("questions", "Questions buyers ask", `<dl class="qa">${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${answerHTML(a)}</dd>`).join("")}</dl>`)}
 ${anchor("dates", "From development to possession", `${timeline(m)}<figure class="photos">${shot("asphalt", "(max-width:900px) 46vw, 40vw")}${shot("lamps", "(max-width:900px) 46vw, 40vw")}<figcaption>Our photos from the site, 17 November 2026. Dates in the future are targets set by the authority.</figcaption></figure>`)}
 ${anchor("check", "Check it yourself", `<ul class="dates">${SOURCES.map(([t, w, u]) => `<li><span>${esc(t)}</span><div><a href="${u}" target="_blank" rel="noopener">${esc(w)}</a></div></li>`).join("")}</ul>`)}</div>`;
   const pic = `<div class="pic real"><img src="/site/gate-l.webp" srcset="/site/gate-s.webp 960w, /site/gate-l.webp 1600w" sizes="100vw" width="1600" height="1067" fetchpriority="high" alt="The main gate of Margalla Orchards with scaffolding around it, and a painted truck on the new road"></div>`;
   return page(site, "/buying-guide", "How to buy a plot in DHA Margalla Orchard: token, NDC, transfer | WH Ventures",
     "The steps to buy a plot in DHA Margalla Orchard, Islamabad: check of the papers, token (Bayana), NDC, transfer with biometrics, allotment letter.",
-    { pic, lead: `<h1>How to buy a plot in DHA Margalla Orchard</h1><p>Six steps, from the first call to your allotment letter. What you need, and what to expect.</p><nav class="toc" aria-label="On this page">${toc.map(([h, t]) => `<a href="#${h}">${t}</a>`).join("")}</nav><p class="fine">Our photo of the main gate, 17 November 2026. The gate says "Margalla Orchards". It is the same&nbsp;scheme.</p>`, body, about: "how to buy a plot in DHA Margalla Orchard" }, font);
+    { pic, lead: `<h1>How to buy a plot in DHA Margalla Orchard</h1><p>Six steps, from the first call to your allotment letter. What you need, and what to expect.</p><nav class="toc" aria-label="On this page">${toc.map(([h, t]) => `<a href="#${h}">${t}</a>`).join("")}</nav><p class="fine">Our photo of the main gate, 17 November 2026. The gate says "Margalla Orchards". It is the same&nbsp;scheme.</p>`, body, about: "how to buy a plot in DHA Margalla Orchard", ld: questions(site + "/buying-guide#faq", FAQ) }, font);
 }
 
 function privacyPage(site, font) {

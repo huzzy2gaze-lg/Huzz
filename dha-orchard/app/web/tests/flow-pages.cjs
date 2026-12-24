@@ -25,7 +25,7 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
         wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, bar: !!document.querySelector('.cbar') && getComputedStyle(document.querySelector('.cbar')).display !== 'none',
         pics: [...document.images].filter((i) => !(i.complete && i.naturalWidth)).map((i) => i.currentSrc || i.src),
         cut: [...document.querySelectorAll('h1,h2,h3,b,p,dt,dd,td,th,a,span')].filter((e) => e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.slice(0, 40)),
-        small: [...document.querySelectorAll('.cbar a,.row .btn,.toc a,.pair .btn,.others a,header a')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent.slice(0, 30)) }));
+        small: [...document.querySelectorAll('.cbar a,.row .btn,.toc a,.map span,.others a,header a')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent.slice(0, 30)) }));
       const bar = w < 761 && !['/privacy', '/404'].includes(p);
       if (r.wide > 0 || r.h1 !== 1 || r.pics.length || r.cut.length || r.small.length || r.bar !== bar) throw new Error(`${p} at ${w}: ${JSON.stringify(r)}`);
     }

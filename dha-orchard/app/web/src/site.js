@@ -8,7 +8,7 @@ import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML, WAY } from "./plan.js";
 import { head, foot, waHref } from "./home-view.js";
 import SQUARE from "./block-views.json";
-import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, goTo } from "./home.js";
+import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
@@ -143,7 +143,7 @@ export async function openMap(b, pt, plot) {
     layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
   } else if (canFly()) {
     P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead(WAY.map((f) => landSheet(f, view, win))); await frame();
-    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250, own);
+    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.94) come(); } }, plot ? 1750 : 1500, own);
     if (my !== turn) return;
   } else { // without the live land the plan comes in over the page, a little wider, and settles
     const k = calm() ? 1 : plot ? 2.1 : 1.14, c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; P.set([c[0] - (view[2] * k) / 2, c[1] - (view[3] * k) / 2, view[2] * k, view[3] * k]); layer.classList.add("fade"); P.land();
@@ -166,8 +166,8 @@ export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
   turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
   layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
-  document.body.classList.remove("mapopen"); stageAsleep(false);
-  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
+  document.body.classList.remove("mapopen"); from[1] = homePlace(from[1]); hold(); stageAsleep(false);
+  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1200); }
   else { layer.classList.add("fadeout"); await wait(240); }
   put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);

@@ -26,26 +26,28 @@ export const MILESTONES = [
   ["2027-07-01", "Block A possession", "FGEHA's target date to hand over the plots of the first block."],
 ];
 
+// An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }
 export const FAQ = [
-  ["Who develops DHA Margalla Orchard?", "FGEHA (the Federal Government Employees Housing Authority) owns the scheme. DHA Islamabad carries out the development under the agreement of September 2025."],
+  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. The first calls can be by video: we show you the plot on the official plan and tell you what the check of the papers found. At the transfer, the buyer gives fingerprints at the authority in Islamabad. Ask us about your case before you book a flight."],
+  ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["the transfer fee of the authority", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
+  ["What do I need for the transfer?", "Your original CNIC or NICOP and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
+  ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
+  ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
   ["Which plot sizes are there?", "1 Kanal (50 × 90 ft, 500 sq yd), 14 Marla (40 × 80 ft, 356 sq yd) and 10 Marla (32 × 70 ft, 249 sq yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
-  ["How does buying a plot work?", "First we check the papers of the plot and of the seller. You agree the price and the transfer date with the seller, and pay the token (Bayana). Then the No Demand Certificate (NDC) goes to the authority. On the transfer date, the buyer and the seller give their fingerprints at the authority. The buyer gets a receipt, then the allotment letter."],
-  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. The first calls can be by video: we show you the plot on the official plan and tell you what the check of the papers found. At the transfer, the buyer gives fingerprints at the authority in Islamabad. Ask us about your case before you book a flight."],
-  ["What do I pay on top of the plot price?", "The transfer fee, taxes, and any development charges that are not paid yet. The sum is different for each plot. Ask us for it before you pay the token."],
-  ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
-  ["What do I need for the transfer?", "Your original CNIC or NICOP and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
-  ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
 ];
+export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${a.list.join(", ")}. ${a.then}`);
+export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${a.p}</p><ul class="dots">${a.list.map((x) => `<li>${x}</li>`).join("")}</ul><p>${a.then}</p><p><a class="link" href="${a.link[1]}" target="_blank" rel="noopener">${a.link[0]}</a></p>`);
 
-// the questions on the home page: only those that the page itself does not answer. The buying guide has them all
-export const HOME_FAQ = [4, 5, 6, 7, 8].map((i) => FAQ[i]);
+// the questions on the home page: only those that the page itself does not answer. The buying guide has them all. Who develops
+// the scheme and how a purchase works are not questions here: they are parts of both pages of their own
+export const HOME_FAQ = FAQ.slice(0, 5);
 
 // [name, text, a list of points (only where a step has one)]
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
   ["We check the papers", "Before you pay anything, we check:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
-  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token. It is a first part of the price."],
+  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt. The token agreement must say:", ["who holds the money", "when you get it back", "what happens if the NDC is not approved"]],
   ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. The authority must approve it."],
   ["Transfer", "You and the seller go to the authority with your CNIC or NICOP and give your fingerprints. We go with you."],
   ["Allotment letter", "The authority gives you a receipt, then the allotment letter in your name."],
@@ -55,7 +57,7 @@ export const STEPS = [
 // The team's outlook (client offer, Nov 2026): a 1 Kanal plot asked about 3.8 crore in October 2026; DHA sells the same
 // size in Margalla Enclave for 7.29 crore. Outlook: about 85% of that by July 2027 (6.2), level by the end of 2028 (7.3).
 // That is the growth of an average plot; each block has its own rate and starts from its own price (the owner's decision).
-export const TODAY_1K = 3.8, ENCLAVE_1K = 7.29, OUT_2027 = 6.2 / TODAY_1K, OUT_2028 = 7.3 / TODAY_1K;
+export const TODAY_1K = 3.8, LISTINGS_1K = 22, ENCLAVE_1K = 7.29, OUT_2027 = 6.2 / TODAY_1K, OUT_2028 = 7.3 / TODAY_1K;
 export const PRICED = ["A", "B", "C"]; // the blocks the home page shows prices for
 export function outlook(b) {
   const x = BLOCKS[b]; if (!x || !x.price) return null;
@@ -83,7 +85,7 @@ export const WHO = [
   ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved layout plan gives every plot its number."],
   ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025."],
   ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes from the seller to you."],
-  ["WH Ventures", "helps you buy", "We find the plot with you, agree the token, and go with you to the transfer."],
+  ["WH Ventures", "helps you buy", "We find the plot with you, help you agree the token with the seller, and go with you to the transfer."],
 ];
 
 // Where a visitor can check the facts: [what, from whom, link]. Only official pages.

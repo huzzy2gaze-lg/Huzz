@@ -7,7 +7,7 @@ import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
 import { G } from "./core.js";
 import { planAhead } from "./plan.js";
-import { calmRim } from "./rims.js";
+import { calmRim, points } from "./rims.js";
 import "./home.css";
 
 const V = typeof __LAND_V__ === "string" ? __LAND_V__ : "";
@@ -33,7 +33,7 @@ const MID = [0, 0, 0.35, 0.319, 0.2, 0.196, 0.195];                             
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
 const tooSlow = () => { try { return sessionStorage.getItem("wh_still") === "1"; } catch { return false; } };
-let canvas = null, starting = null, dead = tooSlow(), views = null, borders = null, route = null, landSet = "";
+let canvas = null, starting = null, dead = tooSlow(), views = null, borders = null, net = [], route = null, landSet = "";
 let api = { openMap: () => {}, leaveMap: () => {}, toast: () => {} };
 export const setHome = (o) => { api = { ...api, ...o }; };
 
@@ -76,7 +76,7 @@ function mount(root) {
   H = {
     root, off, io: [], raf: 0, s: {}, m: null, tags: new Map(), hover: null, pan: "A", dirty: true, film: { k: -1, want: true },
     stage: q(".stage"), stills: q(".stills"), shade: q(".shade"), tagbox: q(".tags"), main: q("main"), hdr: q(".hdr"), bar: q(".cbar"), h1: q(".mega"), end: q(".heroend"), ridge: q(".ridge"),
-    hero: q(".a-hero"), filmsec: q(".film"), pin: q(".filmpin"), box: q(".filmbox"), video: q(".filmv"), where: q(".a-where"), cols: [...root.querySelectorAll(".col")],
+    hero: q(".a-hero"), filmsec: q(".film"), pin: q(".filmpin"), box: q(".filmbox"), video: q(".filmv"), where: q(".a-where"), cols: [...root.querySelectorAll(".col")], wrap: q(".numwrap"),
     prices: q(".a-prices"), light: q(".light"), wipe: q(".wipe"), light2: q(".light.l2"), night: q(".a-night"), foot: q(".ft"),
   };
   root.classList.add("js");
@@ -87,7 +87,10 @@ function mount(root) {
   const ro = new ResizeObserver(() => { if (H) { H.dirty = true; ask(); } }); ro.observe(H.main); H.io.push(ro);
   on(root, "click", click); on(root, "keydown", keys); on(root, "submit", submit, { capture: true });
   on(H.main, "pointermove", hover); on(H.main, "pointerleave", () => { if (L) L.pointer(0, 0); setHover(null); });
-  on(root, "focusin", (e) => { if (e.target.closest(".formcard input,.formcard textarea")) H.typing = true, ask(); });
+  on(root, "focusin", (e) => {
+    if (e.target.closest(".formcard input,.formcard textarea")) H.typing = true, ask();
+    if (H.m && !H.m.stack && H.cols[1].fade < 0.95 && H.cols[1].contains(e.target)) glide(targetOf("numbers")); // a keyboard user is in the finder of a wide screen while it is faded: go to the place where it stands
+  });
   on(root, "focusout", () => { H.typing = false; ask(); });
   on(root, "input", (e) => { const l = e.target.closest(".bad"); if (l) { l.classList.remove("bad"); const m = l.querySelector(".err"); if (m) m.remove(); } if (e.target.id === "hf_n") find(false); });
   film(); chart(); stories(); watchButtons();
@@ -104,21 +107,24 @@ function measure() {
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
   // phones: the headline takes two lines where that makes it larger, and a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
   const lv = H.stage.clientHeight, tall = vw / lv < 0.95, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && tall && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640);
-  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, c2 = at(H.cols[1])[0] - gap; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it
+  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c1 = at(H.cols[0]), c2 = stack ? at(H.cols[1])[0] - gap : c1[0] + c1[1], hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
     vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
-    w0, c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
+    w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
-    // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in)
+    // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
+    // wide: the words of the finder fade in when the camera is there, and fade out before it leaves for Block A)
     wins: stack ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
-    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.8 * sv, 2.03], [c2 - 0.12 * sv, 3], [p0 - 0.64 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
+    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.7 * sv, 2.03], [c2 - 0.06 * sv, 3], [c2 + hold - 0.3 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
     rest: { A: p0 + (stack ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
     colR: stack ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
   };
   const kids = (e, from) => { const r = [...e.children].map((k) => k.getBoundingClientRect()).filter((b) => b.height); if (r.length) H.m.texts.push([from + Math.min(...r.map((b) => b.top)), from + Math.max(...r.map((b) => b.bottom))]); };
-  for (const c of H.cols) kids(c, y);
+  for (const c of stack ? H.cols : [H.cols[0]]) kids(c, y);
+  if (!stack) H.m.texts[0][1] = Math.min(H.m.texts[0][1], c2 - 0.4 * sv); // wide: these words are gone before they all reach the header
+  const box = (e) => e.getBoundingClientRect(), nt = box(H.cols[1]).top; H.m.free = stack ? null : [box(H.cols[1].querySelector(".numhead")).bottom - nt, box(H.cols[1].querySelector(".numbar")).top - nt]; // the land between the title and the finder
   const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
   H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
   // an upright tablet cuts the tall pictures at the top and at the bottom: there each picture stands so much lower or higher that its subject is in the middle of the window
@@ -135,7 +141,8 @@ function measure() {
   }
   if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
 }
-function edge() { const x = H.m.colR; H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
+const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
+function edge(act = H.s.act) { const x = left(act); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
 function drops() { const d = H.m.drop; for (const e of H.stage.querySelectorAll(".still")) { const v = d ? d[PATH.indexOf(e.dataset.still)] || 0 : 0; e.style.setProperty("--drop", v + "px"); } } // the still pictures
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
@@ -153,7 +160,7 @@ function tick() {
   s.zone = y < m.full ? 0 : y < m.l0 ? 1 : 2;
   s.p = s.zone === 0 ? ease(clamp((y - (touch ? 0.12 : 0.03) * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 7; // touch: the camera waits until the headline has left the hills
   const gone = (i) => m.stack && y + 30 > m.wins[i][1] && y + m.sh > m.wins[i + 1][0]; // two windows (phones, upright tablets): the upper one has left the screen, so the lines and names belong to the lower one
-  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > PLAN + 0.5 || gone(1) ? "prices" : y + 0.55 * sv > m.c2 || gone(0) ? "numbers" : "where";
+  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > PLAN + 0.5 || gone(1) || (!m.stack && y > m.p0 - 0.94 * sv) ? "prices" : y + (m.stack ? 0.55 : 0.44) * sv > m.c2 || gone(0) ? "numbers" : "where";
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - FIRST, 0, 2)] : null;
   s.named = s.block && y > m.p0 - 0.5 * sv && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
@@ -163,6 +170,9 @@ function tick() {
     const cut = Math.round(clamp(y + m.hdr - m.h1[0] + 6, -48, m.h1[1] + 8)), soft = Math.round(clamp(y, 0, 48)), k = y > 1 && cut > -48 ? cut + " " + soft : "";
     if (k !== H.cut) { H.cut = k; H.h1.style.webkitMaskImage = H.h1.style.maskImage = k ? `linear-gradient(transparent ${cut}px,#000 ${cut + soft}px)` : ""; }
   }
+  if (!m.stack) { // wide screens: the words of the two places on the land go before the camera flies on
+    fadeTo(H.cols[0], 1 - clamp((y - m.c2 + 0.62 * sv) / (0.18 * sv))); fadeTo(H.cols[1], Math.min(clamp((y - m.c2 + 0.4 * sv) / (0.28 * sv)), 1 - clamp((y - m.c2 - m.hold + 0.36 * sv) / (0.22 * sv))));
+  } else for (const c of H.cols) fadeTo(c, 1);
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
@@ -171,6 +181,9 @@ function tick() {
   sign(y);
   H.root.classList.toggle("typing", !!H.typing);
 }
+
+// the words stay reachable for the keyboard while they are faded: only the pointer goes through them
+function fadeTo(e, v) { v = Math.round(v * 100) / 100; if (e.fade === v) return; e.fade = v; e.style.opacity = v < 1 ? v : ""; e.classList.toggle("faint", v < 0.5); }
 
 // the bar on a phone says which block the call is about
 function barName(b) { const e = H.bar.querySelector(".rose"), t = b && H.m && H.m.phone && H.m.vw > 366 ? "Book a call: Block\u00a0" + b : "Book a call"; if (e && e.textContent !== t) e.textContent = t; }
@@ -183,8 +196,8 @@ function camera(s) {
   }
   if (s.named !== o.named) barName(s.named);
   if (s.act !== o.act || s.block !== o.block) {
-    H.stage.dataset.shade = s.act === "hero" ? "foot" : !H.m.stack && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
-    if (L) { const other = s.zone !== o.zone; edge(); L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
+    H.stage.dataset.shade = s.act === "hero" ? "foot" : !H.m.stack && s.act === "numbers" ? "ends" : !H.m.stack && (s.act === "where" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
+    if (L) { const other = s.zone !== o.zone; edge(s.act); L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
   }
   if (!H.live) pictures(H.m.stack ? Math.max(H.nth, s.p) : s.p); // stack: every window opens with its own picture
 }
@@ -231,7 +244,7 @@ function rims() { // the borders of the blocks: a thin line around each of them 
   const s = H.s, m = H.m, i = shown(), one = s.act === "prices" && s.block && i === FIRST + PRICED.indexOf(s.block) ? s.block : "";
   const e = sheet("rims", !H.live && borders && views && (one || (s.act === "numbers" && i === PLAN)), '<defs><linearGradient id="rimrest" x1="0" x2="0" y1="0" y2="1"><stop offset=".2" stop-color="#06252A" stop-opacity="0"/><stop offset=".5" stop-color="#06252A" stop-opacity=".34"/></linearGradient></defs><path class="rest"/><path class="glow" pathLength="1"/><path class="rim" pathLength="1"/>'); if (!e) return;
   const k = [one, i, m.set, m.sw, m.sh, m.drop && m.drop[i]].join(); if (e.dataset.k === k) return void e.classList.add("on");
-  const d = (one ? [one] : Object.keys(borders)).flatMap((b) => borders[b]).map((r) => path(calmRim(r).map(([x, y]) => { const [a, c] = plan2(x, y); return place([a, -0.006, c], i); })) + "Z").join(""), [rest, glow, rim] = e.querySelectorAll("path");
+  const d = (one ? borders[one].map(calmRim) : net.map(points)).map((l) => path(l.map(([x, y]) => { const [a, c] = plan2(x, y); return place([a, -0.006, c], i); })) + (one ? "Z" : "")).join(""), [rest, glow, rim] = e.querySelectorAll("path");
   e.dataset.k = k; e.classList.toggle("one", !!one); rest.setAttribute("d", one ? `M0,0H${m.sw}V${m.sh}H0Z${d}` : ""); glow.setAttribute("d", one ? d : ""); rim.setAttribute("d", d);
   e.style.transition = "none"; e.classList.remove("on"); void e.getBoundingClientRect(); e.style.transition = ""; e.classList.add("on");
 }
@@ -284,7 +297,7 @@ function attach() {
 }
 // the living light of the first screen (src/land-life.js): clouds, sunset, night. The words on the sky and the button go with it
 function sky(v) {
-  if (!H) return; const [now, ready, late] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night || !!late;
+  if (!H) return; const [now, ready] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night;
   H.root.classList.toggle("living", !!now); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
   if (ready) { b.lastChild.textContent = night ? "Day" : "Night"; b.setAttribute("aria-label", night ? "Show the land in the day" : "Show the land at night"); }
   ask();
@@ -303,7 +316,7 @@ function lost(e) {
 export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
 function fetchViews() {
   if (views) return;
-  fetch("land/land.json" + (V ? "?v=" + V : "")).then((r) => r.json()).then((j) => { views = j.views; route = j.route; borders = j.rims; if (H) { H.dirty = true; ask(); } }).catch(() => {});
+  fetch("land/land.json" + (V ? "?v=" + V : "")).then((r) => r.json()).then((j) => { views = j.views; route = j.route; borders = j.rims; net = j.net || []; if (H) { H.dirty = true; ask(); } }).catch(() => {});
 }
 
 // the headline stands in the sky behind the hills: the live land draws the same words behind the ridge
@@ -334,10 +347,10 @@ function sign(y) {
 // i: the place of the camera (PLAN: all blocks, from FIRST on: one block). A list of [x, z] by block, worked out once for a screen size.
 function middles(i) {
   const m = H.m; if (m.mid[i]) return m.mid[i];
-  const one = i >= FIRST, low = one ? m.win : m.sh, left = m.colR, spots = [];
+  const one = i >= FIRST, free = !one && m.free, low = one ? m.win : free ? free[1] : m.sh, side = free ? 0 : m.colR, high = free ? free[0] : 10, spots = [];
   for (const b of one ? [PRICED[i - FIRST]] : Object.keys(G.geo.blocks)) {
     const g = G.geo.blocks[b]; let seen = [];
-    for (const p of g.plots) { const [x, z] = plan2(p.cx, p.cy), q = place([x, 0.02, z], i); if (q && !q.behind && q.x > left + 24 && q.x < m.sw - 24 && q.y > 10 && q.y < low - 14) seen.push([q.x, q.y, x, z]); }
+    for (const p of g.plots) { const [x, z] = plan2(p.cx, p.cy), q = place([x, 0.02, z], i); if (q && !q.behind && q.x > side + 24 && q.x < m.sw - 24 && q.y > high && q.y < low - 14) seen.push([q.x, q.y, x, z]); }
     if (!seen.length) { const [x, z] = plan2(g.label[0], g.label[1]), q = place([x, 0.02, z], i); seen = [[q ? q.x : 0, q ? q.y : 0, x, z]]; }
     const mean = (k) => seen.reduce((a, e) => a + e[k], 0) / seen.length;
     spots.push({ b, seen, x: mean(0), y: one ? clamp(mean(1) + 14, 124, low - 24) : mean(1), lo: Math.min(...seen.map((e) => e[0])), hi: Math.max(...seen.map((e) => e[0])) }); // one block: its plate needs room above
@@ -368,20 +381,20 @@ function names(s) {
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
   if (flight && L) return flight(L.sheet(), L.flown);
-  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? H.m.colR : 0, list = [];
+  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : H.m.hdr, low = free ? free[1] : B, list = []; // roof: the menu, or the title above the scheme
   const own = H.s.block ? FIRST + PRICED.indexOf(H.s.block) : { gate: 1, where: 2, numbers: PLAN }[H.s.act] ?? Math.round(p), rest = H.mine && (H.live ? Math.abs(p - own) < 0.35 : shown() === own); // the live camera is near the place of these names, or their picture is on the screen
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;
-    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y - t.h > H.m.hdr + 13 && q.y < B - 8;
+    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y - t.h > roof + 13 && q.y < low - 8;
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
   list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
-  const lid = H.m.hdr - 12; let rows = list, out;
+  const lid = roof - 12; let rows = list, out;
   do { // no room for one of them: the farthest one stays away, and the others find their places again
     const done = []; out = null;
     for (const t of rows) {
-      const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - H.m.hdr - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
+      const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - roof - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
       for (const d of [own, own - w * 0.36, own + w * 0.36]) {
         x0 = clamp(q.x + d, Math.max(8, side), W - w - 8);
         for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
@@ -484,7 +497,7 @@ function panel(b) {
 function head(y, fk) {
   const m = H.m, at = y + m.hdr / 2; let t = "ink";
   if (at >= m.n0) t = "light"; else if (at >= m.m0) t = "paper"; else if (at >= m.z0) t = "light"; else if (at >= m.l0) t = at < m.e1 ? "dark" : "paper";
-  else if (at >= m.filmEnd) t = m.phone ? "ink" : "light"; else if (fk > 0.8) t = "light";
+  else if (at >= m.filmEnd) t = m.phone && at < m.wins[0][1] ? "ink" : "light"; else if (fk > 0.8) t = "light"; // a phone: first a pale sky, then the land from above
   else if (H.dark && y < 0.4 * m.sv) t = "light";
   if (t !== "paper" && m.texts.some(([a, b]) => a < y + m.hdr + 6 && b > y + 14)) t = "dark";
   if (H.hdr.dataset.tone !== t) H.hdr.dataset.tone = t;
@@ -597,7 +610,7 @@ function targetOf(id) {
   if (id === "site") return m.calm ? m.f0 : m.f0 + 0.62 * m.sv;
   if (id === "prices") return m.rest.A;
   if (id === "where") return m.stack ? top(H.cols[0]) - m.sv * (m.phone ? 0.5 : 0.64) : m.w0;
-  if (id === "numbers") return m.stack ? top(H.cols[1]) - m.sv * 0.6 : top(H.cols[1]); // stack: the whole scheme stands above the words
+  if (id === "numbers") return m.stack ? top(H.cols[1]) - m.sv * 0.6 : m.c2 + 0.12 * m.sv; // stack: the whole scheme stands above the words
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
   const e = H.root.querySelector("#" + id); return e ? Math.max(0, top(e) - (m.phone ? 0 : 24)) : 0;
 }
@@ -629,6 +642,12 @@ export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // t
 export const landSheet = (f, view, win) => L.sheet(f, view && onStage(view, win));                 // where the plan lies on the screen: now, or later in a flight to this view
 export async function flyIn(view, win, onFrame, ms, block) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
+// the page comes back from the plan. On a phone the words can hide most of the land (the keyboard moved the page): then the page
+// goes so far down that the land is open above the words and the search still stands on the screen
+export function homePlace(y) {
+  const m = H && H.m; if (!m || !m.phone || y < m.c2 || y > m.p0 - m.sv) return y;
+  return Math.round(clamp(H.root.querySelector("#homeFind").getBoundingClientRect().bottom + scrollY - (m.sv - H.bar.offsetHeight - 14), m.c2, y));
+}
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
   if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));
   H.s = {}; H.dirty = true; ask();

@@ -4,6 +4,7 @@
 // The files come from tools/blender/web_data.py (public/land). Tests: tests/land/. Colours and air: src/land-shaders.js.
 import { pose, between, rise, above, eye, matrix, shift, coverTan, spring, tween, bezier, clamp, smooth, lerp } from "./land-path.js";
 import { M, unzip, readHeights, heightAt, terrainMesh, readHouses, boxMesh, planMap, inside, plotEdges, lineBuffer, ribbon, rimOf, soften, blockMask } from "./land-data.js";
+import { points } from "./rims.js";
 import * as SH from "./land-shaders.js";
 import { program, mesh, texture, picture } from "./land-gl.js";
 import { makeLife } from "./land-life.js";
@@ -11,7 +12,7 @@ import { makeLife } from "./land-life.js";
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
 const HAZE = { "where-w": 0.72, "where-p": 0.5 };                                  // these stills were made with thinner air (land.json `haze` wins)
-const EASE = bezier(0.4, 0, 0.18, 1), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+const EASE = bezier(0.55, 0, 0.28, 1), WHEN = bezier(0, 0.55, 1, 0.28), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 
 export async function makeLand(o) {
   if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
@@ -114,9 +115,9 @@ export async function makeLand(o) {
   function view(go, goal) { // the camera at this place of the page, and go (0 to 1) of the way to the goal on the plan
     const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, go), own = fly.a ? fly.low : (low * 2) / S.h + (c.low || 0);
     if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
-    let flat = 0, off = 0;
-    if (go > 0 || fly.a) { c = rise(fly.a || c, above(goal, S.w, S.h), go); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, go)); off = lerp(fly.off, 1, smooth(0.02, 0.34, go)); }
-    return through(c, { p, i, t, flat, off, low: own * (1 - smooth(0, 0.5, go)) });
+    let flat = 0, off = 0; const u = WHEN(go);                                     // u: the part of the time (EASE makes go from it)
+    if (go > 0 || fly.a) { c = rise(fly.a || c, above(goal, S.w, S.h), go, u); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, go)); off = lerp(fly.off, 1, smooth(0.05, 0.36, u)); } // off: the picture of this place was made for one direction, so it fades out while the camera turns
+    return through(c, { p, i, t, flat, off, low: own * (1 - smooth(0, 0.5, u)) });
   }
   const look = () => (now = view(fly.f, fly.vb));                                  // the camera of this moment
   function through(c, q) { // the camera with everything that the drawing needs. q.low: the picture stands lower on the screen (in half heights); the camera itself does not turn
@@ -151,7 +152,7 @@ export async function makeLand(o) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
     if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
-    if (plan && areas.x > 0.004) plan.rims.flat().forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
+    if (plan && areas.x > 0.004) (plan.net.length ? plan.net : plan.rims.flat()).forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
     if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
     gl.bindVertexArray(null); if (part) gl.disable(gl.SCISSOR_TEST);
   }
@@ -200,14 +201,15 @@ export async function makeLand(o) {
   const onLost = (e) => { e.preventDefault(); fail(new Error("graphics context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
 
   // ---- the plan on the land: lines, outlines, the mask of the blocks
+  const rope3 = (l, ring) => ropeMesh(ribbon(l.map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), ring, groundAt));
   function setGeo(g) {
     if (!g || S.dead || !tiles.length) { geo = g || geo; return; } if (g === geo && plan) return; geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
     const names = Object.keys(g.blocks).slice(0, 9), edges = plotEdges(g, names), data = lineBuffer(edges, map, groundAt), r = map.toScene(map.rect[0], map.rect[1]), q = map.toScene(map.rect[2], map.rect[3]), c = blockMask(g, names, map, small ? 768 : 1024);
     const st = 28, vao = mesh(gl, null, null, [], { data, layout: [[0, 3, gl.FLOAT, false, st, 0], [1, 3, gl.FLOAT, false, st, 12], [2, 1, gl.FLOAT, false, st, 24]] }); let far = 0; for (let i = 0; i < data.length; i += 7) far = max(far, hypot(data[i] - GATE[0], data[i + 2] - GATE[1]));
-    plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => rimOf(J, g, b).map((h) => ropeMesh(ribbon(h.map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), true, groundAt)))) };
+    plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => rimOf(J, g, b).map((h) => rope3(h, true))), net: (J.net || []).map((l) => rope3(points(l), false)) }; // net: all borders as single lines
     c.width = c.height = 0; wake();
   }
-  function freePlan() { if (!plan) return; plan.lines.free(); plan.rims.flat().forEach((m) => m.free()); gl.deleteTexture(plan.mask); plan = null; }
+  function freePlan() { if (!plan) return; plan.lines.free(); [...plan.rims.flat(), ...plan.net].forEach((m) => m.free()); gl.deleteTexture(plan.mask); plan = null; }
 
   // ---- points of the stage and points of the land
   const at = () => now || look(), over = (y) => (strip && y < strip.y ? held() : null) || at();

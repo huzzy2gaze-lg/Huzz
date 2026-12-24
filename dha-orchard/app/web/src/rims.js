@@ -13,4 +13,6 @@ export function soften(P, closed, r) {
   }
   if (!closed) out.push(Q[Q.length - 1]); return out;
 }
-export const calmRim = (flat) => soften(flat.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []), true, 14);
+// a list of numbers (x and y after each other) as points
+export const points = (flat) => flat.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []);
+export const calmRim = (flat) => soften(points(flat), true, 14);
