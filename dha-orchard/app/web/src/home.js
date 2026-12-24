@@ -7,6 +7,7 @@ import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
 import { G } from "./core.js";
 import { planAhead } from "./plan.js";
+import { calmRim } from "./rims.js";
 import "./home.css";
 
 const V = typeof __LAND_V__ === "string" ? __LAND_V__ : "";
@@ -32,7 +33,7 @@ const MID = [0, 0, 0.35, 0.319, 0.2, 0.196, 0.195];                             
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
 const tooSlow = () => { try { return sessionStorage.getItem("wh_still") === "1"; } catch { return false; } };
-let canvas = null, starting = null, dead = tooSlow(), views = null, route = null, landSet = "";
+let canvas = null, starting = null, dead = tooSlow(), views = null, borders = null, route = null, landSet = "";
 let api = { openMap: () => {}, leaveMap: () => {}, toast: () => {} };
 export const setHome = (o) => { api = { ...api, ...o }; };
 
@@ -132,9 +133,9 @@ function measure() {
     const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
     const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); edge(); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
+  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
 }
-function edge() { const x = H.m.colR; L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
+function edge() { const x = H.m.colR; H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
 function drops() { const d = H.m.drop; for (const e of H.stage.querySelectorAll(".still")) { const v = d ? d[PATH.indexOf(e.dataset.still)] || 0 : 0; e.style.setProperty("--drop", v + "px"); } } // the still pictures
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
@@ -145,7 +146,7 @@ function tick() {
   if (!H) return;
   H.raf = 0;
   if (!H.root.isConnected) return unmountHome();
-  if (H.dirty) { H.dirty = false; measure(); }
+  const fresh = H.dirty && !H.live; if (H.dirty) { H.dirty = false; measure(); } // fresh: a new size, so the names and lines on the still picture get new places
   const y = (H.y = Math.max(0, scrollY)), m = H.m, { sv, vh } = m, s = {};
   // where are we?
   const fk = m.calm ? (y > m.full ? 1 : 0) : clamp((y - m.f0) / (0.5 * sv));
@@ -165,7 +166,7 @@ function tick() {
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
   H.s = s;
-  if (news) { names(s); road(); } else if (!H.live) moved(); // without the live land no frame says that the camera moved
+  if (news || fresh) { names(s); overlay(); } else if (!H.live) moved(); // without the live land no frame says that the camera moved
   sign(y);
   H.root.classList.toggle("typing", !!H.typing);
 }
@@ -194,7 +195,7 @@ function frame(y, s) {
   H.strip = u && u[1] > y ? { y: (u[1] + w[0]) / 2 - y, p: along(w[0] - m.sh), names: s.act === u[2] } : null; H.nth = w ? w[3] : 0; H.mine = !m.stack || !w || s.act === w[2] || !!(H.strip && H.strip.names); // mine: the window of these names is on the screen
   if (L) L.frame(low, H.strip);
   if (low !== H.low) { H.low = low; H.stills.style.transform = H.shade.style.transform = lower(low); }
-  if (!H.live) { upper(H.strip); const e = H.stage.querySelector(".road"); if (e) e.style.transform = H.strip ? "" : lower(low); }
+  if (!H.live) { upper(H.strip); for (const e of H.stage.querySelectorAll(".road,.rims")) lay(e); }
 }
 const lower = (d) => (d ? `translateY(${d.toFixed(1)}px)` : "");
 function upper(q) { // without the live land: the picture in the upper window
@@ -208,16 +209,30 @@ function pictures(p) { // without the live land: the picture of the nearest view
   for (const j of [i, i + 1]) if (PATH[j] && Math.abs(p - j) < 0.95 && !H.stills.querySelector(`[data-still="${PATH[j]}"]`)) { H.stills.insertAdjacentHTML("beforeend", still(PATH[j]).replace(' loading="lazy"', "")); drops(); }
   if (H.shown === i) return; H.shown = i;
   const img = H.stills.querySelector(`[data-still="${PATH[i]}"] img`);
-  const show = () => { if (!H || H.shown !== i) return; for (const e of H.stills.children) e.classList.toggle("on", e.dataset.still === PATH[i]); H.pic = i; road(); moved(); };
+  const show = () => { if (!H || H.shown !== i) return; for (const e of H.stills.children) e.classList.toggle("on", e.dataset.still === PATH[i]); H.pic = i; overlay(); moved(); };
   if (!img || (img.complete && img.naturalWidth)) show(); else img.decode().then(show, show);
 }
-function road() { // Park Road from the main gate, drawn over the still picture (the live land draws its own)
-  const on = !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views; let e = H.stage.querySelector(".road");
-  if (!on) { if (e) e.classList.remove("on"); return; }
-  const pts = route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind); if (pts.length < 2) return;
-  if (!e) { H.stage.insertBefore(document.createRange().createContextualFragment('<svg class="road"><path pathLength="1"/><path pathLength="1"/></svg>'), H.stage.querySelector(".shade")); e = H.stage.querySelector(".road"); }
-  const d = "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L"); for (const k of e.children) k.setAttribute("d", d); e.style.transform = H.strip ? "" : lower(H.low);
+// lines over the still pictures (the live land draws its own). They move with their picture and stay inside its window
+const lay = (e) => { e.style.transform = H.strip ? "" : lower(H.low); e.style.clipPath = H.strip ? `inset(0 0 calc(100% - ${H.strip.y.toFixed(0)}px) 0)` : ""; };
+function sheet(name, on, html) {
+  let e = H.stage.querySelector("." + name); if (!on) { if (e) e.classList.remove("on"); return null; }
+  if (!e) { H.stage.insertBefore(document.createRange().createContextualFragment(`<svg class="${name}">${html}</svg>`), H.stage.querySelector(".shade")); e = H.stage.querySelector("." + name); }
+  lay(e); return e;
+}
+const path = (pts) => "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L");
+function overlay() { road(); rims(); }
+function road() { // Park Road from the main gate
+  const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<path pathLength="1"/><path pathLength="1"/>'); if (!e) return;
+  const d = path(route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind)); for (const k of e.children) k.setAttribute("d", d);
   void e.getBoundingClientRect(); e.classList.add("on");
+}
+function rims() { // the borders of the blocks: a thin line around each of them beside "Every plot has a number", the rose line around the block of the price card
+  const s = H.s, m = H.m, i = shown(), one = s.act === "prices" && s.block && i === FIRST + PRICED.indexOf(s.block) ? s.block : "";
+  const e = sheet("rims", !H.live && borders && views && (one || (s.act === "numbers" && i === PLAN)), '<defs><linearGradient id="rimrest" x1="0" x2="0" y1="0" y2="1"><stop offset=".2" stop-color="#06252A" stop-opacity="0"/><stop offset=".5" stop-color="#06252A" stop-opacity=".34"/></linearGradient></defs><path class="rest"/><path class="glow" pathLength="1"/><path class="rim" pathLength="1"/>'); if (!e) return;
+  const k = [one, i, m.set, m.sw, m.sh, m.drop && m.drop[i]].join(); if (e.dataset.k === k) return void e.classList.add("on");
+  const d = (one ? [one] : Object.keys(borders)).flatMap((b) => borders[b]).map((r) => path(calmRim(r).map(([x, y]) => { const [a, c] = plan2(x, y); return place([a, -0.006, c], i); })) + "Z").join(""), [rest, glow, rim] = e.querySelectorAll("path");
+  e.dataset.k = k; e.classList.toggle("one", !!one); rest.setAttribute("d", one ? `M0,0H${m.sw}V${m.sh}H0Z${d}` : ""); glow.setAttribute("d", one ? d : ""); rim.setAttribute("d", d);
+  e.style.transition = "none"; e.classList.remove("on"); void e.getBoundingClientRect(); e.style.transition = ""; e.classList.add("on");
 }
 // where a point of the land is on the screen, from the camera of a still picture (cover, centred)
 function place(p, i) {
@@ -268,7 +283,7 @@ function attach() {
 }
 // the living light of the first screen (src/land-life.js): clouds, sunset, night. The words on the sky and the button go with it
 function sky(v) {
-  if (!H) return; const [now, ready] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night;
+  if (!H) return; const [now, ready, late] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night || !!late;
   H.root.classList.toggle("living", !!now); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
   if (ready) { b.lastChild.textContent = night ? "Day" : "Night"; b.setAttribute("aria-label", night ? "Show the land in the day" : "Show the land at night"); }
   ask();
@@ -287,7 +302,7 @@ function lost(e) {
 export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
 function fetchViews() {
   if (views) return;
-  fetch("land/land.json" + (V ? "?v=" + V : "")).then((r) => r.json()).then((j) => { views = j.views; route = j.route; if (H) { H.dirty = true; ask(); } }).catch(() => {});
+  fetch("land/land.json" + (V ? "?v=" + V : "")).then((r) => r.json()).then((j) => { views = j.views; route = j.route; borders = j.rims; if (H) { H.dirty = true; ask(); } }).catch(() => {});
 }
 
 // the headline stands in the sky behind the hills: the live land draws the same words behind the ridge

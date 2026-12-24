@@ -4,6 +4,7 @@ Reads the files of land_data.py. Blender units are metres: X = north, Y = west (
 
   python3 land_scene.py build  <land dir>                          -> <land dir>/land.blend (one time, about 2 minutes)
   python3 land_scene.py render <land dir> <out.exr> --view hero-w --state gold --w 960 --spp 24 [--ortho core]
+  ... render ... --near      adds the small things close to the camera (near.py): used for gate-w and gate-p
   python3 land_scene.py plan   <land dir> <out dir> --pieces list.json --state plan --spp 8    -> the ground for the plot search, piece by piece (plan_land.py makes the list)
 The picture has a transparent sky; finish.py adds air, sky, lamps and the tone curve. Views stand in views.json."""
 import sys, os, json, math, time
@@ -292,4 +293,6 @@ def plan():                                                                     
 if MODE == 'plan': vl.use_pass_position = False; plan(); sys.exit()
 for s_ in opt('state', 'gold').split(','):
     world(V['states'][s_])
-    for v_ in (['sky'] if SKY else opt('view', 'hero-w').split(',')): shoot(v_, OUT.replace('{view}', v_).replace('{state}', s_))
+    for v_ in (['sky'] if SKY else opt('view', 'hero-w').split(',')):
+        if '--near' in sys.argv: import near; near.add(globals(), LAND, V['views'][v_])           # small things close to the camera (near.py). It changes the open scene: one view for each start
+        shoot(v_, OUT.replace('{view}', v_).replace('{state}', s_))

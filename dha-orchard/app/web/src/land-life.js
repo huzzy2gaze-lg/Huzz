@@ -20,10 +20,10 @@ export function lightAt(t) {
   const low = smooth(EVENING, 21, t) * (1 - smooth(50, 51, t)), down = smooth(22.5, LAMPS, t), back = smooth(57.5, 64, t), dark = down * (1 - back), sun = 1 - down + smooth(61, 66, t);
   const lamps = t < LAMPS || t > 57.5 ? -1 : t < 54 ? Math.min(1, (t - LAMPS) / 7.5) : 1 - smooth(54, 57.5, t);
   let cloud = mix3(DAY, LOW, smooth(EVENING, 21, t)); cloud = mix3(cloud, DUSK, down); cloud = mix3(cloud, NIGHT, smooth(LAMPS + 0.5, LAMPS + 8, t)); cloud = mix3(cloud, DUSK, smooth(54, 58, t)); cloud = mix3(cloud, DAY, smooth(58, 65, t));
-  return { low, sun, dark, lamps, cloud, shade: dark, line: t > 45 ? -9 : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: 0.045 * smooth(15, 22, t) * (1 - back), night: t > 30.1 && t < 56.2 };
+  return { low, sun, dark, lamps, cloud, shade: dark, line: t > 45 ? -9 : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: 0.045 * smooth(15, 22, t) * (1 - back), night: t > 30.1 && t < 56.2, late: t > 27.2 && t < 59.4 };
 }
 
-export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too
+export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too; + " late" while the upper sky is dark (the small words of the menu turn white before the headline does)
   const on = tween(0), pale = tween(0), pics = {}; const speed = tween(1); let t = 0, wind = 0, spent = 0, want = false, says = "", cloud = null, prog = null, dead = false, tired = false;
   let hold = null, from = 0, to = 0, k = 1;                                         // the visitor chose "day" or "night": the light goes there and stays
   const have = (...k) => k.every((n) => pics[n] && pics[n].t), tries = {};
@@ -58,7 +58,7 @@ export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSk
       else if (goal) { const d = dt * speed.x; spent += dt; if (!hold) { t += d; if (t > EVENING && t < 40 && !dark) t = EVENING; if (t >= ROUND) t -= ROUND; } if (spent > REST && speed.goal && t > 3 && t < EVENING) speed.to(0, 3000); } // the evening waits for its pictures
       if (goal) wind += dt * speed.x;
       if (!on.x && !goal) { t = wind = 0; hold = null; k = 1; }
-      const night = goal && lightAt(t).night ? 1 : 0, now = !goal ? "" : (night ? "night" : "day") + (dark ? " ready" : ""); if (now !== says) { says = now; if (pale.goal !== night) pale.to(night, goal ? 220 : 450); onSky && onSky(now); } // the headline changes at once, when the sky behind it is half dark: on a slow way it takes the colour of the sky
+      const l = lightAt(t), night = goal && l.night ? 1 : 0, now = !goal ? "" : (night ? "night" : "day") + (dark ? " ready" : "") + (dark && l.late ? " late" : ""); if (now !== says) { says = now; if (pale.goal !== night) pale.to(night, goal ? 220 : 450); onSky && onSky(now); } // the headline changes at once, when the sky behind it is half dark: on a slow way it takes the colour of the sky
       return pale.step(dt) || moves;
     },
     values() { // for the shader

@@ -65,4 +65,7 @@ if __name__ == '__main__':
     J = {'about': 'Made by tools/blender/web_data.py', 'm': 337.3143, 'ex': 1.35, 'hq': HQ,
          'terrain': {'land.bin': grids('land.bin', (('core', 97), ('near', 209), ('mid', 257), ('far', 385))), 'land-s.bin': grids('land-s.bin', (('core', 49), ('near', 105), ('mid', 129), ('far', 213)))},
          'houses': houses(), 'views': {k: {a: o[a] for a in ('pos', 'look', 'tx', 'ty', 'haze') if a in o} for k, o in V['views'].items()}, 'ortho': V['ortho'], 'sky': V['sky'], 'plain': V['plain'], 'route': V['route'], 'gate': V['gate']}
+    old = json.load(open(OUT + '/land.json')) if os.path.exists(OUT + '/land.json') else {}
+    if 'rims' in old: J['rims'] = old['rims']                                      # the lines around the blocks stay: rims.py makes them
+    else: print('land.json has no lines around the blocks: now run rims.py')
     json.dump(J, open(OUT + '/land.json', 'w'), separators=(',', ':')); print('land.json', os.path.getsize(OUT + '/land.json'), 'bytes')
