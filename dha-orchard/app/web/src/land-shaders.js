@@ -108,7 +108,7 @@ vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
     vec3 n = textureGrad(tS1, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q);
     a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + (toLight(n) - l) * lampAt(p));
   } else if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
-  float s = uLife.w * smoothstep(uLamp.x - .9, uLamp.x + .5, p.y); if (s > 0.) s *= sunAt(p.xz); if (s < .004) return a;
+  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= sunAt(p.xz); if (s < .004) return a;
   vec3 b = textureGrad(tU0, uv, gx, gy).rgb; if (uLife.z > 0.) b = mix(b, textureGrad(tU1, uv, gx, gy).rgb, uLife.z);
   vec3 l = toLight(a); return toShow(l + (toLight(b) - l) * s);
 }

@@ -72,6 +72,6 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
 
   // less motion; no script
   const calm = await open(390, 844, { reducedMotion: 'reduce' }); await calm.at('/buying-guide'); must(!(await calm.locator('.wait, .play').count()), 'less motion: the last pictures stand'); await calm.done();
-  const plain = await open(390, 844, { javaScriptEnabled: false }); await plain.at('/block-a'); must((await plain.locator('.st5 .art').count()) === 5 && await plain.locator('.cbar .btn').isVisible(), 'without a script: the drawings and the bar are there'); await plain.done();
+  const plain = await open(390, 844, { javaScriptEnabled: false }); await plain.at('/block-a'); must((await plain.locator('.st5 .art').count()) === 6 && await plain.locator('.cbar .btn').isVisible(), 'without a script: the drawings and the bar are there'); await plain.done();
   await b.close(); must(!errs.length, 'no errors ' + errs.join(' ')); console.log('all ok');
 })().catch((e) => { console.log('FAILED', e.message); process.exit(1); });

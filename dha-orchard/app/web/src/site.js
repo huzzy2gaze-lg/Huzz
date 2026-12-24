@@ -97,17 +97,17 @@ function stand() { // the flight is over: the plan stands still and answers. The
 }
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
 let flying = false, next = null;
-const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.go(P.blockView(b, at)); };
+const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.choose(b); P.go(P.blockView(b, at)); };
 async function goPlot(id) { // from the place where the visitor is to a plot
   if (flying) { next = () => goPlot(id); P.pick(id); P.aim(id); return; }
   const my = ++turn; stand(); S.findBlock = G.geo.plots[id].block; S.sitePlot = null; arriving = true; renderLayer(); await keyboardGone(); if (my !== turn || !P) return;
-  S.sitePlot = id; P.resize(); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardHeight(id))); if (my === turn && P) arrive();
+  S.sitePlot = id; P.resize(); P.choose(S.findBlock); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardHeight(id))); if (my === turn && P) arrive();
 }
 function arrive() { arriving = false; drawCard(); P.found(); }
 const handlers = {
   onPlot(id) { // a tap: the card opens. The view moves only when the plot is under the card or too small to read
     if (!id) { if (S.sitePlot) { S.sitePlot = null; renderLayer(); } return; }
-    turn++; arriving = false; S.sitePlot = id; S.findBlock = G.geo.plots[id].block; P.aim(null); renderLayer();
+    turn++; arriving = false; S.sitePlot = id; S.findBlock = G.geo.plots[id].block; P.choose(S.findBlock); P.aim(null); renderLayer();
     const p = G.geo.plots[id], v = P.view, k = innerWidth / v[2], x = (p.cx - v[0]) * k, y = (p.cy - v[1]) * k, foot = phone() ? cardHeight(id) : 0, wide = innerWidth, high = innerHeight;
     if (k * p.sh < 14 || x < 36 || x > wide - 36 || y < 110 || y > high - foot - 36 || (!phone() && x < 0.047 * wide + 460 && y > high - 330)) P.go(P.plotView(id, foot));
   },
@@ -135,15 +135,15 @@ export async function openMap(b, pt, plot) {
   document.body.classList.add("mapmode"); // the page fades away and does not scroll
   if (plot) await keyboardGone(); if (my !== turn) return;
   P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
-  if (plot) { S.sitePlot = plot; P.pick(plot); }
+  const own = plot ? plot.split("-")[0] : b === "all" ? null : b; if (own) { P.choose(own); handlers.onView(own, false); } if (plot) { S.sitePlot = plot; P.pick(plot); }   // the letter of the block, its outline and its line of help are there from the start
   flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); };   // the card and the buttons come while the view settles
   if (byLink() && SQUARE[b]) { // the plan starts at the place of the picture, takes over from it, and moves to its first view
     const first = calm() ? view : pictured(b, win), pics = layer.querySelector(".planmap"), src = /url\("?(.+?)"?\)/.exec(getComputedStyle(document.getElementById("pre")).backgroundImage);
-    P.set(first, calm() ? 1 : 0); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
+    P.set(first, calm() ? "" : "bare"); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
     layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
   } else if (canFly()) {
-    P.set(view); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
-    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250);
+    P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
+    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250, own);
     if (my !== turn) return;
   } else { // without the live land the plan comes in over the page, a little wider, and settles
     const k = calm() ? 1 : plot ? 2.1 : 1.14, c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; P.set([c[0] - (view[2] * k) / 2, c[1] - (view[3] * k) / 2, view[2] * k, view[3] * k]); layer.classList.add("fade"); P.land();

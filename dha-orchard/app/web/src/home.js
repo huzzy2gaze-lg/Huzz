@@ -27,6 +27,7 @@ const PLACES = [
   ["Rawal Lake", 12.2, 0.1, -12.6, 0],
 ];
 const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
+const MID = [0, 0, 0.35, 0.319, 0.2, 0.196, 0.195];                                 // the middle of what the tall pictures of these places show (hills to gate, the scheme, Block A, B, C), in parts of their height
 
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
@@ -101,24 +102,27 @@ function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
   // phones: the headline takes two lines where that makes it larger, and a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
-  const lv = H.stage.clientHeight, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640);
-  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), c2 = at(H.cols[1])[0] - (phone ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0); // c2: the second column, on a phone the window with the land above it
+  const lv = H.stage.clientHeight, tall = vw / lv < 0.95, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && tall && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640);
+  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, c2 = at(H.cols[1])[0] - gap; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
-    vw, vh, sv, phone, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
+    vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
     w0, c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
-    // (a phone: the land is seen through a window above the words of each part; the camera flies while the window comes in)
-    wins: phone ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
-    knots: [[w0, 2], ...(phone ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.8 * sv, 2.03], [c2 - 0.12 * sv, 3], [p0 - 0.64 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
-    rest: { A: p0 + (phone ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
-    colR: phone ? 0 : H.cols[0].getBoundingClientRect().right + 14,
+    // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in)
+    wins: stack ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
+    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.8 * sv, 2.03], [c2 - 0.12 * sv, 3], [p0 - 0.64 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
+    rest: { A: p0 + (stack ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
+    colR: stack ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
   };
   const kids = (e, from) => { const r = [...e.children].map((k) => k.getBoundingClientRect()).filter((b) => b.height); if (r.length) H.m.texts.push([from + Math.min(...r.map((b) => b.top)), from + Math.max(...r.map((b) => b.bottom))]); };
   for (const c of H.cols) kids(c, y);
   const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
-  H.m.win = phone ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
+  H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
+  // an upright tablet cuts the tall pictures at the top and at the bottom: there each picture stands so much lower or higher that its subject is in the middle of the window
+  const ih = (sw * 2068) / 900, room = Math.max(0, (ih - sh) / 2), wins = [0, 0, at(H.cols[0])[0] - w0, gap, H.m.win, H.m.win, H.m.win];
+  H.m.drop = stack && !phone ? wins.map((w, i) => (w ? Math.round(clamp((H.m.hdr + (i === PLAN ? 64 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
   for (const e of H.night.querySelectorAll(".nightsay,.formcard,.nightways")) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
@@ -128,9 +132,10 @@ function measure() {
     const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
     const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio); edge(); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
+  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); edge(); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); }
 }
 function edge() { const x = H.m.colR; L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
+function drops() { const d = H.m.drop; for (const e of H.stage.querySelectorAll(".still")) { const v = d ? d[PATH.indexOf(e.dataset.still)] || 0 : 0; e.style.setProperty("--drop", v + "px"); } } // the still pictures
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
   for (let i = 1; i < k.length; i++) if (y < k[i][0]) { const [a, pa] = k[i - 1], [b, pb] = k[i]; return lerp(pa, pb, ease((y - a) / (b - a))); }
@@ -176,18 +181,17 @@ function camera(s) {
   }
   if (s.named !== o.named) barName(s.named);
   if (s.act !== o.act || s.block !== o.block) {
-    const phone = H.m.phone;
-    H.stage.dataset.shade = s.act === "hero" ? "foot" : !phone && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
+    H.stage.dataset.shade = s.act === "hero" ? "foot" : !H.m.stack && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
     if (L) { const other = s.zone !== o.zone; edge(); L.areas(s.act === "numbers" ? 1 : 0, s.act === "numbers" ? 900 : 250); L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
   }
-  if (!H.live) pictures(H.m.phone ? Math.max(H.nth, s.p) : s.p); // a phone: every window opens with its own picture
+  if (!H.live) pictures(H.m.stack ? Math.max(H.nth, s.p) : s.p); // stack: every window opens with its own picture
 }
 // the land comes in with its window, like a picture on the page: it stands lower while the upper edge of the window is still on the screen (0.86: a little slower
 // than the page, so it lies deeper). On a phone two windows can be open at once: the upper one keeps its own picture until it has left the screen
 function frame(y, s) {
   const m = H.m, list = s.zone === 1 ? m.wins : s.zone === 2 ? [[m.n0, 1e9, "night", 7]] : []; let i = list.length - 1; while (i > 0 && list[i][0] >= y + m.sh) i--;
   const w = list[i], top = w ? clamp(w[0] - y, 0, m.sh) : 0, u = top > 0 && list[i - 1], low = top * (m.calm ? 1 : 0.86);
-  H.strip = u && u[1] > y ? { y: (u[1] + w[0]) / 2 - y, p: along(w[0] - m.sh), names: s.act === u[2] } : null; H.nth = w ? w[3] : 0; H.mine = !m.phone || !w || s.act === w[2] || !!(H.strip && H.strip.names); // mine: the window of these names is on the screen
+  H.strip = u && u[1] > y ? { y: (u[1] + w[0]) / 2 - y, p: along(w[0] - m.sh), names: s.act === u[2] } : null; H.nth = w ? w[3] : 0; H.mine = !m.stack || !w || s.act === w[2] || !!(H.strip && H.strip.names); // mine: the window of these names is on the screen
   if (L) L.frame(low, H.strip);
   if (low !== H.low) { H.low = low; H.stills.style.transform = H.shade.style.transform = lower(low); }
   if (!H.live) { upper(H.strip); const e = H.stage.querySelector(".road"); if (e) e.style.transform = H.strip ? "" : lower(low); }
@@ -196,19 +200,19 @@ const lower = (d) => (d ? `translateY(${d.toFixed(1)}px)` : "");
 function upper(q) { // without the live land: the picture in the upper window
   let e = H.stage.querySelector(".stills2"); if (!q) { if (e) e.remove(); return; }
   if (!e) { e = document.createElement("div"); e.className = "stills2"; H.stills.after(e); }
-  const k = PATH[Math.round(q.p)]; if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = still(k).replace(' loading="lazy"', ""); e.firstElementChild.classList.add("on"); }
+  const k = PATH[Math.round(q.p)]; if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = still(k).replace(' loading="lazy"', ""); e.firstElementChild.classList.add("on"); drops(); }
   e.style.clipPath = `inset(0 0 calc(100% - ${q.y.toFixed(0)}px) 0)`;
 }
 function pictures(p) { // without the live land: the picture of the nearest view, with a soft change
   const i = Math.round(p);
-  for (const j of [i, i + 1]) if (PATH[j] && Math.abs(p - j) < 0.95 && !H.stills.querySelector(`[data-still="${PATH[j]}"]`)) H.stills.insertAdjacentHTML("beforeend", still(PATH[j]).replace(' loading="lazy"', ""));
+  for (const j of [i, i + 1]) if (PATH[j] && Math.abs(p - j) < 0.95 && !H.stills.querySelector(`[data-still="${PATH[j]}"]`)) { H.stills.insertAdjacentHTML("beforeend", still(PATH[j]).replace(' loading="lazy"', "")); drops(); }
   if (H.shown === i) return; H.shown = i;
   const img = H.stills.querySelector(`[data-still="${PATH[i]}"] img`);
   const show = () => { if (!H || H.shown !== i) return; for (const e of H.stills.children) e.classList.toggle("on", e.dataset.still === PATH[i]); H.pic = i; road(); moved(); };
   if (!img || (img.complete && img.naturalWidth)) show(); else img.decode().then(show, show);
 }
 function road() { // Park Road from the main gate, drawn over the still picture (the live land draws its own)
-  const on = !H.live && H.s.act === "where" && H.pic === 2 && route && views; let e = H.stage.querySelector(".road");
+  const on = !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views; let e = H.stage.querySelector(".road");
   if (!on) { if (e) e.classList.remove("on"); return; }
   const pts = route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind); if (pts.length < 2) return;
   if (!e) { H.stage.insertBefore(document.createRange().createContextualFragment('<svg class="road"><path pathLength="1"/><path pathLength="1"/></svg>'), H.stage.querySelector(".shade")); e = H.stage.querySelector(".road"); }
@@ -220,7 +224,7 @@ function place(p, i) {
   const v = views && views[PATH[i] + "-" + H.m.set]; if (!v) return null;
   const { sw, sh } = H.m, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = (a) => { const l = Math.hypot(...a); return a.map((t) => t / l); };
   const f = un(sub(v.look, v.pos)), r = un(cr(f, [0, 1, 0])), u = cr(r, f), d = sub([p[0], p[1] || 0, p[2]], v.pos), z = dot(d, f), k = Math.max(sw / (2 * v.tx), sh / (2 * v.ty));
-  return { x: sw / 2 + (dot(d, r) / z) * k, y: sh / 2 - (dot(d, u) / z) * k, behind: z <= 0 };
+  return { x: sw / 2 + (dot(d, r) / z) * k, y: sh / 2 - (dot(d, u) / z) * k + ((H.m.drop && H.m.drop[i]) || 0), behind: z <= 0 };
 }
 const shown = () => (H.strip && H.strip.names ? Math.round(H.strip.p) : H.pic || 0); // without the live land: the picture that has the names
 const spot = (p) => { if (H.live && L) return L.project(p); const q = place(p, shown()); if (q && !(H.strip && H.strip.names)) q.y += H.low || 0; return q; };
@@ -244,7 +248,7 @@ function startLand() {
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
@@ -314,7 +318,7 @@ function sign(y) {
 // i: the place of the camera (PLAN: all blocks, from FIRST on: one block). A list of [x, z] by block, worked out once for a screen size.
 function middles(i) {
   const m = H.m; if (m.mid[i]) return m.mid[i];
-  const one = i >= FIRST, low = one ? m.win : m.sh, left = m.phone ? 0 : m.colR, spots = [];
+  const one = i >= FIRST, low = one ? m.win : m.sh, left = m.colR, spots = [];
   for (const b of one ? [PRICED[i - FIRST]] : Object.keys(G.geo.blocks)) {
     const g = G.geo.blocks[b]; let seen = [];
     for (const p of g.plots) { const [x, z] = plan2(p.cx, p.cy), q = place([x, 0.02, z], i); if (q && !q.behind && q.x > left + 24 && q.x < m.sw - 24 && q.y > 10 && q.y < low - 14) seen.push([q.x, q.y, x, z]); }
@@ -352,13 +356,13 @@ function moved() { // after every drawn frame of the land
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;
-    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y > 96 && q.y < B - 8;
+    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y - t.h > H.m.hdr + 13 && q.y < B - 8;
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
   list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line
   const done = [];
   for (const t of list) {
-    const { q, w, h } = t, x0 = clamp(q.x + (t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2), Math.max(8, side), W - w - 8); let stem = t.stem0;
+    const { q, w, h } = t, x0 = clamp(q.x + (t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2), Math.max(8, side), W - w - 8); let stem = Math.min(t.stem0, q.y - h - H.m.hdr - 4); // near the menu: a shorter line
     for (let i = 0; i < 8; i++) { const y1 = q.y - stem; if (!done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !list.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6)) break; stem += h * 0.55; } // it covers no other plate and no other point
     done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem });
     const st = t.el.style; st.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;
@@ -487,8 +491,8 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 li,.proof,.bothpic")];
-  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.remove("wait"); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 });
+  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.proof,.bothpic")];
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);
   // a pointer on a drawing (or a tap) plays it again
@@ -509,7 +513,7 @@ function click(e) {
   if (t.closest("[data-daynight]")) { if (L) L.turn(); return; }
   if (tab) return glide(H.m.rest[tab.dataset.tab3]);
   if (a && SECTIONS.includes(a.hash.slice(1)) && !e.metaKey && !e.ctrlKey) {
-    e.preventDefault();
+    e.preventDefault(); if (a.dataset.open) document.getElementById(a.dataset.open).open = true; // "What are these?" next to a price opens its answer
     if (a.classList.contains("rose") && H.s.block && H.m.phone && api.pick) api.pick(H.s.block); // the bar on a phone: the call is about the block on the screen
     const was = api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan; its step in the history is used again
     if (location.hash !== a.hash) history[was ? "replaceState" : "pushState"](null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
@@ -564,8 +568,8 @@ function targetOf(id) {
   const m = H.m, top = (e) => e.getBoundingClientRect().top + scrollY;
   if (id === "site") return m.calm ? m.f0 : m.f0 + 0.62 * m.sv;
   if (id === "prices") return m.rest.A;
-  if (id === "where") return m.phone ? top(H.cols[0]) - m.sv * 0.5 : m.w0;
-  if (id === "numbers") return m.phone ? top(H.cols[1]) - m.sv * 0.6 : top(H.cols[1]); // on a phone the whole scheme stands above the words
+  if (id === "where") return m.stack ? top(H.cols[0]) - m.sv * (m.phone ? 0.5 : 0.64) : m.w0;
+  if (id === "numbers") return m.stack ? top(H.cols[1]) - m.sv * 0.6 : top(H.cols[1]); // stack: the whole scheme stands above the words
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
   const e = H.root.querySelector("#" + id); return e ? Math.max(0, top(e) - (m.phone ? 0 : 24)) : 0;
 }
@@ -595,7 +599,7 @@ const onStage = (v, win) => [v[0], v[1], (v[2] * H.m.sw) / win[0], (v[3] * H.m.s
 export const canFly = () => !!(H && L && H.live && !H.s.covered && !reduce());
 export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // the place of the plan under a tap on the land
 export const landSheet = () => L.sheet();
-export async function flyIn(view, win, onFrame, ms) { H.hdr.classList.remove("away"); setHover(null); L.focus(null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
+export async function flyIn(view, win, onFrame, ms, block) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
   if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));

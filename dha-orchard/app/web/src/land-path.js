@@ -1,6 +1,7 @@
 // Cameras of the live land (src/land.js): the poses of the stills, the way between two poses, and the view from straight above.
 // A camera is { look, az, el, dist, ty }: the point it looks at, its direction (azimuth 0 = north = +x, elevation, radians),
-// its distance to that point, and the half tangent of the picture height. So it can never roll.
+// its distance to that point, and the half tangent of the picture height. So it can never roll. low: the picture stands so far lower
+// on the screen (in half heights; the camera does not turn).
 const { cos, sin, hypot, atan2, asin, exp, log, min, max, PI } = Math;
 
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -22,7 +23,7 @@ export function pose(v, w, h) {
 // pilot flies: the picture grows at an even rate. A long way gets a small hill in the middle.
 export function between(a, b, t) {
   if (t <= 0) return a; if (t >= 1) return b;
-  const c = { look: lerp3(a.look, b.look, t), az: a.az + turn(a.az, b.az) * t, el: lerp(a.el, b.el, t), dist: geo(a.dist, b.dist, t), ty: geo(a.ty, b.ty, t) };
+  const c = { look: lerp3(a.look, b.look, t), az: a.az + turn(a.az, b.az) * t, el: lerp(a.el, b.el, t), dist: geo(a.dist, b.dist, t), ty: geo(a.ty, b.ty, t), low: lerp(a.low || 0, b.low || 0, t) };
   const pa = eye(a).pos, pb = eye(b).pos, way = hypot(pa[0] - pb[0], pa[2] - pb[2]);
   return lift(c, way * 0.035 * sin(PI * t) ** 2);
 }

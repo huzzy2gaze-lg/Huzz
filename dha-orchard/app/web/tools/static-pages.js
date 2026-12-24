@@ -91,7 +91,7 @@ h1{font:400 clamp(44px,6.1vw,100px)/1 var(--disp);letter-spacing:-.018em;text-wr
 .rows > div{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-top:1px solid var(--line)}.rows dd{font-weight:600;text-align:right}.body .cap{font-weight:600;color:var(--gold-ink);margin:26px 0 8px}
 .who > div{display:grid;grid-template-columns:11em 1fr;gap:4px 20px;padding:18px 0;border-top:1px solid var(--line)}.who dt{font:400 25px/1.15 var(--disp)}.who dt span{display:block;font:600 17px/1.4 var(--body);color:var(--gold-ink);margin-top:4px}.body .plain{font-weight:600;margin-top:22px;max-width:32em}
 .others{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}.others a{display:grid;grid-template-columns:148px 1fr;gap:20px;align-items:center;text-decoration:none}.others i{display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#3B4229}.others img{width:100%;height:100%;display:block;transition:transform .7s var(--out)}.others b{display:block;font:400 27px/1.1 var(--disp);margin-bottom:6px}.others span{display:block;font-size:17px;line-height:1.45;color:var(--slate)}.others + p{margin-top:26px}
-.photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:44px 0 0}.photos .ph{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden}.photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photos .ph-roller img{object-position:20% 50%}.photos figcaption{grid-column:1/-1;font-size:16px;color:var(--slate)}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:44px 0 0}.photos .ph{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden}.photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photos .ph-lamps img{object-position:62% 50%}.photos figcaption{grid-column:1/-1;font-size:16px;color:var(--slate)}
 .cbar{display:none}
 .body h2{font:400 clamp(30px,2.7vw,42px)/1.1 var(--disp);letter-spacing:-.01em;text-wrap:balance}.body section{display:contents}.body section > div{max-width:46em}.body p + p{margin-top:14px}.body .fine{font-size:16px;color:var(--slate)}
 .st5,.tl{list-style:none}${shared("motion")}${shared("dates")}${shared("dates-tall")}.tl{margin-top:4px}.tl li,.tl li.last{padding-right:120px}.tl .art,.tl li.last .art{width:96px;max-height:84px}
@@ -178,20 +178,20 @@ ${part(`How to buy a plot in Block ${b}`, `${stepList()}<p>More in the <a href="
 ${part("Other blocks", `<div class="others">${others}</div><p><a href="/#prices">Compare the prices of Blocks A, B and C</a></p><p class="fine">Prices change from plot to plot. Ask us for today's price of a plot.</p>`)}</div>`;
   const desc = `Block ${b} of DHA Margalla Orchard, Islamabad: about ${tens(x.plots)} plots, ${x.sizes.replace(" · ", " and ")}.${x.price ? ` 1 Kanal asking price ${ask(b)} (${x.asOf || "Oct 2026"}).` : ""} Book a call.`;
   return page(site, `/block-${b.toLowerCase()}`, `Block ${b}, DHA Margalla Orchard: plots and prices | WH Ventures`, desc,
-    { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body, book, about: `plots in Block ${b} of DHA Margalla Orchard` }, font);
+    { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)}${x.more ? " " + esc(x.more) : ""} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body, book, about: `plots in Block ${b} of DHA Margalla Orchard` }, font);
 }
 
 function guidePage(site, font) {
-  const m = defaultModel(Date.now()), toc = [["steps", "The five steps"], ["who", "Who does what"], ["questions", "Questions buyers ask"], ["dates", "Dates"], ["check", "Check it yourself"]];
-  const body = `<div class="body">${anchor("steps", "The five steps", stepList())}
+  const m = defaultModel(Date.now()), toc = [["steps", "The six steps"], ["who", "Who does what"], ["questions", "Questions buyers ask"], ["dates", "Dates"], ["check", "Check it yourself"]];
+  const body = `<div class="body">${anchor("steps", "The six steps", stepList())}
 ${anchor("who", "Who does what", `<p>${esc(INTRO)}</p><dl class="who" style="margin-top:26px">${WHO.map(([n, v, d]) => `<div><dt>${esc(n)}<span>${esc(v)}</span></dt><dd>${esc(d)}</dd></div>`).join("")}</dl><p class="plain">${LEGAL} is a private property company. We are not DHA or FGEHA.</p>`)}
 ${anchor("questions", "Questions buyers ask", `<dl class="qa">${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>`)}
-${anchor("dates", "From development to possession", `${timeline(m)}<figure class="photos">${shot("road", 1080, 524, "(max-width:900px) 46vw, 30vw", "The wide main road inside the scheme, with kerbs and a green strip")}${shot("roller", 1080, 524, "(max-width:900px) 46vw, 30vw", "A yellow roller next to the base of a new road")}<figcaption>Our photos from the site, 17 November 2026. Dates in the future are targets set by the authority.</figcaption></figure>`)}
+${anchor("dates", "From development to possession", `${timeline(m)}<figure class="photos">${shot("asphalt", "(max-width:900px) 46vw, 40vw")}${shot("lamps", "(max-width:900px) 46vw, 40vw")}<figcaption>Our photos from the site, 17 November 2026. Dates in the future are targets set by the authority.</figcaption></figure>`)}
 ${anchor("check", "Check it yourself", `<ul class="dates">${SOURCES.map(([t, w, u]) => `<li><span>${esc(t)}</span><div><a href="${u}" target="_blank" rel="noopener">${esc(w)}</a></div></li>`).join("")}</ul>`)}</div>`;
   const pic = `<div class="pic real"><img src="/site/gate-l.webp" srcset="/site/gate-s.webp 960w, /site/gate-l.webp 1600w" sizes="100vw" width="1600" height="1067" fetchpriority="high" alt="The main gate of Margalla Orchards with scaffolding around it, and a painted truck on the new road"></div>`;
   return page(site, "/buying-guide", "How to buy a plot in DHA Margalla Orchard: token, NDC, transfer | WH Ventures",
-    "The steps to buy a plot in DHA Margalla Orchard, Islamabad: token (Bayana), NDC, transfer with biometrics, allotment letter. What you need and what to expect.",
-    { pic, lead: `<h1>How to buy a plot in DHA Margalla Orchard</h1><p>Five steps, from the first call to your allotment letter. What you need, and what to expect.</p><nav class="toc" aria-label="On this page">${toc.map(([h, t]) => `<a href="#${h}">${t}</a>`).join("")}</nav><p class="fine">Our photo of the main gate, 17 November 2026. The gate says "Margalla Orchards". It is the same scheme.</p>`, body, about: "how to buy a plot in DHA Margalla Orchard" }, font);
+    "The steps to buy a plot in DHA Margalla Orchard, Islamabad: check of the papers, token (Bayana), NDC, transfer with biometrics, allotment letter.",
+    { pic, lead: `<h1>How to buy a plot in DHA Margalla Orchard</h1><p>Six steps, from the first call to your allotment letter. What you need, and what to expect.</p><nav class="toc" aria-label="On this page">${toc.map(([h, t]) => `<a href="#${h}">${t}</a>`).join("")}</nav><p class="fine">Our photo of the main gate, 17 November 2026. The gate says "Margalla Orchards". It is the same scheme.</p>`, body, about: "how to buy a plot in DHA Margalla Orchard" }, font);
 }
 
 function privacyPage(site, font) {
@@ -222,8 +222,8 @@ Key facts:
 
 ## Pages
 - [3D master plan of DHA Margalla Orchard](${site}/): every block and plot number on the official plan; book a call
-${PAGES_BLOCKS.map((b) => `- [Block ${b}](${site}/block-${b.toLowerCase()}): ${BLOCKS[b].line}`).join("\n")}
-- [Buying guide](${site}/buying-guide): token (Bayana), NDC, transfer, allotment letter; questions and answers
+${PAGES_BLOCKS.map((b) => `- [Block ${b}](${site}/block-${b.toLowerCase()}): ${BLOCKS[b].line}${BLOCKS[b].more ? " " + BLOCKS[b].more : ""}`).join("\n")}
+- [Buying guide](${site}/buying-guide): check of the papers, token (Bayana), NDC, transfer, allotment letter; questions and answers
 - [Privacy policy](${site}/privacy)
 
 ## Official sources

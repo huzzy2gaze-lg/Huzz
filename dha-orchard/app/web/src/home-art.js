@@ -20,16 +20,20 @@ export const DATE_ART = [
     <g class="key" stroke="${LINE}" stroke-width="4.4"><circle cx="62" cy="16" r="9"/><path d="M62 25v36M62 50h8M62 59h7"/></g>`, 9.5, 101),
 ];
 
-// the five steps, in the order of STEPS
+// the six steps, in the order of STEPS
 export const STEP_ART = [
   // a call: it rings, we answer
   art(`<g class="phone"><path transform="translate(8 14) scale(2.7)" d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z" fill="#fff" stroke="${INK}" stroke-width=".8"/></g>
     <path class="wave" d="M50 26a17 17 0 0 1 10 10" stroke="${LINE}" stroke-width="2.6"/><path class="wave w2" d="M54 14a30 30 0 0 1 18 18" stroke="${LINE}" stroke-width="2.6"/>
     <g class="say"><path d="M78 44h26a7 7 0 0 1 7 7v8a7 7 0 0 1-7 7H88l-8 7v-7h-2a7 7 0 0 1-7-7v-8a7 7 0 0 1 7-7z" fill="${INK}"/><g fill="#fff"><circle class="dot" cx="82" cy="55" r="2.3"/><circle class="dot d2" cx="91" cy="55" r="2.3"/><circle class="dot d3" cx="100" cy="55" r="2.3"/></g></g>`),
-  // the token: four points agreed (price, transfer time, amount, mode of payment), then the coin
-  art(`${paper(20, 6, 60, 76)}<path d="M44 20h26M44 36h21M44 52h26M44 68h15" stroke="${GREY}" stroke-width="2.2"/>
-    <g stroke="${LINE}" stroke-width="2.6">${[20, 36, 52, 68].map((y, i) => `<path class="draw t${i + 1}" pathLength="1" d="M29 ${y}l3 3.4 6-7"/>`).join("")}</g>
-    <g class="coin"><circle cx="88" cy="64" r="16" fill="${GOLD}" stroke="${INK}"/><circle cx="88" cy="64" r="11.5" stroke="#7A5F22" stroke-width="1.2"/><text x="88" y="69" text-anchor="middle" font-size="13" fill="#06252A">Rs</text></g>`),
+  // the check of the papers: a glass goes down the letter, and point after point is right
+  art(`${paper(16, 5, 62, 78)}<path d="M40 19h28M40 35h22M40 51h28M40 67h17" stroke="${GREY}" stroke-width="2.2"/>
+    <g stroke="${LINE}" stroke-width="2.6">${[19, 35, 51, 67].map((y, i) => `<path class="draw t${i + 1}" pathLength="1" d="M25 ${y}l3 3.4 6-7"/>`).join("")}</g>
+    <g class="lens"><path d="M81.5 66.5l13 13.5" stroke="${LINE}" stroke-width="7"/><circle cx="70" cy="54" r="16.5" fill="rgba(240,201,106,.34)" stroke="${LINE}" stroke-width="4"/><path d="M60 50a11 11 0 0 1 7.4-6" stroke="#fff" stroke-width="2.4"/></g>`),
+  // the token: the date of the transfer is fixed, and the first money goes over
+  art(`${paper(14, 12, 64, 68)}<path d="M14 28V15a3 3 0 0 1 3-3h58a3 3 0 0 1 3 3v13z" fill="#14505A" stroke="${INK}"/><path d="M29 6v11M63 6v11" stroke="${GOLD}" stroke-width="3.4"/>
+    <g fill="${GREY}">${[38, 51, 64].flatMap((y) => [22, 34, 46, 58].map((x) => (y === 51 && x === 46 ? "" : `<rect x="${x}" y="${y}" width="6" height="6" rx="1.2"/>`))).join("")}</g><rect x="46" y="51" width="6" height="6" rx="1.2" fill="${INK}"/><circle class="draw ring" pathLength="1" cx="49" cy="54" r="9.5" stroke="${LINE}" stroke-width="2.6"/>
+    <g class="coin"><circle cx="92" cy="62" r="18" fill="${GOLD}" stroke="${INK}"/><circle cx="92" cy="62" r="13" stroke="#7A5F22" stroke-width="1.2"/><text x="92" y="67.5" text-anchor="middle" font-size="15" fill="#06252A">Rs</text></g>`),
   // the No Demand Certificate: the authority approves it
   art(`${paper(14, 10, 78, 66)}<rect x="19" y="15" width="68" height="56" rx="1.5" stroke="${GOLD}" stroke-width="1.2"/><text x="53" y="33" text-anchor="middle" font-size="15" fill="#06252A">NDC</text><path d="M31 41h44M37 48h32" stroke="${GREY}" stroke-width="2"/>
     <g class="mark"><g transform="rotate(-9 62 60)"><rect x="42" y="46" width="42" height="26" rx="5" fill="#fff" stroke="${LINE}" stroke-width="2.6"/><path d="M53 59.5l6.6 7 13.4-14.4" stroke="${LINE}" stroke-width="4.6"/></g></g>

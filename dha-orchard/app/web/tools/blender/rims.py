@@ -1,4 +1,4 @@
-# The calm outline of every block for the live land: python3 rims.py [preview.png]      reads public/plotdata.json, writes "rims" into public/land/land.json
+# The calm outline of every block for the live land: python3 rims.py [preview.png]      reads public/plotdata.json, writes "rims" into public/land/land.json and src/block-rims.json
 # The border on the plan has many small steps and thin tails; from the air that looks like a scribble. Here notches and tails are closed,
 # and every plot of the block stays inside. Only the drawn line changes: no plot moves. Numbers: plan units, x and y after each other. Needs shapely.
 import json, os, sys
@@ -15,6 +15,7 @@ def calm(b):
     print(b, "points", len(G.exterior.coords) - 1, "plots outside %.3f%%" % (100 * out), "area against the plan %.3f" % (G.area / U.area)); return G, U, P
 R = {b: calm(b) for b in "ABCDEFGH" if b in D["blocks"]}
 J = json.load(open(F)); J["rims"] = {b: [[round(v) for p in list(g.exterior.coords)[:-1] for v in p]] for b, (g, _, _) in R.items()}; json.dump(J, open(F, "w"), separators=(",", ":"))
+with open(W + "/src/block-rims.json", "w") as o: json.dump(J["rims"], o, separators=(",", ":")); o.write("\n")             # the same lines for the numbered plan (src/plan.js)
 if len(sys.argv) > 1:
     from PIL import Image, ImageDraw
     im = Image.new("RGB", (int(D["w"]), int(D["h"])), "#eef"); d = ImageDraw.Draw(im); col = ["#B04761", "#1177cc", "#C08F2C", "#0B3A40"]

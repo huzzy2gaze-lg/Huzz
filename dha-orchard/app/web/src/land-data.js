@@ -1,6 +1,8 @@
 // Reads the packed land (made by tools/blender/web_data.py) and builds the lists for the graphics card (src/land.js).
 // Scene units: 1 = 337.3 m, +x north, -z west, y up; the hills are drawn 1.35 x as high.
 const { cos, sin, hypot, atan2, floor, round, min, max, PI, sqrt, ceil } = Math;
+import { soften, calmRim } from "./rims.js";
+export { soften };
 export const M = 337.3143;
 
 // ------------------------------------------------------------------------------------------------ files
@@ -141,19 +143,7 @@ export function outline(poly, tol = 2.2) { // the traced border of a block as a 
   return soften(simplify(poly.slice(0, b + 1), tol).concat(simplify(poly.slice(b).concat([poly[0]]), tol).slice(1, -1)), true, 7);
 }
 // the border of a block for the eye: the calm line made once for the land (land.json, tools/blender/rims.py), or the traced one
-export const rimOf = (J, geo, b) => (J.rims && J.rims[b] ? J.rims[b].map((f) => soften(f.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []), true, 14)) : geo.blocks[b].hull.map((h) => outline(h)));
-// round corners (radius about r): points closer than r / 3 become one, thin needles go away
-export function soften(P, closed, r) {
-  const Q = P.slice(), len = (a, b) => hypot(b[0] - a[0], b[1] - a[1]), at = (i) => Q[(i + Q.length) % Q.length];
-  for (let i = 1; i < Q.length && Q.length > 4; ) { const a = Q[i - 1], b = Q[i]; if (len(a, b) < r / 3) Q.splice(i - 1, 2, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); else i++; }
-  for (let i = 0; closed && i < Q.length && Q.length > 6; ) { const a = at(i - 1), b = Q[i], c = at(i + 1), u = len(a, b), v = len(b, c); if (((a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1])) / (u * v) > 0.86 && min(u, v) < r * 9) { Q.splice(i, 1); i = max(0, i - 1); } else i++; }
-  const out = closed ? [] : [Q[0]];
-  for (let i = closed ? 0 : 1; i < Q.length - (closed ? 0 : 1); i++) {
-    const a = at(i - 1), b = Q[i], c = at(i + 1), u = len(a, b), v = len(b, c), k = min(r, u * 0.48, v * 0.48), s = [b[0] + ((a[0] - b[0]) / u) * k, b[1] + ((a[1] - b[1]) / u) * k], e = [b[0] + ((c[0] - b[0]) / v) * k, b[1] + ((c[1] - b[1]) / v) * k];
-    for (let j = 0; j <= 4; j++) { const t = j / 4, m = 1 - t; out.push([m * m * s[0] + 2 * m * t * b[0] + t * t * e[0], m * m * s[1] + 2 * m * t * b[1] + t * t * e[1]]); }
-  }
-  if (!closed) out.push(Q[Q.length - 1]); return out;
-}
+export const rimOf = (J, geo, b) => (J.rims && J.rims[b] ? J.rims[b].map(calmRim) : geo.blocks[b].hull.map((h) => outline(h)));
 // where each block lies: three pictures under each other, one block in each colour channel (soft edges, read by the shader)
 export function blockMask(geo, letters, map, width = 1024) {
   const [x0, y0, x1, y1] = map.rect, k = width / (x1 - x0), h = round((y1 - y0) * k), c = document.createElement("canvas"); c.width = width; c.height = h * 3;

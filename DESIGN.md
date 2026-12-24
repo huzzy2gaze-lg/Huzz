@@ -110,9 +110,10 @@ components:
 
 One idea: **you fly over the real land and land on your plot.** The page is a flight. It starts with the scheme in evening light under the Margalla Hills, goes down to the main gate, looks back at the city and Rawal Lake, rises over the whole scheme with its eight block letters, stops at Blocks A, B and C with their prices, and ends over the scheme at night, where the visitor leaves a phone number.
 
-The page has only two kinds of ground:
+The page has only three kinds of ground:
 1. **The land:** a picture of the real place, full screen. Dark text stands on the sky, light text stands on the land. No box around text.
-2. **Paper:** plain mist with dark text. Facts, drawings, dates, steps and answers stand here.
+2. **Paper:** plain mist with dark text. Facts, drawings, dates and answers stand here.
+3. **The dark band:** plain Abyss Teal with light text. The price chart and the steps stand here, so the long part under the land is not one pale page.
 
 The tone is exact and calm. Every number has a date and a source. The land and the drawings carry the page; there is no decoration.
 
@@ -146,7 +147,7 @@ Gloock for everything that is said loud (headings, prices, names of steps), Inst
 ### Hierarchy
 - **Display** (Gloock, 56 to 136px, on phones up to 60px): the first screen only. The hills stand a little in front of the letters.
 - **Headline** (Gloock, 38 to 68px): one for each section, balanced lines, with a full stop.
-- **Title** (Gloock, 25 to 30px): steps and dates.
+- **Title** (Gloock, 21 to 30px): steps and dates.
 - **Lead / Body / Note** (Instrument Sans, 18 to 21 / 17 / 15px). 15px is the smallest text on the page.
 
 ### Named Rules
@@ -159,7 +160,8 @@ Gloock for everything that is said loud (headings, prices, names of steps), Inst
 ## Layout
 
 - One margin for every section (`--m`, 20 to 88px, more on very wide screens). Left and right edges are the same everywhere.
-- On the land, text stands in one column on the left (about 42% of the width) and the land stays free on the right. On a phone the land is in the upper part and the text comes in a teal panel below it. The picture travels in with its window (`land.frame`, `frame()` in `src/home.js`): a visitor first sees the hills or the plan, never a strip of near ground. Two windows that are open at once each keep their own picture.
+- On the land, text stands in one column on the left (about 42% of the width) and the land stays free on the right. On a phone and on an upright tablet the land is in the upper part and the text comes on solid teal below it (`H.m.stack` in `src/home.js`); a tablet has room for two columns of text. The picture travels in with its window (`land.frame`, `frame()` in `src/home.js`): a visitor first sees the hills or the plan, never a strip of near ground. Two windows that are open at once each keep their own picture.
+- There are two sets of pictures: wide (12 to 5) and tall (900 to 2068). The shape of the window chooses, not its width: below 19 to 20 it is the tall set. So `--ry`, the place of the hills behind the headline, also goes by the shape. A tablet cuts the tall pictures at the top and at the bottom; there each picture stands lower, so that its block is in the middle of the free part (`drop` in `src/home.js` and `src/land.js`).
 - On paper, two unequal columns (5 to 7); the side changes from section to section. No row of equal cards.
 - Phones: the header has the logo and two links. A bar at the bottom has Call, WhatsApp and Book a call; it names the block on the screen, and one tap lands on the form with name, number and button in view.
 - Screens of 1680px and more get larger text, not more empty space.
@@ -189,25 +191,28 @@ A teal tag on a thin line that stands on the exact place. Names never cover each
 One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys change the block, and the camera flies to it. Today's price is a solid gold bar. The team's outlook is a striped bar, always with the word "outlook". The note under it says that it is not a promise.
 
 ### Two lands, two prices
-"4 km away" opens with one Blender picture of the real land with both schemes (`tools/blender`, view `both`): Margalla Orchard in gold, Margalla Enclave in light teal, each with its price for 1 Kanal, and a dotted line with the distance. The colours are the same in the chart under it. The lines come from `tools/blender/both.py`: the Orchard from the plan, the Enclave from OpenStreetMap, both on the true ground. They draw themselves once. On wide screens the words lie on the shaded left side; on a phone they stand above the picture. The distance is the straight line from middle to middle (3.9 km), and the note says so.
+"4 km away" opens with one Blender picture of the real land with both schemes (`tools/blender`, view `both`): Margalla Orchard in gold, Margalla Enclave in light teal, each with its price for 1 Kanal, and a dotted line with the distance. The words stand beside the land and a thin line goes from them to the scheme, so no word covers a scheme. The colours are the same in the chart under it. The lines come from `tools/blender/both.py`: the Orchard from the plan, the Enclave from OpenStreetMap, both on the true ground. They draw themselves once. On wide screens the words lie on the shaded left side; on a phone they stand above the picture. The distance is the straight line from middle to middle (3.9 km), and the note says so.
 
 ### Drawings
 The price chart is drawn to scale in SVG, with its own version for phones, on the dark ground. The three plot sizes are one Blender picture from straight above, at one scale, with a car in the street (`tools/blender/home/sizes.py`); the names and feet are real text over it. The same facts are in a table.
+
+### Dates and steps
+The dates stand on one line at their true distance in time, with a small drawing for each and three of our own photos of the site below (17 November 2026). The six steps from the first call to the allotment letter stand in the dark band, three in a row, each with its number and one drawing that moves once when it comes into view. The second step lists what we check before the visitor pays anything. The same parts are on the buying guide (`timeline()` and `stepList()` in `src/home-view.js`).
 
 ### Lines around the blocks
 The line around a block on the land is a calm, smoothed line (`tools/blender/rims.py`): every plot is inside it, and its area is 1 to 7% larger than the block. The exact shapes of the plots stay in the plan.
 
 ### The living first screen (signature)
-Five pictures of the same view (sun, cloud shade, low sun, dusk, lamps) lie on the live land and mix dot by dot (`src/land-life.js`, `src/land-shaders.js`). Cloud shade moves over the land all the time. After 14 seconds the sun goes down, the last light climbs the hills, then the lamps come on; at 66 seconds it is day again. A small button with a sun or a moon asks for the night at once. It lives only while the first screen is in view and somebody is there: it rests when the visitor scrolls on, types, or does nothing for three minutes. A visitor without a graphics card, with reduced motion or with a data saver sees the still picture. The headline stands on the hills in every size of screen: on a low phone screen it takes two lines, so it stays large (`duo` in `src/home.js`). At night the headline and the header turn to Mist.
+Five pictures of the same view (sun, cloud shade, low sun, dusk, lamps) lie on the live land and mix dot by dot (`src/land-life.js`, `src/land-shaders.js`). Cloud shade moves over the land all the time. After 14 seconds the sun goes down, the last light climbs the hills, then the lamps come on (29 s): one movement without a stop. At 66 seconds it is day again. A small button with a sun or a moon asks for the night at once. It lives only while the first screen is in view and somebody is there: it rests when the visitor scrolls on, types, or does nothing for three minutes. A visitor without a graphics card, with reduced motion or with a data saver sees the still picture. The headline stands on the hills in every size of screen: on a low phone screen it takes two lines, so it stays large (`duo` in `src/home.js`); on almost square windows and on a phone on its side it takes one line. At night the headline and the header turn to Mist: once, in 0.2 seconds, at the moment when dark and pale words are equally easy to read on that sky (30.1 s in the evening, 56.2 s in the morning; measured, not guessed). The scheme is a little stronger in colour than the land around it (`tools/blender/accent.py`), in every light, so the eye finds it first.
 
 ### The numbered plan (signature)
-The land from straight above, made in Blender from the official FGEHA plan, with every plot and its number (`src/plan.js`, `tools/blender/plan_land.py`). The camera goes down to it, and the plan appears at the same place and scale, so the flight ends on the same green land that it started from. Outside of the scheme the land is a little darker. Numbers and names are white; the chosen plot is rose. It opens in one movement: the words fade, a point with the plot number shows where the plot is, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty: one small picture of all the land is always there, sharp tiles lie over it. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks. A switch shows FGEHA's official drawing of the same place ("Land", "Official plan"). The land is an illustration: grass, trees, kerbs and road lines are drawn; plots and streets stand where the plan has them.
+The land from straight above, made in Blender from the official FGEHA plan, with every plot and its number (`src/plan.js`, `tools/blender/plan_land.py`). The camera goes down to it, and the plan appears at the same place and scale, so the flight ends on the same green land that it started from. Outside of the scheme the land is a little darker. Numbers and names are white; the chosen plot is rose. The chosen block keeps its rose outline all the way from the 3D land into the plan, and the other blocks stay darker (`src/rims.js`, `src/block-rims.json`). It opens in one movement: the words fade, a point with the plot number shows where the plot is and stays until the red plot is there, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty: one small picture of all the land is always there, sharp tiles lie over it. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks. A switch shows FGEHA's official drawing of the same place ("Land", "Official plan"). The land is an illustration: grass, trees, kerbs and road lines are drawn; plots and streets stand where the plan has them.
 
 ### The light pages
-Blocks A, B and C, the buying guide and the privacy page are plain files (`tools/static-pages.js`): the same colours, letters, steps, dates and drawings as the home page (the parts "pages-" of `src/home.css`), and only one small script (`tools/pages/page.js`). A block page starts with the land and the rose line around the block, then the plots by size next to the block from straight above, the road distances, the five steps and the other two blocks. The guide starts with our own photo of the main gate. Its headings stay on the left while the text moves. Every "Book a call" on a block page opens the form with this block already in it (`#book-a`), and the WhatsApp message names the block.
+Blocks A, B and C, the buying guide and the privacy page are plain files (`tools/static-pages.js`): the same colours, letters, steps, dates and drawings as the home page (the parts "pages-" of `src/home.css`), and only one small script (`tools/pages/page.js`). A block page starts with the land and the rose line around the block, then the plots by size next to the block from straight above, the road distances, the six steps and the other two blocks. The guide starts with our own photo of the main gate. Its headings stay on the left while the text moves. Every "Book a call" on a block page opens the form with this block already in it (`#book-a`), and the WhatsApp message names the block.
 
 ### A link to the plan
-`#plan-b` or `#plan-b-310`, for example from WhatsApp: a picture of the block from straight above fills the screen at once (`tools/plan/block-pics.cjs`, `index.html`). The live plan starts at exactly the same place and moves to the plots or to the one plot. On a block page the visitor taps the same picture, and it grows to the full screen first. A slow connection shows the picture until the sharp land is there, never an empty screen.
+`#plan-b` or `#plan-b-310`, for example from WhatsApp: a picture of the block from straight above fills the screen at once, with the name of the block or the plot (`tools/plan/block-pics.cjs`, `#pre` in `index.html`). The live plan starts at exactly the same place and moves to the plots or to the one plot. On a block page the visitor taps the same picture, and it grows to the full screen first. A slow connection shows the picture until the sharp land is there, never an empty screen.
 
 ### The form
 Name and phone number first, then the button. All other questions are optional and closed. An error stands under its own field.
@@ -229,7 +234,7 @@ Name and phone number first, then the button. All other questions are optional a
 - Do write "3D picture of the finished plan" where the land is shown, and "Illustration" at the home.
 - Do change pictures and cameras together: `views.json`, `public/land/land.json` and the pictures belong to one version.
 - Do keep the plan, its blocks and plot numbers exactly as FGEHA drew them, block order A to H.
-- Do test every change at 390px, 360px, 768px, 1440px and 1920px, with reduced motion and without WebGL (`tests/flow-home.cjs`).
+- Do test every change at 360, 390, 768, 820, 1024, 1440 and 1920px, on a tablet upright and on a phone on its side, with reduced motion and without WebGL (`tests/flow-home.cjs`). The test also measures how much of the headline is behind the hills.
 
 ### Don't:
 - Don't list WH Ventures' own plots or plot numbers on the site (owner's decision, December 2026).

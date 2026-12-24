@@ -9,7 +9,7 @@ export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223
 // outlookFrom: when the price moves, the outlook targets stay where the team set them (from the October 2026 price),
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
-  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Next to the Margalla Orchards Walk commercial area, near the main entrance.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
+  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Near the main entrance.", more: "Next to the Margalla Orchards Walk commercial area.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
   B: { plots: 763, sizes: "1 Kanal", line: "In the middle of the plan. Possession after Block A.", price: [3.75, 4.55], size: "1 Kanal" },
   C: { plots: 466, sizes: "1 Kanal", line: "Near the middle of the plan, between Blocks A and E. Possession after Block A.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
   D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
@@ -30,9 +30,9 @@ export const FAQ = [
   ["Who develops DHA Margalla Orchard?", "FGEHA (the Federal Government Employees Housing Authority) owns the scheme. DHA Islamabad carries out the development under the agreement of September 2025."],
   ["Which plot sizes are there?", "1 Kanal (50 × 90 ft, 500 sq yd), 14 Marla (40 × 80 ft, 356 sq yd) and 10 Marla (32 × 70 ft, 249 sq yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
-  ["How does buying a plot work?", "You agree the price and the transfer date with the seller, and pay the token (Bayana). Then the No Demand Certificate (NDC) goes to the authority. On the transfer date, the buyer and the seller give their fingerprints at the authority. The buyer gets a receipt, then the allotment letter."],
-  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. Start with a video call. We show you the plot on the official plan and tell you which steps you must do in person."],
-  ["What do I pay on top of the plot price?", "The transfer fee, taxes, and any development charges that are still owed on the plot. The sum is different for each plot. Ask us for it before you pay the token."],
+  ["How does buying a plot work?", "First we check the papers of the plot and of the seller. You agree the price and the transfer date with the seller, and pay the token (Bayana). Then the No Demand Certificate (NDC) goes to the authority. On the transfer date, the buyer and the seller give their fingerprints at the authority. The buyer gets a receipt, then the allotment letter."],
+  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. The first calls can be by video: we show you the plot on the official plan and tell you what the check of the papers found. At the transfer, the buyer gives fingerprints at the authority in Islamabad. Ask us about your case before you book a flight."],
+  ["What do I pay on top of the plot price?", "The transfer fee, taxes, and any development charges that are not paid yet. The sum is different for each plot. Ask us for it before you pay the token."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
   ["What do I need for the transfer?", "Your original CNIC or NICOP and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
   ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
@@ -41,9 +41,11 @@ export const FAQ = [
 // the questions on the home page: only those that the page itself does not answer. The buying guide has them all
 export const HOME_FAQ = [4, 5, 6, 7, 8].map((i) => FAQ[i]);
 
+// [name, text, a list of points (only where a step has one)]
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
-  ["Token (Bayana)", "First we check the seller's original letter and CNIC, the plot number on the official plan, the dues and court cases. Then you agree the price and the transfer date with the seller, and pay the token. It is a first part of the price."],
+  ["We check the papers", "Before you pay anything, we check:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
+  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token. It is a first part of the price."],
   ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. The authority must approve it."],
   ["Transfer", "You and the seller go to the authority with your CNIC or NICOP and give your fingerprints. We go with you."],
   ["Allotment letter", "The authority gives you a receipt, then the allotment letter in your name."],
