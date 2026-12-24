@@ -142,7 +142,7 @@ function measure() {
   if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
 }
 const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
-function edge(act = H.s.act) { const x = left(act); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
+function edge(act = H.s.act) { const x = Math.round(left(act) * (1 - clamp((H.shade.sy || 0) / H.m.sh - 0.3, 0, 0.35) / 0.35)); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
 function drops() { const d = H.m.drop; for (const e of H.stage.querySelectorAll(".still")) { const v = d ? d[PATH.indexOf(e.dataset.still)] || 0 : 0; e.style.setProperty("--drop", v + "px"); } } // the still pictures
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
@@ -173,6 +173,7 @@ function tick() {
   if (!m.stack) { // wide screens: the words of the two places on the land go before the camera flies on
     fadeTo(H.cols[0], 1 - clamp((y - m.c2 + 0.62 * sv) / (0.18 * sv))); fadeTo(H.cols[1], Math.min(clamp((y - m.c2 + 0.4 * sv) / (0.28 * sv)), 1 - clamp((y - m.c2 - m.hold + 0.36 * sv) / (0.22 * sv))));
   } else for (const c of H.cols) fadeTo(c, 1);
+  shadeTo(s.zone !== 1 || m.stack ? 0 : y < m.c2 ? H.cols[0].fade : 1, m.stack || y < m.c2 ? 0 : Math.round(clamp(m.p0 - y, 0, 1.4 * m.sh)));
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
@@ -182,6 +183,10 @@ function tick() {
   H.root.classList.toggle("typing", !!H.typing);
 }
 
+// wide screens: the shade under the words goes with them and comes up with the price panel (v: how strong, d: how far below its place). The lines on the land end before the words only where the words are
+function shadeTo(v, d) {
+  const e = H.shade; if (e.so !== v) { e.so = v; e.style.setProperty("--so", v); } if (e.sy === d) return; e.sy = d; e.style.setProperty("--sy", d + "px"); edge();
+}
 // the words stay reachable for the keyboard while they are faded: only the pointer goes through them
 function fadeTo(e, v) { v = Math.round(v * 100) / 100; if (e.fade === v) return; e.fade = v; e.style.opacity = v < 1 ? v : ""; e.classList.toggle("faint", v < 0.5); }
 

@@ -99,7 +99,8 @@
 .stage .shade::before{background:radial-gradient(52% 84% at 3% 100%,rgba(6,37,42,0.930) 20.0%,rgba(6,37,42,0.904) 28.0%,rgba(6,37,42,0.833) 36.0%,rgba(6,37,42,0.729) 44.0%,rgba(6,37,42,0.603) 52.0%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.327) 68.0%,rgba(6,37,42,0.201) 76.0%,rgba(6,37,42,0.097) 84.0%,rgba(6,37,42,0.026) 92.0%,rgba(6,37,42,0.000) 100.0%)} /* it ends before the green land: the scheme is what the visitor must see */
 .stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 23%,rgba(6,37,42,0.931) 26.8%,rgba(6,37,42,0.88) 30.7%,rgba(6,37,42,0.802) 34.5%,rgba(6,37,42,0.704) 38.3%,rgba(6,37,42,0.593) 42.2%,rgba(6,37,42,0.475) 46%,rgba(6,37,42,0.357) 49.8%,rgba(6,37,42,0.246) 53.7%,rgba(6,37,42,0.148) 57.5%,rgba(6,37,42,0.07) 61.3%,rgba(6,37,42,0.019) 65.2%,rgba(6,37,42,0) 69%)}
 .stage[data-shade="foot"] .shade::before{opacity:1}
-.stage[data-shade="side"] .shade::after,.stage[data-shade="night"] .shade::after{opacity:1}
+.stage[data-shade="night"] .shade::after{opacity:1}
+.stage .shade b{position:absolute;inset:-36% 0 0;opacity:var(--so,0);transform:translateY(var(--sy,0));transition:opacity .3s ease;background:linear-gradient(90deg,rgba(6,37,42,0.95) 23%,rgba(6,37,42,0.931) 26.8%,rgba(6,37,42,0.88) 30.7%,rgba(6,37,42,0.802) 34.5%,rgba(6,37,42,0.704) 38.3%,rgba(6,37,42,0.593) 42.2%,rgba(6,37,42,0.475) 46%,rgba(6,37,42,0.357) 49.8%,rgba(6,37,42,0.246) 53.7%,rgba(6,37,42,0.148) 57.5%,rgba(6,37,42,0.07) 61.3%,rgba(6,37,42,0.019) 65.2%,rgba(6,37,42,0) 69%);-webkit-mask-image:linear-gradient(180deg,transparent,rgba(0,0,0,.16) 7%,rgba(0,0,0,.5) 14%,rgba(0,0,0,.84) 21%,#000 26.5%);mask-image:linear-gradient(180deg,transparent,rgba(0,0,0,.16) 7%,rgba(0,0,0,.5) 14%,rgba(0,0,0,.84) 21%,#000 26.5%)} /* wide screens: the shade under the words beside the land. It goes with the words of the place and comes up from below with the price panel, so the land has the whole screen between them */
 .stage .shade i{position:absolute;inset:0;opacity:0;transition:opacity .5s ease;background:linear-gradient(180deg,rgba(6,37,42,.8),rgba(6,37,42,.72) 9%,rgba(6,37,42,.5) 17%,rgba(6,37,42,.22) 25%,rgba(6,37,42,.06) 31%,rgba(6,37,42,0) 36%),linear-gradient(0deg,rgba(6,37,42,.62),rgba(6,37,42,.4) 8%,rgba(6,37,42,.12) 18%,rgba(6,37,42,0) 26%)} /* the plot finder on wide screens: the land between the title and the finder stays in full light */
 .stage[data-shade="ends"] .shade i{opacity:1}
 /* names on the land */
@@ -588,7 +589,6 @@
   .hm .heroend .lead{font-size:18px;line-height:1.45}
   .stage .shade::before{background:none}
   .heroend::before{--e:150px;content:"";position:absolute;z-index:-1;inset:calc(-1*var(--e)) -20px -240px;pointer-events:none;background:linear-gradient(180deg,rgba(6,37,42,0),rgba(6,37,42,.04) calc(var(--e)*.2),rgba(6,37,42,.16) calc(var(--e)*.46),rgba(6,37,42,.38) calc(var(--e)*.74),rgba(6,37,42,.64) var(--e),rgba(6,37,42,.8) calc(var(--e) + 46px),rgba(6,37,42,.91) calc(var(--e) + 106px),rgba(6,37,42,.97) calc(var(--e) + 180px))} /* --e: so far above the first line; there it is dark enough for it */
-  .stage[data-shade="side"] .shade::after{opacity:0}
   .stage[data-shade="side"] .shade::before{opacity:0}
   .tag{--stem:28px}.tag span{padding:7px 9px 6px}
   /* the film: the picture above, the text on solid ground below, both on one screen */

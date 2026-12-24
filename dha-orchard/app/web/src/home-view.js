@@ -296,7 +296,7 @@ export function callBar(m) {
 export const nb = (t) => t.replace(/(\d) (Kanal|Marla|crore|km|ft|sq|months|plots|blocks)\b/g, "$1\u00a0$2").replace(/\b(Blocks?) ([A-H])\b/g, "$1\u00a0$2").replace(/\b(Park) (Road)\b/g, "$1\u00a0$2").replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)([a-z]*) (20\d\d)/g, "$1$2\u00a0$3");
 export function homeHTML(m) {
   return `<div class="site hm" data-home><a class="skip" href="#prices">Skip to the prices</a>
-    <div class="stage" aria-hidden="true"><div class="stills">${still("hero", true)}</div><div class="shade"><i></i></div><div class="tags"></div></div>
+    <div class="stage" aria-hidden="true"><div class="stills">${still("hero", true)}</div><div class="shade"><i></i><b></b></div><div class="tags"></div></div>
     <picture class="ridge" aria-hidden="true"><source media="(max-aspect-ratio: 19/20)" srcset="land/ridge-p.webp${ver()}"><img src="land/ridge-w.webp${ver()}" alt="" decoding="async" width="2592" height="1080"></picture>
     <header class="hdr" data-tone="ink" data-part="head">${head(m)}</header>
     <main>${nb(hero(m) + film() + where(m) + prices(m) + `<div class="light">${enclave()}${sizes(m)}${who(m)}</div>${wipe()}<div class="light l2">${dates(m)}${steps()}${questions()}</div>`)}${night(m)}</main>

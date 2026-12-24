@@ -40,6 +40,20 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
     must(decodeURIComponent(await page.getAttribute('.cbar a[href*="wa.me"]', 'href')).includes(`Block ${k}`), `Block ${k}: the WhatsApp message names the block`);
   }
 
+  // the picture of the place: the names stand apart from each other and from the words, inside the picture; the road and the border of the block are drawn on it
+  for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 720], [1202, 800], [1024, 768], [820, 1180], [390, 844], [360, 740]]) {
+    const p = await open(w, h, { reducedMotion: 'reduce' }), bad = [];
+    for (const k of 'abc') {
+      await p.at('/block-' + k); bad.push(...(await p.evaluate(() => {
+        const R = (e) => e.getBoundingClientRect(), L = R(document.querySelector('.land')), names = [...document.querySelectorAll('.nm b')].filter((e) => e.offsetParent), out = [], hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
+        const words = [...document.querySelectorAll('.spotsay > *')].map(R); if (names.length < 5) out.push('names ' + names.length);
+        names.forEach((e, i) => { const r = R(e), d = R(e.parentElement); if (r.left < 4 || r.right > innerWidth - 4 || r.top < L.top + 4 || d.top > L.bottom - 8) out.push(e.textContent + ' is cut'); if (words.some((q) => hit(r, q))) out.push(e.textContent + ' lies on the words'); for (const f of names.slice(i + 1)) if (hit(r, R(f))) out.push(e.textContent + ' lies on ' + f.textContent); });
+        const lines = [...document.querySelectorAll('.land svg')].filter((e) => getComputedStyle(e).display !== 'none'); if (lines.length !== 1 || lines[0].querySelectorAll('path').length !== 4) out.push('lines'); return out;
+      })).map((t) => k + ': ' + t));
+    }
+    must(!bad.length, `the picture of the place at ${w}x${h}: ${bad.join(', ') || 'every name is free'}`); await p.done();
+  }
+
   // links: a page that is there, or a place on the home page
   const PLACE = /^\/(#(home|site|where|numbers|prices|dates|steps|questions|book(-[a-h])?|plan(-[a-h])?))?$/, seen = new Set();
   for (const p of PAGES) { await page.at(p); for (const h of await page.$$eval('a[href]', (l) => l.map((a) => a.getAttribute('href')))) seen.add(h.startsWith('#') ? p + h : h); }

@@ -138,7 +138,7 @@ The tone is exact and calm. Every number has a date and a source. The land and t
 
 **The White Plot Rule.** On the green land of the plan, plot numbers and names are white. Rose is only for the plot that is open.
 
-**The Shade Rule.** Text on the land needs a shade, and the shade is eased (many stops), never a hard edge. It never covers the block in focus.
+**The Shade Rule.** Text on the land needs a shade, and the shade is eased (many stops), never a hard edge. It never covers the block in focus. On wide screens the shade beside the land belongs to the words: it goes with them and comes up from below with the price panel, so between two texts the land has the whole screen (`shadeTo` in `src/home.js`).
 
 ## Typography
 
@@ -221,6 +221,7 @@ The land from straight above, made in Blender from the official FGEHA plan, with
 
 ### The light pages
 Blocks A, B and C, the buying guide and the privacy page are plain files (`tools/static-pages.js`): the same colours, letters, steps, dates and drawings as the home page (the parts "pages-" of `src/home.css`), and only one small script (`tools/pages/page.js`). A block page starts with the land and the rose line around the block, then the plots by size next to the block from straight above (this picture is the one link to the plan; only the blocks and the main road next to it have names), the road distances, the six steps and the other two blocks. The guide starts with our own photo of the main gate. Its headings stay on the left while the text moves. Every "Book a call" on a block page opens the form with this block already in it (`#book-a`), and the WhatsApp message names the block.
+Every page of a block shows where the block is: the land with Rawal Lake, Park Road in gold down to the main gate, and the own block with its rose border. Beside it (on phones below it) stand the distances. Lines and names come from the camera of the picture (`tools/block-outlines.mjs`), never drawn by hand. Every light page ends with the scheme at night behind "Talk to our team".
 
 ### A link to the plan
 `#plan-b` or `#plan-b-310`, for example from WhatsApp: a picture of the block from straight above fills the screen at once, with the name of the block or the plot (`tools/plan/block-pics.cjs`, `#pre` in `index.html`). The live plan starts at exactly the same place and moves to the plots or to the one plot. On a block page the visitor taps the same picture, and it grows to the full screen first. A slow connection shows the picture until the sharp land is there, never an empty screen.
