@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => {
   return {
     // the static pages for search engines and AI tools (not on the claude.ai test page)
     plugins: artifact ? [ogImage(env.VITE_SITE_URL)] : [ogImage(env.VITE_SITE_URL), staticPages(env.VITE_SITE_URL)],
-    define: { __SITE_TITLE__: JSON.stringify(TITLE), __LAND_V__: JSON.stringify(LAND_V), __FILM_V__: JSON.stringify(version(8, "public/site/")), __PLAN_V__: JSON.stringify(version(8, "public/plan/")) },
+    define: { __SITE_TITLE__: JSON.stringify(TITLE), __LAND_V__: JSON.stringify(LAND_V), __FILM_V__: JSON.stringify(version(8, "public/site/")), __PLAN_V__: JSON.stringify(version(8, "public/plan/", "public/plan-land/")) },
     base: "./",
     publicDir: artifact ? false : "public",
     server: { fs: { allow: [".."] } },

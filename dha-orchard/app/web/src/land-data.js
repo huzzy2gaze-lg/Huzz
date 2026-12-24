@@ -140,6 +140,8 @@ export function outline(poly, tol = 2.2) { // the traced border of a block as a 
   if (hypot(poly[0][0] - poly[poly.length - 1][0], poly[0][1] - poly[poly.length - 1][1]) < 1e-6) poly = poly.slice(0, -1);
   return soften(simplify(poly.slice(0, b + 1), tol).concat(simplify(poly.slice(b).concat([poly[0]]), tol).slice(1, -1)), true, 7);
 }
+// the border of a block for the eye: the calm line made once for the land (land.json, tools/blender/rims.py), or the traced one
+export const rimOf = (J, geo, b) => (J.rims && J.rims[b] ? J.rims[b].map((f) => soften(f.reduce((a, v, i) => (i % 2 ? a[a.length - 1].push(v) : a.push([v]), a), []), true, 14)) : geo.blocks[b].hull.map((h) => outline(h)));
 // round corners (radius about r): points closer than r / 3 become one, thin needles go away
 export function soften(P, closed, r) {
   const Q = P.slice(), len = (a, b) => hypot(b[0] - a[0], b[1] - a[1]), at = (i) => Q[(i + Q.length) % Q.length];

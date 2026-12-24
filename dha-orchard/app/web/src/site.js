@@ -55,10 +55,11 @@ const hold = () => { if (innerWidth === from[0] && Math.abs(scrollY - from[1]) >
 function layerHTML(at) {
   return `<div class="xmaplayer whole" role="dialog" aria-modal="true" aria-label="The numbered plan">
     <div class="planmap" style="opacity:0"></div><div class="spot" hidden><i></i><b></b></div><div class="tip" hidden></div>
-    <div class="xbar"><button type="button" class="xmapback" data-act="mapClose">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>FGEHA's official layout plan</p>
+    <div class="xbar"><button type="button" class="xmapback" data-act="mapClose">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>Plots and numbers from FGEHA's official plan</p>
       <form class="mapsearch" id="searchForm" role="search" novalidate><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
     <p class="xerr" role="alert" hidden></p>
     <nav class="xblocks" aria-label="Go to a block"><p>Choose a block, or type a plot number.</p>${ACTIVE.map((b) => `<button type="button" data-goblock="${b}" aria-label="Block ${b}">${b}</button>`).join("")}</nav>
+    <div class="looks" role="group" aria-label="Show the plan as">${[["land", "Land"], ["paper", "Official plan"]].map(([k, t], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t}</button>`).join("")}</div>
     <button type="button" class="mini" aria-label="See the whole plan">${miniHTML()}</button>
     <div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">${SVG('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" data-z="out" aria-label="Zoom out">${SVG('<path d="M5 12h14"/>')}</button><button type="button" data-z="fit" aria-label="See the whole plan">${SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
     <div class="cards" role="status"></div>
@@ -68,7 +69,7 @@ function layerHTML(at) {
 function cardHTML(id) {
   const p = G.geo.plots[id], sz = SIZES[p.size], no = plotNo(), o = PRICED.includes(p.block) && p.size === "1K" ? outlook(p.block) : null, cr = (v) => String(+v.toFixed(2));
   const name = no ? "Plot " + esc(id) : "A plot in Block " + p.block, price = o ? `${sz.label} plots in Block ${p.block} ask ${o.today[1] > o.today[0] ? cr(o.today[0]) + " to " + cr(o.today[1]) : cr(o.mid)} crore (${o.asOf.replace("Oct", "October").replace("Nov", "November")}).` : "Ask us for the price today.";
-  return `<div class="plotcard"><button type="button" class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><h3>${name}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${no ? "" : ". Its number is not clear on the plan: ask us."}</p><p>${price}</p>
+  return `<div class="plotcard"><button type="button" class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><h3>${name}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${no ? "" : ". Its number is not clear on the plan: ask us."}</p><p>${price} The plan does not show which plots are for sale.</p>
     <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${p.block}">Book a call about this plot</a>${S.user && !S.me && no && S.mode !== "artifact" ? `<button type="button" class="btn line" data-saveplot="${esc(id)}">${saved().includes(id) ? "Saved" : "Save plot"}</button>` : ""}<a class="btn line" target="_blank" rel="noopener" href="${share(`${no ? "Plot " + id : "A plot in Block " + p.block} (${sz.label}) in DHA Margalla Orchard, on the official plan:`, "#plan-" + (no || p.block).toLowerCase())}">Share</a></div></div>`;
 }
 let shown = "";
@@ -89,11 +90,15 @@ async function keyboardGone() {
   const long = Math.max(screen.width, screen.height), t = performance.now(); let h = 0, same = 0;
   while (performance.now() - t < 650) { await frame(); const n = v.height; same = Math.abs(n - h) < 1 ? same + 1 : 0; h = n; if (same > 2 && n > 0.68 * long) return; }
 }
-function stand() { // the flight is over: the plan stands still and answers, the land rests
-  const l = layerOf(); if (!P || !l || l.dataset.closing || document.body.classList.contains("mapopen")) return; P.land(); l.classList.add("in"); document.body.classList.add("mapopen"); stageAsleep(true);
+function stand() { // the flight is over: the plan stands still and answers. The live land rests as soon as the land of the plan lies over it
+  const l = layerOf(), p = P; if (!p || !l || l.dataset.closing || l.dataset.stands) return; l.dataset.stands = 1; l.classList.add("in");
+  p.land().then(() => { if (P !== p || l.dataset.closing) return; l.classList.add("solid"); document.body.classList.add("mapopen"); stageAsleep(true); });
 }
-const goBlock = (b, at) => { turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.go(P.blockView(b, at)); };
+// a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
+let flying = false, next = null;
+const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.go(P.blockView(b, at)); };
 async function goPlot(id) { // from the place where the visitor is to a plot
+  if (flying) { next = () => goPlot(id); P.pick(id); P.aim(id); return; }
   const my = ++turn; stand(); S.findBlock = G.geo.plots[id].block; S.sitePlot = null; arriving = true; renderLayer(); await keyboardGone(); if (my !== turn || !P) return;
   S.sitePlot = id; P.resize(); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardHeight(id))); if (my === turn && P) arrive();
 }
@@ -127,7 +132,7 @@ export async function openMap(b, pt, plot) {
   if (plot) await keyboardGone(); if (my !== turn) return;
   P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
   if (plot) { S.sitePlot = plot; P.pick(plot); }
-  let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot) arrive(); };   // the card and the buttons come while the view settles
+  flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); };   // the card and the buttons come while the view settles
   if (canFly()) {
     P.set(view); P.follow(landSheet(), 0); if (plot) P.aim(plot); await frame();
     if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.965) come(); } }, plot ? 1500 : 1250);
@@ -136,7 +141,7 @@ export async function openMap(b, pt, plot) {
     const k = calm() ? 1 : plot ? 2.1 : 1.14, c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; P.set([c[0] - (view[2] * k) / 2, c[1] - (view[3] * k) / 2, view[2] * k, view[3] * k]); layer.classList.add("fade"); P.land();
     if (plot) P.aim(plot); if (k > 1) { setTimeout(come, plot ? 560 : 260); await P.go(view, plot ? 850 : 520); } if (my !== turn) return;
   }
-  come(); stand();
+  flying = false; come(); stand(); if (next) { const go = next; next = null; return go(); }
   if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; layer.querySelector(typed ? "#q" : ".xmapback").focus({ preventScroll: true }); }
 }
 // the state changed (a card closed, a plot saved, the visitor signed in): the plan and its card follow
@@ -148,13 +153,13 @@ export function findPlot(b, n) {
   if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); l.querySelector("#q").select(); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
   say(""); if (!matchMedia("(pointer:fine)").matches && document.activeElement) document.activeElement.blur(); goPlot(b + "-" + n);
 }
-function put() { const l = layerOf(); if (P) P.dispose(); P = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
+function put() { const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
 export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
-  turn++; if (pushed) { pushed = false; history.back(); }
+  turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
   layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
   document.body.classList.remove("mapopen"); stageAsleep(false);
-  if (P && canFly()) { const p = P; layer.classList.remove("in"); await flyOut(p.view, [layer.clientWidth, layer.clientHeight], (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
+  if (P && canFly()) { const p = P; layer.classList.remove("in", "solid"); await flyOut(p.view, [layer.clientWidth, layer.clientHeight], (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.3) document.body.classList.add("mapback"); }, 1050); }
   else { layer.classList.add("fadeout"); await wait(240); }
   put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
@@ -164,7 +169,8 @@ export async function closeMap() {
 export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); return step; }
 if (typeof window !== "undefined") {
   addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
-  addEventListener("click", (e) => { const g = e.target.closest && e.target.closest("[data-goblock]"); if (g && P) goBlock(g.dataset.goblock); });
+  addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-goblock],[data-show]"); if (!t || !P || !layerOf().contains(t)) return; if (t.dataset.goblock) return goBlock(t.dataset.goblock);
+    P.show(t.dataset.show); for (const b of layerOf().querySelectorAll("[data-show]")) b.setAttribute("aria-pressed", b.dataset.show === P.look); });
   addEventListener("input", (e) => { if (e.target.id === "q" && S.mapOpen) { const m = document.querySelector(".xerr"); if (m) m.hidden = true; e.target.setAttribute("aria-invalid", "false"); } });
   addEventListener("keydown", (e) => {
     if (!S.mapOpen) return;

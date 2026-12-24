@@ -7,7 +7,7 @@ import sys, os, json, math
 import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
 HERE = os.path.dirname(os.path.abspath(__file__)); LAND, SRC, OUT = sys.argv[1:4]; M, EX = 337.3143, 1.35
 def opt(k, d=None): return sys.argv[sys.argv.index('--' + k) + 1] if '--' + k in sys.argv else d
-V = json.load(open(opt('views', HERE + '/views.json'))); ST = V['states'][opt('state', 'gold')]; state = opt('state', 'gold')
+V = json.load(open(opt('views', HERE + '/views.json'))); ST = V['states'][opt('state', 'gold')]; state = ST.get('skyof', opt('state', 'gold'))     # skyof: this light has the sky of another state
 
 def exr(path):                                                                    # all channels of the file as one dictionary
     return {k: np.asarray(c.pixels, np.float32) for p in OpenEXR.File(path, separate_channels=True).parts for k, c in p.channels.items() if 'Noisy' not in k}
@@ -44,7 +44,7 @@ if PANO:
     e0, e1 = map(float, PANO.split(',')); w = int(opt('w', 2048)); h = round(w * (e1 - e0) / 360); al = np.zeros((h, w, 1), np.float32); a_, e_ = np.meshgrid(((np.arange(w) + .5) / w - .5) * 2 * np.pi, np.radians(e1 - (np.arange(h) + .5) / h * (e1 - e0)))
     d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1).astype(np.float32); rgb = np.zeros((h, w, 3), np.float32); pos = rgb
 else:
-    ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
+    ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = rgb if opt('ortho') else np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
 rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0)
 if opt('ortho'): full = rgb; dist = None
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
@@ -91,5 +91,9 @@ o = np.ascontiguousarray(img.astype(np.float32)); pr.applyRGB(o); o = np.clip(o,
 k_, pv = ST.get('contrast', 1.18), ST.get('pivot', .44); l = (o @ np.float32([.2126, .7152, .0722]))[..., None]; l2 = np.clip(np.where(l < pv, pv * (l / pv) ** k_, 1 - (1 - pv) * ((1 - l) / (1 - pv)) ** k_), 0, 1); o = o * (l2 / np.maximum(l, 1e-4)); l = l2
 sat = ST.get('sat', 1.14); o = l + (o - l) * sat; sh, hl = np.float32(ST.get('shadow_tint', (-.012, .004, .010))), np.float32(ST.get('light_tint', (.014, .004, -.016))); o = np.clip(o + sh * (1 - l) ** 2 * 1.2 + hl * l ** 1.5, 0, 1)
 W = int(opt('w', w)); o = cv2.resize(o, (W, round(h * W / w)), interpolation=cv2.INTER_AREA) if W < w else o
+if ST.get('lamps'):                                                          # the street lamps shine a little into the air around them. Where many lights stand close together (the town), less
+    lin = np.where(o <= .04045, o / 12.92, ((np.maximum(o, 0) + .055) / 1.055) ** 2.4).astype(np.float32); lamp = np.clip(lin[..., 0] - .62 * lin[..., 2], 0, None); s_ = o.shape[1] / (960 if o.shape[0] > o.shape[1] else 1700)
+    lamp = (lamp / (1 + cv2.GaussianBlur(lamp, (0, 0), 26 * s_) / .016))[..., None] * np.float32([1, .64, .33]) * ST['lamps'] * (1.5 if o.shape[0] > o.shape[1] else 1); lin = np.clip(lin + .7 * lamp + 1.3 * cv2.GaussianBlur(lamp, (0, 0), 1.9 * s_) + 1.0 * cv2.GaussianBlur(lamp, (0, 0), 6.5 * s_), 0, 1)
+    o = np.where(lin <= .0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-9) ** (1 / 2.4) - .055)
 o8 = np.clip(o * 255 + np.random.default_rng(1).uniform(-.5, .5, o.shape) + .0, 0, 255).round().astype(np.uint8)[..., ::-1]     # a little dither: no bands in the sky
 q = int(opt('q', 90)); cv2.imwrite(OUT, o8, [cv2.IMWRITE_JPEG_QUALITY, q] if OUT.endswith('jpg') else [cv2.IMWRITE_WEBP_QUALITY, q] if OUT.endswith('webp') else []); print(OUT, o8.shape, os.path.getsize(OUT) // 1024, 'KB', 'mean', o8.mean(axis=(0, 1)).round(1))

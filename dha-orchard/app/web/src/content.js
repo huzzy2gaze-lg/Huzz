@@ -10,8 +10,8 @@ export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
   A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Next to the Margalla Orchards Walk commercial area, near the main entrance.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
-  B: { plots: 763, sizes: "1 Kanal", line: "In the core of the scheme.", price: [3.75, 4.55], size: "1 Kanal" },
-  C: { plots: 466, sizes: "1 Kanal", line: "The premium 1 Kanal block, with wide roads and firm natural ground.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
+  B: { plots: 763, sizes: "1 Kanal", line: "In the middle of the plan. Possession after Block A.", price: [3.75, 4.55], size: "1 Kanal" },
+  C: { plots: 466, sizes: "1 Kanal", line: "Near the middle of the plan, between Blocks A and E. Possession after Block A.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
   D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
   E: { plots: 870, sizes: "10 Marla · 1 Kanal", line: "10 Marla plots (32 × 70 ft): the most affordable way into DHA Margalla Orchard.", price: [2.6, 2.8], size: "10 Marla" },
   F: { plots: 473, sizes: "1 Kanal · 14 Marla", line: "1 Kanal and 14 Marla plots. Ask us about plots here.", price: null },
@@ -20,27 +20,33 @@ export const BLOCKS = {
 };
 
 export const MILESTONES = [
-  ["2025-09-26", "DHA Islamabad takes on the development", "The tripartite agreement is signed."],
+  ["2025-09-26", "DHA Islamabad takes on the development", "FGEHA, the Supreme Court Bar Association and DHA Islamabad sign the agreement."],
   ["2026-02-18", "Margalla Orchards Walk commercial ballot", "The commercial area in Block A."],
   ["2026-10-01", "50% of the development done", "FGEHA's progress report, October 2026."],
-  ["2027-07-01", "Block A possession", "FGEHA's target date for the first block."],
+  ["2027-07-01", "Block A possession", "FGEHA's target date to hand over the plots of the first block."],
 ];
 
 export const FAQ = [
   ["Who develops DHA Margalla Orchard?", "FGEHA (the Federal Government Employees Housing Authority) owns the scheme. DHA Islamabad carries out the development under the agreement of September 2025."],
   ["Which plot sizes are there?", "1 Kanal (50 × 90 ft, 500 sq yd), 14 Marla (40 × 80 ft, 356 sq yd) and 10 Marla (32 × 70 ft, 249 sq yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
-  ["How does buying a plot work?", "We agree the price, the token (Bayana), the time for the transfer and the mode of payment. Then the NDC goes to the authority. On the transfer date, the buyer and the seller give their biometrics at the authority. The buyer gets a receipt, then the allotment letter."],
-  ["What do I need for the transfer?", "Your original CNIC and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
+  ["How does buying a plot work?", "You agree the price and the transfer date with the seller, and pay the token (Bayana). Then the No Demand Certificate (NDC) goes to the authority. On the transfer date, the buyer and the seller give their fingerprints at the authority. The buyer gets a receipt, then the allotment letter."],
+  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. Start with a video call. We show you the plot on the official plan and tell you which steps you must do in person."],
+  ["What do I pay on top of the plot price?", "The transfer fee, taxes, and any development charges that are still owed on the plot. The sum is different for each plot. Ask us for it before you pay the token."],
+  ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
+  ["What do I need for the transfer?", "Your original CNIC or NICOP and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
   ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
 ];
 
+// the questions on the home page: only those that the page itself does not answer. The buying guide has them all
+export const HOME_FAQ = [4, 5, 6, 7, 8].map((i) => FAQ[i]);
+
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
-  ["Token (Bayana)", "Price, transfer time, token amount and mode of payment are agreed."],
-  ["NDC", "The No Demand Certificate goes to the authority for approval."],
-  ["Transfer", "You and the seller go to the authority with your CNICs for biometrics."],
-  ["Allotment letter", "The authority gives the receipt, then your allotment letter."],
+  ["Token (Bayana)", "First we check the seller's original letter and CNIC, the plot number on the official plan, the dues and court cases. Then you agree the price and the transfer date with the seller, and pay the token. It is a first part of the price."],
+  ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. The authority must approve it."],
+  ["Transfer", "You and the seller go to the authority with your CNIC or NICOP and give your fingerprints. We go with you."],
+  ["Allotment letter", "The authority gives you a receipt, then the allotment letter in your name."],
 ];
 
 // ---------------------------------------------------------------- prices and the outlook
@@ -74,5 +80,6 @@ export const PLOT_SIZES = [["1 Kanal", 50, 90, 500], ["14 Marla", 40, 80, 356], 
 export const WHO = [
   ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved layout plan gives every plot its number."],
   ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025."],
+  ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes from the seller to you."],
   ["WH Ventures", "helps you buy", "We find the plot with you, agree the token, and go with you to the transfer."],
 ];

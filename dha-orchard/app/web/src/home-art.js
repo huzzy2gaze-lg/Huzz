@@ -32,7 +32,7 @@ export const STEP_ART = [
     <g class="coin"><circle cx="88" cy="64" r="16" fill="${GOLD}" stroke="${INK}"/><circle cx="88" cy="64" r="11.5" stroke="#7A5F22" stroke-width="1.2"/><text x="88" y="69" text-anchor="middle" font-size="13" fill="#06252A">Rs</text></g>`),
   // the No Demand Certificate: the authority approves it
   art(`${paper(14, 10, 78, 66)}<rect x="19" y="15" width="68" height="56" rx="1.5" stroke="${GOLD}" stroke-width="1.2"/><text x="53" y="33" text-anchor="middle" font-size="15" fill="#06252A">NDC</text><path d="M31 41h44M37 48h32" stroke="${GREY}" stroke-width="2"/>
-    <g class="mark"><g transform="rotate(-9 62 60)"><rect x="31" y="50" width="62" height="18" rx="3" fill="#fff" stroke="${LINE}" stroke-width="2.2"/><text x="62" y="63" text-anchor="middle" class="caps" font-size="9.6" fill="${LINE}">APPROVED</text></g></g>
+    <g class="mark"><g transform="rotate(-9 62 60)"><rect x="42" y="46" width="42" height="26" rx="5" fill="#fff" stroke="${LINE}" stroke-width="2.6"/><path d="M53 59.5l6.6 7 13.4-14.4" stroke="${LINE}" stroke-width="4.6"/></g></g>
     <g transform="translate(98 34)"><g class="stamp"><path d="M-5-26a5 5 0 0 1 10 0l1.5 14h-13z" fill="${INK}"/><rect x="-13" y="-12" width="26" height="9" rx="2.5" fill="${GOLD}" stroke="${INK}"/></g></g>`),
   // the transfer: biometrics, then it is confirmed
   art(`<rect x="32" y="4" width="56" height="80" rx="9" fill="#fff" stroke="${INK}"/><g class="finger" stroke="${INK}" stroke-width="2.2"><path d="M46 38c1-9 7-15 14-15s13 6 14 15"/><path d="M45 50c2-3 3-6 3-10 0-7 5-12 12-12s12 5 12 12c0 6-1 11-3 16"/><path d="M50 58c3-5 4-11 4-18 0-4 2-6 6-6s6 3 6 7c0 9-2 16-6 22"/><path d="M60 41c0 8-1 14-4 20"/></g>

@@ -3,9 +3,10 @@
 // from one picture to the next. The page uses only makeLand(); what the functions do stands next to them.
 // The files come from tools/blender/web_data.py (public/land). Tests: tests/land/. Colours and air: src/land-shaders.js.
 import { pose, between, rise, above, eye, matrix, shift, coverTan, spring, tween, bezier, clamp, smooth, lerp } from "./land-path.js";
-import { M, unzip, readHeights, heightAt, terrainMesh, readHouses, boxMesh, planMap, inside, plotEdges, lineBuffer, ribbon, outline, soften, blockMask } from "./land-data.js";
+import { M, unzip, readHeights, heightAt, terrainMesh, readHouses, boxMesh, planMap, inside, plotEdges, lineBuffer, ribbon, rimOf, soften, blockMask } from "./land-data.js";
 import * as SH from "./land-shaders.js";
 import { program, mesh, texture, picture } from "./land-gl.js";
+import { makeLife } from "./land-life.js";
 
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
@@ -29,6 +30,8 @@ export async function makeLand(o) {
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
+  const life = makeLife({ gl, url: (f) => url(f), set, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uCloud: [0, 0, 0] };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -52,13 +55,14 @@ export async function makeLand(o) {
   const calm = async (ms) => { const t = performance.now(); while (S.moving && !S.dead && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 60)); }; // big pictures go to the graphics card while the camera rests
   const needed = (s) => abs(s.i - way.x) < 1 || abs(s.i - way.goal) < 1;
   function room(s) { // not more than 4 stills in the memory of a phone, 7 on a laptop: the one farthest away goes
-    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? 4 : 7)) return;
+    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? (life.held ? 3 : 4) : 7)) return;
     const q = on.sort((a, b) => abs(b.i - way.goal) - abs(a.i - way.goal)).find((q) => q !== s && !needed(q)); if (!q) return; gl.deleteTexture(q.t); q.t = null; q.state = ""; q.on.set(0); for (const a of pool) if (a.of === q) a.of = null;
   }
   let jobs = 0;
   function feed() { // what comes next, best first; two at a time
     if (S.dead || !ground) return; const i = round(way.goal), near = [floor(way.goal), ceil(way.goal), i + 1, i - 1], q = (k) => stills[k] && !stills[k].state && (() => loadStill(stills[k]));
-    const list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), J.sky && !pics.sky && (() => loadBase("sky")), !pics.near && (() => loadBase("near")), q(i - 1), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2)].filter(Boolean);
+    if (life.held && way.goal > (small ? 1.6 : 3.4)) life.free();
+    const near0 = way.goal < 0.5, list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), near0 && life.first(), near0 && life.first(), J.sky && !pics.sky && (() => loadBase("sky")), !pics.near && (() => loadBase("near")), q(i - 1), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2), near0 && life.rest()].filter(Boolean);
     while (jobs < 2 && list.length) { jobs++; list.shift()().finally(() => { jobs--; feed(); }); }
   }
 
@@ -99,7 +103,7 @@ export async function makeLand(o) {
       uVP: c.vp, uCam: c.eye.pos, uCA: A ? A.eye.pos : c.eye.pos, uCB: B ? B.eye.pos : c.eye.pos, uHz: c.hz, uFlat: c.flat, uMix: c.mix, uGain: c.gain, uFocal: pool[0].h ? pool[0].h / (2 * stills[0].v.ty) : 800,
       tA: tex(A), tB: tex(B), dA: A ? A.a.t : blank, dB: B ? B.a.t : blank, vA: A ? A.a.d : blank, vB: B ? B.a.d : blank, uMA: A ? A.m : c.vp, uMB: B ? B.m : c.vp, uKA: K(A, c.ha), uKB: K(B, c.hb),
       tCore: tex(pics.core), tNear: tex(pics.near), tFar: tex(pics.far), uRc: rect(J.ortho.core), uRn: rect(J.ortho.near), uRf: rect(J.ortho.far), uHave: ["core", "near", "far"].map(shows),
-      tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.28], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9), uMist: c.mist || [0, 0, 0, 0],
+      tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.42], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9), uMist: c.mist || [0, 0, 0, 0], ...(c.life || NOLIFE),
     };
     P.house.use(u); drawHouses(); P.ground.use(u); drawGround();
     const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, f[0], f[1], f[2]], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
@@ -124,9 +128,9 @@ export async function makeLand(o) {
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
     const night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.36, 0.45, 0.47] : [0.9, 0.93, 0.925]), fly.f] });
+    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [0.2, 0.24, 0.2] : [0.38, 0.38, 0.26]), fly.f], life: A && A.i === 0 && life.x > 0 && life.values() });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f) }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
+    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)] };
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
@@ -143,16 +147,24 @@ export async function makeLand(o) {
   function wake() { S.dirty = true; if (!raf && !S.asleep && !S.dead && ground) raf = requestAnimationFrame(tick); }
   function tick(t) {
     raf = 0; if (S.dead || S.asleep) return;
-    const gap = clock ? t - clock : 0, dt = clock ? clamp(gap / 1000, 0, o.step || 0.05) : 1 / 60; // step: longest step of time in one frame (the tests use a long one)
+    if (S.dirty) quiet = false; const gap = clock ? t - clock : 0; if (quiet && gap > 0 && gap < 24) { raf = requestAnimationFrame(tick); return; } // for the light alone 30 frames in a second are enough
+    const dt = clock ? clamp(gap / 1000, 0, o.step || 0.05) : 1 / 60; // step: longest step of time in one frame (the tests use a long one)
     clock = t; let go = false;
     for (const s of [way, px, py]) go = s.step(dt) || go; const travel = go; for (const s of everything()) go = s.step(dt) || go;
     if (wave.t >= 0) { wave.t += dt / 2.6; wave.r = -0.4 + (plan ? plan.far + 3.4 : 12) * (0.35 * wave.t + 0.65 * wave.t * wave.t * (3 - 2 * wave.t)); if (wave.t >= 1) wave.t = -1; go = true; }
     if (fly.t < 1) { fly.t = min(1, fly.t + (dt * 1000) / fly.ms); fly.f = lerp(fly.from, fly.to, EASE(fly.t)); go = true; if (fly.t >= 1) landed(); }
-    S.moving = go; pace(gap, travel || fly.t < 1); if (S.dead || S.lost) return;
-    try { draw(); S.dirty = false; o.onFrame && o.onFrame(land); } catch (e) { return fail(e); }
-    if (go || S.dirty) raf = raf || requestAnimationFrame(tick); else { clock = 0; sharp(); feed(); warm(); }
+    const alive = life.step(dt, way.goal < 0.02 && way.x < 0.02 && fly.f === 0 && fly.to === 0 && fly.t >= 1);
+    S.moving = go; pace(gap, travel || fly.t < 1); if (alive && quiet) tempo(gap); if (S.dead || S.lost) return;
+    try { draw(); S.dirty = false; if (!quiet) o.onFrame && o.onFrame(land); } catch (e) { return fail(e); }
+    if (go || S.dirty) { quiet = false; raf = raf || requestAnimationFrame(tick); return; }
+    if (!quiet) { quiet = true; lag = []; sharp(); feed(); warm(); }
+    if (alive) raf = raf || requestAnimationFrame(tick); else clock = 0;
   }
-  let rest = 0, ahead = 0;
+  function tempo(gap) { // the light has to run on a slow device too: fewer dots, or no moving light
+    if (!o.strict || !gap || gap > 1000 || lag.push(gap) < 14) return; const mid = lag.sort((a, b) => a - b)[7], next = [1.5, 1.25, 1].find((d) => d < S.dpr - 0.01); lag = []; if (mid < 55) return;
+    if (next) { S.rest = next; size(next); } else life.tire();
+  }
+  let rest = 0, ahead = 0, quiet = false, lag = [];                                // quiet: only the living light moves, the camera rests
   function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again). A steady 30 frames in a second is fine: phones do that to save power
     clearTimeout(rest); if (S.dpr !== S.top && flying) size(S.top); if (!flying || !gap || gap > 1000) return; slow.push(gap); if (slow.length < 12) return;
     const mid = slow.slice().sort((a, b) => a - b)[6], next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); S.ms = mid; slow = [];    // the middle value: one long frame does not count
@@ -160,12 +172,12 @@ export async function makeLand(o) {
   }
   function warm() { // at rest: what the two neighbours could see, one at a time, so that the start of the next flight has no long frame
     clearTimeout(ahead); ahead = setTimeout(() => {
-      if (raf || S.asleep || S.dead || S.lost) return; const i = round(way.x);
+      if (S.moving || S.asleep || S.dead || S.lost) return; const i = round(way.x);
       const s = [stills[i + 1], stills[i - 1]].find((q) => q && q.state === "ready" && !pool.some((a) => a.of === q && a.depth && (a.soft || q.night)));
       if (!s) return; try { s.a = aux(s); } catch (e) { return fail(e); } warm();
     }, 150);
   }
-  function sharp() { if (S.dpr < S.full - 0.01) rest = setTimeout(() => { if (raf || S.asleep || S.dead) return; size(S.full); draw(); o.onFrame && o.onFrame(land); }, 380); } // at rest: one frame with all dots
+  function sharp() { const d = min(S.full, S.rest || 9); if (S.dpr < d - 0.01) rest = setTimeout(() => { if (S.moving || S.asleep || S.dead) return; size(d); draw(); o.onFrame && o.onFrame(land); }, 380); } // at rest: one frame with all dots
   function size(d) { S.dpr = d; const w = max(1, round(S.w * d)), h = max(1, round(S.h * d)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
   function landed() { const d = fly.done; fly.done = null; if (fly.to === 0) { fly.f = 0; fly.a = null; } d && d(); }
   function fail(e) { if (S.dead || S.lost) return; S.lost = true; cancelAnimationFrame(raf); raf = 0; S.asleep = true; console.warn("live land:", e && e.message); fly.t = 1; landed(); o.onLost && o.onLost(e); }
@@ -176,7 +188,7 @@ export async function makeLand(o) {
     if (!g || S.dead || !tiles.length) { geo = g || geo; return; } if (g === geo && plan) return; geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
     const names = Object.keys(g.blocks).slice(0, 9), edges = plotEdges(g, names), data = lineBuffer(edges, map, groundAt), r = map.toScene(map.rect[0], map.rect[1]), q = map.toScene(map.rect[2], map.rect[3]), c = blockMask(g, names, map, small ? 768 : 1024);
     const st = 28, vao = mesh(gl, null, null, [], { data, layout: [[0, 3, gl.FLOAT, false, st, 0], [1, 3, gl.FLOAT, false, st, 12], [2, 1, gl.FLOAT, false, st, 24]] }); let far = 0; for (let i = 0; i < data.length; i += 7) far = max(far, hypot(data[i] - GATE[0], data[i + 2] - GATE[1]));
-    plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => g.blocks[b].hull.map((h) => ropeMesh(ribbon(outline(h).map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), true, groundAt)))) };
+    plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => rimOf(J, g, b).map((h) => ropeMesh(ribbon(h.map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), true, groundAt)))) };
     c.width = c.height = 0; wake();
   }
   function freePlan() { if (!plan) return; plan.lines.free(); plan.rims.flat().forEach((m) => m.free()); gl.deleteTexture(plan.mask); plan = null; }
@@ -196,9 +208,9 @@ export async function makeLand(o) {
   }
 
   const land = {
-    set(p) { p = clamp(+p || 0, 0, last); if (p === way.goal) return; way.goal = p; if (reduced) way.set(p); wake(); feed(); },          // progress on the path, followed softly
+    set(p) { p = clamp(+p || 0, 0, last); if (p === way.goal) return; life.poke(); way.goal = p; if (reduced) way.set(p); wake(); feed(); },          // progress on the path, followed softly
     jump(p) { p = clamp(+p || 0, 0, last); if (p === way.goal && p === way.x) return; way.set(p); look(); wake(); feed(); },              // progress without the soft way
-    pointer(x, y) { if (reduced || (x === px.goal && y === py.goal)) return; px.goal = clamp(x, -1, 1); py.goal = clamp(y, -1, 1); wake(); }, // a very small move of the camera with the pointer
+    pointer(x, y) { if (reduced || (x === px.goal && y === py.goal)) return; life.poke(); px.goal = clamp(x, -1, 1); py.goal = clamp(y, -1, 1); wake(); }, // a very small move of the camera with the pointer
     focus(b, colour) { // one block stays bright, with an outline; null: none
       const k = plan ? plan.names.indexOf(b) : geo ? Object.keys(geo.blocks).indexOf(b) : -1, ms = reduced ? 0 : 450;
       foci.forEach((q, i) => { const on = i === k ? 1 : 0; if (q.goal !== on) q.to(on, ms); });
@@ -226,14 +238,18 @@ export async function makeLand(o) {
       const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h }; wake(); }
     },
     setGeo,
-    sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
-    get busy() { return !!raf; },
+    sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = quiet = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
+    live(v) { life.want(!!v && !reduced); feed(); },                                                                                     // the living light of the first picture: on or off (it starts when its pictures are there)
+    light(t) { life.go(t); },                                                                                                            // tests: go to a moment of its day (seconds)
+    get sky() { return life.sky; },                                                                                                      // what the visitor sees now: "" (the still light), "day" or "night"; + " ready" when the evening can come
+    turn() { const v = life.turn(); feed(); return v; },                                                                                 // the button of the visitor: to the night, or back to the day
+    get busy() { return !!raf && (S.dirty || !quiet); },                                                                                           // does the camera move? (the living light alone does not count)
     has(p) { const i = floor(clamp(+p || 0, 0, last)), ok = (s) => !s || s.state === "ready"; return S.dead || S.lost || (!!pics.core && pics.core.state === "ready" && ok(stills[i]) && (p - i < 0.01 || ok(stills[i + 1]))); }, // are the pictures for this place there?
     redraw() { if (!S.lost) wake(); },                                                                                                 // after the visitor comes back from another app
-    stats: () => ({ fps: S.ms ? round(1000 / S.ms) : 0, dpr: S.dpr, tris: round(tris), ms: S.ms || 0, calls, frames: S.frames, loaded: [...stills.filter((s) => s.state === "ready").map((s) => s.name), ...Object.keys(pics).filter((k) => pics[k].state === "ready").map((k) => (k === "sky" ? k : "base-" + k))] }),
+    stats: () => ({ fps: S.ms ? round(1000 / S.ms) : 0, dpr: S.dpr, light: life.x ? life.time : null, tris: round(tris), ms: S.ms || 0, calls, frames: S.frames, loaded: [...stills.filter((s) => s.state === "ready").map((s) => s.name), ...Object.keys(pics).filter((k) => pics[k].state === "ready").map((k) => (k === "sky" ? k : "base-" + k)), ...life.names] }),
     dispose() {
       if (S.dead) return; S.dead = true; stop.abort(); cancelAnimationFrame(raf); clearTimeout(rest); clearTimeout(ahead); canvas.removeEventListener("webglcontextlost", onLost); if (fly.done) { const d = fly.done; fly.done = null; d(); }
-      freePlan(); if (sign) gl.deleteTexture(sign.t); for (const s of stills) if (s.t) gl.deleteTexture(s.t); for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t);
+      freePlan(); life.dispose(); if (sign) gl.deleteTexture(sign.t); for (const s of stills) if (s.t) gl.deleteTexture(s.t); for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t);
       for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
     },
   };

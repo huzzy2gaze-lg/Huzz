@@ -130,10 +130,12 @@ The tone is exact and calm. Every number has a date and a source. The land and t
 ### Tertiary
 - **Orchard Gold** (#D2A746) and **Gold Light** (#F0C96A): figures, bars, the line of Park Road, the plot lines. **Gold Ink** (#7A5F22): gold text and focus rings on mist.
 - **Call Rose** (#B04761, hover #C2546F): the call to act, and the one block or plot in focus.
-- **Chart colours:** Margalla Enclave #00869C, Margalla Orchard #A06E08. They passed the colour-blind check together. Do not change one alone.
+- **Chart colours** (on Abyss Teal): Margalla Enclave #22A6BF, Margalla Orchard #C08F2C. They passed the colour-blind check together on this ground. Do not change one alone.
 
 ### Named Rules
 **The One Rose Rule.** Rose means "act here" or "this is the one". Only one rose button is on the screen at a time: when a section shows its own, the button in the header changes to a line button. Rose is never decoration and never text for reading.
+
+**The White Plot Rule.** On the green land of the plan, plot numbers and names are white. Rose is only for the plot that is open.
 
 **The Shade Rule.** Text on the land needs a shade, and the shade is eased (many stops), never a hard edge. It never covers the block in focus.
 
@@ -187,10 +189,16 @@ A teal tag on a thin line that stands on the exact place. Names never cover each
 One panel, three tabs (Blocks A, B, C). The scroll, a click and the arrow keys change the block, and the camera flies to it. Today's price is a solid gold bar. The team's outlook is a striped bar, always with the word "outlook". The note under it says that it is not a promise.
 
 ### Drawings
-The three plot sizes and the price chart are drawn to scale in SVG, with their own version for phones. The same facts are in text or a table.
+The price chart is drawn to scale in SVG, with its own version for phones, on the dark ground. The three plot sizes are one Blender picture from straight above, at one scale, with a car in the street (`tools/blender/home/sizes.py`); the names and feet are real text over it. The same facts are in a table.
+
+### Lines around the blocks
+The line around a block on the land is a calm, smoothed line (`tools/blender/rims.py`): every plot is inside it, and its area is 1 to 7% larger than the block. The exact shapes of the plots stay in the plan.
+
+### The living first screen (signature)
+Five pictures of the same view (sun, cloud shade, low sun, dusk, lamps) lie on the live land and mix dot by dot (`src/land-life.js`, `src/land-shaders.js`). Cloud shade moves over the land all the time. After 14 seconds the sun goes down, the last light climbs the hills, then the lamps come on; at 66 seconds it is day again. A small button with a sun or a moon asks for the night at once. It lives only while the first screen is in view and somebody is there: it rests when the visitor scrolls on, types, or does nothing for three minutes. A visitor without a graphics card, with reduced motion or with a data saver sees the still picture. The headline stands on the hills in every size of screen: on a low phone screen it takes two lines, so it stays large (`duo` in `src/home.js`). At night the headline and the header turn to Mist.
 
 ### The numbered plan (signature)
-The official FGEHA plan with every plot number. The camera goes down to it, and the plan appears at the same place and scale. The surround is light, the plan is at full strength. The chosen plot is rose with a white number. It opens in one movement: the words fade, a point with the plot number shows where the plot is, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks.
+The land from straight above, made in Blender from the official FGEHA plan, with every plot and its number (`src/plan.js`, `tools/blender/plan_land.py`). The camera goes down to it, and the plan appears at the same place and scale, so the flight ends on the same green land that it started from. Outside of the scheme the land is a little darker. Numbers and names are white; the chosen plot is rose. It opens in one movement: the words fade, a point with the plot number shows where the plot is, the camera flies straight to it, and the plan comes in while it lies on the land at its true place. The card comes when the plot stands in the middle of the free part of the screen. The view never jumps, and no part of the screen is ever empty: one small picture of all the land is always there, sharp tiles lie over it. "Back" is the same way up, also from the middle of the flight. Numbers show only where they are large enough to read; far out, letters in dots name the blocks. A switch shows FGEHA's official drawing of the same place ("Land", "Official plan"). The land is an illustration: grass, trees, kerbs and road lines are drawn; plots and streets stand where the plan has them.
 
 ### The form
 Name and phone number first, then the button. All other questions are optional and closed. An error stands under its own field.
@@ -199,8 +207,9 @@ Name and phone number first, then the button. All other questions are optional a
 
 - The scroll moves the camera; the camera follows softly. Nothing else moves because the page scrolls, except the film that opens from the gate and the picture of the plot that changes into a home.
 - Text does not fade in section by section. The headline rises once behind the hills.
+- The light of the first screen moves by itself (see "The living first screen"). It is slow: a cloud crosses the land in about 20 seconds, the evening takes about 17. Text and buttons never move with it.
 - Short changes 120 to 340 ms, ease-out. Long moves (camera, film) follow the scroll or take at most 1.5 s. The visitor's own scroll or key press always stops an automatic move.
-- Reduced motion: no flight, no film that starts by itself, all text visible.
+- Reduced motion: no flight, no moving light, no film that starts by itself, all text visible.
 - Film: 1080p on wide screens, a square cut on phones, only with a pause button, never when the visitor saves data.
 
 ## Do's and Don'ts

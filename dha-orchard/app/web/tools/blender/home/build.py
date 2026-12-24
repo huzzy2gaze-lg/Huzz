@@ -14,11 +14,11 @@ if a.all:
 import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from common import *
-import materials; materials.ST.update(state=a.state, wet=0.0 if a.state == 'plot' else 1.0)
+import materials; materials.ST.update(state=a.state, wet=0.0 if a.state == 'plot' else 1.0, line=.032 if a.frame == 'p' else .020)
 import sky, street, plants, house, interior, finish
 SKIP = a.skip.split(','); GAIN[0] = {'plot': 0, 'dusk': 1.6, 'night': 1.15}[a.state]
 CAM = dict(position=[7.3, -14.3, 1.65], heading_deg=-20.0, note='level camera, vertical lines straight by lens shift; metres, x east, y north, front line of the plot at y=0',
-           w=dict(size=[2880, 1620], sensor_width_mm=36, lens_mm=28.0, shift_x=.006, shift_y=.1013), p=dict(size=[1080, 2160], sensor_width_mm=36, lens_mm=56.0, shift_x=.012, shift_y=.20))
+           w=dict(size=[2880, 1620], sensor_width_mm=36, lens_mm=28.0, shift_x=.006, shift_y=.1013), p=dict(size=[1080, 2160], sensor_width_mm=36, lens_mm=46.0, shift_x=.0626, shift_y=.20))  # p: three corners of the plot are in the picture
 json.dump(CAM, open(HOME + '/camera.json', 'w'), indent=1)
 
 def garden():

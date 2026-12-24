@@ -12,7 +12,7 @@ npx vite preview --port 4173 --outDir /tmp/dist-t
 | File | What it tests | Needs |
 | --- | --- | --- |
 | `flow-home.cjs` | The home page: every section on laptop and phone, the price blocks, the site film, the home film, keys, small and very large screens, reduced motion, the booking form, a booking without a connection; `plan`: every way to a plot (link, form, letters, search), the plot in the middle with its card, Back also in the middle of the flight; `weak`: the Back button, a slow or missing plan, a plot without a number, a form sent before the script. `node tests/flow-home.cjs [desk\|phone\|sizes\|calm\|book\|weak] [port] [gl]` (`gl`: with the live 3D, slow without a graphics card) | the test build |
-| `flow-plotmap.cjs` | The official numbered plan: open it, open a block, tap a plot, search, go back | the test build |
+| `flow-plotmap.cjs` | The numbered plan: open it, open a block, tap a plot, search, go back. The green land lies sharp under the plots with no bare place, the switch "Land" / "Official plan" works, every picture of the land loads (it prints how many KB one visit needs) | the test build |
 | `flow-public.cjs` | A visitor on the real build: links, share links, old links, no text of the sales system | a build with `--mode bare` on port 4176 |
 | `flow7.cjs` | A booked call from the website arrives with the admin, is assigned and becomes a client | the test build |
 | `flow.cjs` | Agents ask to pre-book, an admin approves, sale, privacy between agents, team page | the test build |
@@ -22,6 +22,7 @@ npx vite preview --port 4173 --outDir /tmp/dist-t
 | `land/fly.cjs` | The flight from the land to the numbered plan ends exactly on the plan | the same |
 | `land/points.cjs` | A tap on the land finds the right plot and block | the same |
 | `land/life.cjs` | The 3D sleeps when nothing moves, resizes, ends without errors, and tells the page when the graphics card stops it | the same |
+| `land/light.cjs` | The living first screen: the clouds move, evening and night come after a while, the button for night and day, the light rests when the visitor scrolls on, nothing stays in memory | the same |
 | `flow-art.cjs`, `flow5-art.cjs` | The old claude.ai test page. Not kept up to date since the new design of December 2026 | `npm run build:artifact`, then a static server on port 8766 |
 
 A note about pictures from these tests: a browser without a graphics card cuts a 3D canvas when a solid layer covers a part of it. Phones and laptops do not do this.

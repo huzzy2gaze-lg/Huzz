@@ -6,6 +6,7 @@
 import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
 import { G } from "./core.js";
+import { planAhead } from "./plan.js";
 import "./home.css";
 
 const V = typeof __LAND_V__ === "string" ? __LAND_V__ : "";
@@ -99,11 +100,13 @@ const marks = (m) => [0, m.f0, m.w0, m.p0, m.l0, m.z0, m.m0, m.n0, m.end];
 function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
+  // phones: the headline takes two lines where that makes it larger, and a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
+  const lv = H.stage.clientHeight, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640);
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), c2 = at(H.cols[1])[0];
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
     vw, vh, sv, phone, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
-    w0, c2: phone ? c2 - parseFloat(getComputedStyle(H.cols[1]).marginTop) : c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, end: document.documentElement.scrollHeight - vh,
+    w0, c2: phone ? c2 - parseFloat(getComputedStyle(H.cols[1]).marginTop) : c2, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path, with a rest at every block
     // (a phone: the window with the land slides in on the overview, then the camera flies to Block A in it)
     knots: [[w0, 2], ...(phone ? [[p0 - 0.32 * sv, 2.02], [p0 + 0.09 * PL, 3]] : [[p0 - 0.8 * sv, 2.08], [p0 + 0.05 * sv, 3]]), [p0 + 0.2 * PL, 3], [p0 + 0.42 * PL, 4], [p0 + 0.6 * PL, 4], [p0 + 0.82 * PL, 5], [1e9, 5]],
@@ -173,7 +176,7 @@ function camera(s) {
   if (s.act !== o.act || s.block !== o.block) {
     const phone = H.m.phone;
     H.stage.dataset.shade = s.act === "hero" ? "foot" : !phone && (s.act === "where" || s.act === "numbers" || s.act === "prices") ? "side" : s.act === "night" ? "night" : "";
-    if (L) { L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, 700); L.route(s.act === "where" ? 1 : 0, s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
+    if (L) { const other = s.zone !== o.zone; L.lines(s.act === "numbers" ? 1 : s.act === "prices" ? 0.6 : 0, other ? 0 : 700); L.route(s.act === "where" ? 1 : 0, other && s.act !== "where" ? 0 : s.act === "where" ? 1500 : 400); L.focus(H.hover || s.block); }
   }
   if (!H.live) pictures(s.p);
 }
@@ -221,7 +224,7 @@ function startLand() {
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, onFrame: moved, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
@@ -237,16 +240,24 @@ function attach() {
   canvas.style.cssText = ""; H.s = {}; H.dirty = true; H.live = true; H.signed = null;
   tick(); later(() => { if (L && H && G.geo) L.setGeo(G.geo); }); // the plan on the land is a longer sum: in a quiet moment
   requestAnimationFrame(() => { if (H && H.live) H.stage.classList.add("live"); });
+  L.live(!/[?&]test\b/.test(location.search) || /[?&]life\b/.test(location.search)); sky(L.sky); // in a test the light stands still, so that two pictures of one place are equal
+}
+// the living light of the first screen (src/land-life.js): clouds, sunset, night. The words on the sky and the button go with it
+function sky(v) {
+  if (!H) return; const [now, ready] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night;
+  H.root.classList.toggle("living", !!now); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
+  if (ready) { b.lastChild.textContent = night ? "Day" : "Night"; b.setAttribute("aria-label", night ? "Show the land in the day" : "Show the land at night"); }
+  ask();
 }
 const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 500));
 function turned() { // the phone was turned: the other set of pictures
   if (!H || !L || H.typing || H.m.set === landSet || document.body.classList.contains("mapmode")) return;
-  L.dispose(); L = null; canvas.remove(); canvas = null; starting = null;
+  L.dispose(); L = null; canvas.remove(); canvas = null; starting = null; sky("");
   H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); startLand();
 }
 function lost(e) {
   dead = true; if (e && e.message === "too slow") try { sessionStorage.setItem("wh_still", "1"); } catch {} // the next page load starts with the still pictures
-  try { if (L) L.dispose(); } catch {} L = null; if (canvas) canvas.remove(); canvas = null; flight = null;
+  try { if (L) L.dispose(); } catch {} L = null; if (canvas) canvas.remove(); canvas = null; flight = null; sky("");
   if (H) { H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); }
 }
 export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
@@ -367,6 +378,7 @@ function bar() { // the three lines under the film show the position in it
   if (!H || !H.video) return;
   const v = H.video, c = ch(); H.marks = H.marks || [...H.root.querySelectorAll(".filmbar li i")];
   H.marks.forEach((e, i) => e.style.setProperty("--p", clamp((v.currentTime - c[i]) / ((c[i + 1] || v.duration || 20) - c[i])).toFixed(3)));
+  if (H.film.k < 1 && v.currentTime > c[1] - 0.2) v.currentTime = 0.02;             // while the film opens from the gate it shows the gate
   if (!v.paused) requestAnimationFrame(bar);
 }
 function filmTick(y, k) {
@@ -375,6 +387,7 @@ function filmTick(y, k) {
   if (H.film.want && y > m.f0 - 1.3 * m.sv && y < m.filmEnd) filmLoad();
   if (k !== F.k || F.g !== H.gate) {
     F.k = k; F.g = H.gate;
+    if (k <= 0 && v.currentTime > 0.3) v.currentTime = 0; // who comes back sees the film from its first second
     c.toggle("shut", k <= 0); c.toggle("full", k >= 1); c.toggle("open", k > 0.72);
     if (k > 0 && k < 1) { // the whole picture grows out of the gate, from the size of a stamp to the full width
       const W = m.vw, B = m.boxH, g = H.gate || { x: W / 2, y: m.vh * 0.6 }, e = easeIO(k), z = lerp(m.phone ? 0.36 : 0.17, 1, e), st = H.box.style;
@@ -395,9 +408,9 @@ function filmClick(k) {
 
 // ---------------------------------------------------------------- the plot and the home: the picture changes behind an edge that follows the scroll
 function wipeTick(y) {
-  const m = H.m, q = clamp((y - m.z0) / m.ZL), a = ease(clamp((q - 0.12) / 0.36)), b = ease(clamp((q - 0.62) / 0.3)), st = H.wipe.style;
+  const m = H.m, q = clamp((y - m.z0) / m.ZL), a = ease(clamp((q - 0.08) / 0.3)), b = ease(clamp((q - 0.7) / 0.22)), st = H.wipe.style;
   if (H.wa === a && H.wb === b) return; H.wa = a; H.wb = b;
-  st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); const mv = b > 0 ? b : a;
+  st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); const mv = a;
   st.setProperty("--edge", mv.toFixed(4)); st.setProperty("--eo", mv > 0.002 && mv < 0.998 ? 1 : 0); H.wipe.classList.toggle("home", a > 0.5);
 }
 
@@ -418,8 +431,9 @@ function panel(b) {
 // ---------------------------------------------------------------- the header and the bar at the bottom of a phone
 function head(y, fk) {
   const m = H.m, at = y + m.hdr / 2; let t = "ink";
-  if (at >= m.n0) t = "light"; else if (at >= m.m0) t = "paper"; else if (at >= m.z0) t = "light"; else if (at >= m.l0) t = "paper";
+  if (at >= m.n0) t = "light"; else if (at >= m.m0) t = "paper"; else if (at >= m.z0) t = "light"; else if (at >= m.l0) t = at < m.e1 ? "dark" : "paper";
   else if (at >= m.filmEnd) t = m.phone ? "ink" : "light"; else if (fk > 0.8) t = "light";
+  else if (H.dark && y < 0.4 * m.sv) t = "light";
   if (t !== "paper" && m.texts.some(([a, b]) => a < y + m.hdr + 6 && b > y + 14)) t = "dark";
   if (H.hdr.dataset.tone !== t) H.hdr.dataset.tone = t;
   // phones: the header goes away on the way down and comes back on the way up
@@ -472,6 +486,7 @@ function click(e) {
   const t = e.target, map = t.closest("[data-mapopen]"), film = t.closest("[data-film]"), tab = t.closest("[data-tab3]"), a = t.closest('a[href^="#"]');
   if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null); }
   if (film) return filmClick(film.dataset.film);
+  if (t.closest("[data-daynight]")) { if (L) L.turn(); return; }
   if (tab) return glide(H.m.rest[tab.dataset.tab3]);
   if (a && SECTIONS.includes(a.hash.slice(1)) && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
@@ -511,7 +526,8 @@ function find(go) {
   say(""); if (document.activeElement) document.activeElement.blur();
   api.openMap(b, null, b + "-" + n);
 }
-const say2 = (er, i) => { er.hidden = true; i.setAttribute("aria-invalid", "false"); };
+let soon = 0;
+const say2 = (er, i) => { er.hidden = true; i.setAttribute("aria-invalid", "false"); clearTimeout(soon); soon = setTimeout(() => { if (H) planAhead(H.root.querySelector("#hf_b").value + "-" + parseInt(i.value.replace(/\D/g, ""), 10)); }, 350); }; // the land of this plot loads while the visitor goes to the button
 
 // ---------------------------------------------------------------- moving through the page
 let gl = 0, glOff = null;
@@ -529,7 +545,7 @@ function targetOf(id) {
   if (id === "site") return m.calm ? m.f0 : m.f0 + 0.62 * m.sv;
   if (id === "prices") return m.rest.A;
   if (id === "where") return m.phone ? top(H.cols[0]) - m.sv * 0.5 : m.w0;
-  if (id === "numbers") return m.phone ? top(H.cols[1]) - m.sv * 0.5 : top(H.cols[1]);
+  if (id === "numbers") return m.phone ? top(H.cols[1]) - m.sv * 0.6 : top(H.cols[1]); // on a phone the whole scheme stands above the words
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
   const e = H.root.querySelector("#" + id); return e ? Math.max(0, top(e) - (m.phone ? 0 : 24)) : 0;
 }

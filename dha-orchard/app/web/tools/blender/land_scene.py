@@ -4,6 +4,7 @@ Reads the files of land_data.py. Blender units are metres: X = north, Y = west (
 
   python3 land_scene.py build  <land dir>                          -> <land dir>/land.blend (one time, about 2 minutes)
   python3 land_scene.py render <land dir> <out.exr> --view hero-w --state gold --w 960 --spp 24 [--ortho core]
+  python3 land_scene.py plan   <land dir> <out dir> --pieces list.json --state plan --spp 8    -> the ground for the plot search, piece by piece (plan_land.py makes the list)
 The picture has a transparent sky; finish.py adds air, sky, lamps and the tone curve. Views stand in views.json."""
 import sys, os, json, math, time
 import numpy as np, bpy
@@ -256,7 +257,7 @@ def world(st):
         u = n.math('DIVIDE', n.math('ADD', n.math('MULTIPLY', x, U_ / M / 4), PW_ / 8 + 700), pw); v = n.math('SUBTRACT', 1., n.math('DIVIDE', n.math('ADD', n.math('MULTIPLY', y, -U_ / M / 4), PH_ / 8 + 700), ph))
         d = n('ShaderNodeTexImage', None, image=img(LAND + '/dsch.png', True), extension='EXTEND', i_0=n('ShaderNodeCombineXYZ', i_0=u, i_1=v)).outputs[0]; no = n('ShaderNodeTexNoise', i_Vector=n('ShaderNodeVectorMath', operation='ADD', i_0=g, i_1=(st.get('seed', 0) * 7919., 0, 0)), i_Scale=1 / 2600., i_Detail=4., i_Roughness=.55)
         inn = n('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP', i_0=n.math('ADD', d, n.math('MULTIPLY', n.math('SUBTRACT', no, .5), .35)), i_1=.03, i_2=st.get('open', .30), i_3=1., i_4=0.); far = n('ShaderNodeMapRange', interpolation_type='SMOOTHSTEP', i_0=no, i_1=.50, i_2=.64, i_3=0., i_4=st.get('patch', .75))
-        t = n.math('MAXIMUM', n.math('MAXIMUM', inn, far), st.get('shade', .10)); sd = Vector((-math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), -math.sin(e)))
+        t = n.math('MAXIMUM', n.math('MAXIMUM', inn, far), st.get('shade', .10)) if 'full' not in st else n.math('ADD', float(st['full']), 0.); sd = Vector((-math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), -math.sin(e)))
         isun = n.math('GREATER_THAN', n('ShaderNodeVectorMath', 1, operation='DOT_PRODUCT', i_0=n('ShaderNodeNewGeometry', 4), i_1=sd), math.cos(h(3)))   # only the rays to the sun: the light of the sky stays
         wm = st.get('warm', (1., 1., 1.)); col = n.mix(isun, (1, 1, 1, 1), n('ShaderNodeCombineColor', i_0=n.math('MULTIPLY', t, wm[0]), i_1=n.math('MULTIPLY', t, wm[1]), i_2=n.math('MULTIPLY', t, wm[2]))); n('ShaderNodeOutputMaterial', None, i_0=n('ShaderNodeBsdfTransparent', i_0=col))
         ob = obj('clouds', mesh('clouds', [(sx - R, sy - R, HC), (sx + R, sy - R, HC), (sx + R, sy + R, HC), (sx - R, sy + R, HC)], [0, 4], [0, 1, 2, 3], m)); ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = ob.visible_volume_scatter = False
@@ -270,6 +271,21 @@ def shoot(name, out):
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = rx, ry, 100; b = opt('border')
     if b: x0, x1, y0, y1 = map(float, b.split(',')); sc.render.use_border = True; sc.render.use_crop_to_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x0, x1, y0, y1
     sc.render.filepath = out; t = time.time(); bpy.ops.render.render(write_still=True); say('done', out, rx, ry, cy.samples, 'spp', round(time.time() - t), 's')
+def plan():                                                                       # pieces of the land from straight above. sharp: the ground of the scheme is painted new, 0.2 m a dot (plan_paint.py)
+    import cv2; from plan_paint import Scheme; sch = None; world(V['states'][opt('state', 'plan')]); c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.clip_start, c.clip_end = 10, 20000; co.rotation_euler = (0, 0, 0); os.makedirs(OUT, exist_ok=True)
+    for q in json.load(open(opt('pieces'))):
+        out = f"{OUT}/{q['n']}.exr"; xa, xb, za, zb = q['r']; old = bpy.data.objects.get('sharp')
+        if os.path.exists(out): continue
+        if old: me = old.data; m = me.materials[0]; bpy.data.objects.remove(old); bpy.data.meshes.remove(me); bpy.data.materials.remove(m); [bpy.data.images.remove(i) for i in list(bpy.data.images) if i.name.startswith('sharp')]
+        if q.get('sharp'):
+            sch = sch or Scheme(LAND); a, al = sch.paint(xa, xb, za, zb, int((xb - xa) * M / q.get('mp', .2))); f = f"{OUT}/sharp-{q['n']}.png"; cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+            m, n = mat('sharp'); im_ = img(f); im_.name = 'sharp'; im_.alpha_mode = 'CHANNEL_PACKED'; t = n('ShaderNodeTexImage', None, image=im_, i_0=n('ShaderNodeUVMap'), interpolation='Cubic', extension='EXTEND'); pos = n('ShaderNodeNewGeometry')
+            g = [n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=s, i_Detail=2.) for s in (4.2, .55, .09)]; h_ = n.math('ADD', n.math('MULTIPLY', g[0], .16), n.math('ADD', n.math('MULTIPLY', g[1], .30), n.math('MULTIPLY', g[2], 1.2)))
+            dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=.55, i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if al.min() > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
+            z = -.006 * M + .05; me = mesh('sharp', [(xa * M, -zb * M, z), (xb * M, -zb * M, z), (xb * M, -za * M, z), (xa * M, -za * M, z)], [0, 4], [0, 1, 2, 3], m); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.float32([0, 0, 1, 0, 1, 1, 0, 1])); obj('sharp', me)
+        c.ortho_scale = (xb - xa) * M; co.location = ((xa + xb) / 2 * M, -(za + zb) / 2 * M, 12000); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = q['w'], q['h'], 100
+        sc.render.filepath = out + '.part.exr'; t_ = time.time(); bpy.ops.render.render(write_still=True); os.replace(out + '.part.exr', out); q.get('sharp') and os.remove(f); say('piece', q['n'], q['w'], q['h'], round(time.time() - t_), 's')
+if MODE == 'plan': vl.use_pass_position = False; plan(); sys.exit()
 for s_ in opt('state', 'gold').split(','):
     world(V['states'][s_])
     for v_ in (['sky'] if SKY else opt('view', 'hero-w').split(',')): shoot(v_, OUT.replace('{view}', v_).replace('{state}', s_))
