@@ -152,9 +152,10 @@ function tick() {
   const fk = m.calm ? (y > m.full ? 1 : 0) : clamp((y - m.f0) / (0.5 * sv));
   s.zone = y < m.full ? 0 : y < m.l0 ? 1 : 2;
   s.p = s.zone === 0 ? ease(clamp((y - (touch ? 0.12 : 0.03) * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 7; // touch: the camera waits until the headline has left the hills
-  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > PLAN + 0.5 ? "prices" : y + 0.55 * sv > m.c2 ? "numbers" : "where";
+  const gone = (i) => m.stack && y + 30 > m.wins[i][1] && y + m.sh > m.wins[i + 1][0]; // two windows (phones, upright tablets): the upper one has left the screen, so the lines and names belong to the lower one
+  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > PLAN + 0.5 || gone(1) ? "prices" : y + 0.55 * sv > m.c2 || gone(0) ? "numbers" : "where";
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - FIRST, 0, 2)] : null;
-  s.named = s.block && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
+  s.named = s.block && y > m.p0 - 0.5 * sv && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
   frame(y, s); camera(s); filmTick(y, fk); wipeTick(y); head(y, fk);
   const fade = 1 - clamp((y - (m.phone ? 0.12 : 0.22) * sv) / ((m.phone ? 0.24 : 0.34) * sv)); if (fade !== H.fade) { H.fade = fade; H.end.style.opacity = fade < 1 ? fade.toFixed(3) : ""; H.end.style.visibility = fade ? "" : "hidden"; } // the white text of the first screen never stands on the bright sky
@@ -166,7 +167,7 @@ function tick() {
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
   H.s = s;
-  if (news || fresh) { names(s); overlay(); } else if (!H.live) moved(); // without the live land no frame says that the camera moved
+  if (news || fresh) { names(s); overlay(); } else if (!H.live) { if (shown() !== H.seen) overlay(); moved(); } // without the live land no frame says that the camera moved
   sign(y);
   H.root.classList.toggle("typing", !!H.typing);
 }
@@ -220,7 +221,7 @@ function sheet(name, on, html) {
   lay(e); return e;
 }
 const path = (pts) => "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L");
-function overlay() { road(); rims(); }
+function overlay() { H.seen = shown(); road(); rims(); }
 function road() { // Park Road from the main gate
   const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<path pathLength="1"/><path pathLength="1"/>'); if (!e) return;
   const d = path(route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind)); for (const k of e.children) k.setAttribute("d", d);
@@ -315,12 +316,12 @@ function sign(y) {
     const r = h1.getBoundingClientRect(), cs = getComputedStyle(h1), fs = parseFloat(cs.fontSize), pad = fs * 0.25, dpr = Math.min(2, devicePixelRatio || 1), c = document.createElement("canvas");
     c.width = Math.ceil((r.width + pad * 2) * dpr); c.height = Math.ceil((r.height + pad * 2) * dpr);
     const g = c.getContext("2d"); g.scale(dpr, dpr); g.font = `${fs}px Gloock`; g.fillStyle = "#06252A"; g.textBaseline = "alphabetic";
-    const ls = parseFloat(cs.letterSpacing) || 0, own = "letterSpacing" in g; if (own) g.letterSpacing = ls + "px";
+    const ls = parseFloat(cs.letterSpacing) || 0, ws = parseFloat(cs.wordSpacing) || 0, own = "letterSpacing" in g && "wordSpacing" in g; if (own) { g.letterSpacing = ls + "px"; g.wordSpacing = ws + "px"; }
     const up = g.measureText("H").fontBoundingBoxAscent;
-    for (const e of h1.querySelectorAll(".ln")) {
-      const t = e.textContent, rg = document.createRange(); rg.selectNodeContents(e); const b = rg.getClientRects()[0]; if (!b) continue;
+    for (const w = document.createTreeWalker(h1, 4); w.nextNode(); ) { // every piece of text at its own place, so nothing jumps when the picture takes the words over
+      const t = w.currentNode.data, rg = document.createRange(); rg.selectNodeContents(w.currentNode); const b = rg.getClientRects()[0]; if (!b || !t.trim()) continue;
       const x = b.left - r.left + pad, yy = b.top - r.top + pad + up;
-      if (own) g.fillText(t, x, yy); else for (let i = 0; i < t.length; i++) g.fillText(t[i], x + g.measureText(t.slice(0, i + 1)).width - g.measureText(t[i]).width + i * ls, yy);
+      if (own) g.fillText(t, x, yy); else for (let i = 0; i < t.length; i++) g.fillText(t[i], x + g.measureText(t.slice(0, i + 1)).width - g.measureText(t[i]).width + i * ls + (t.slice(0, i).split(" ").length - 1) * ws, yy);
     }
     H.signed = { c, sw: m.sw, sh: m.sh, x: r.left - pad, y: r.top + scrollY - pad, w: r.width + pad * 2, h: r.height + pad * 2, gone: r.bottom + scrollY + pad };
     H.stage.classList.add("sign");
@@ -367,7 +368,8 @@ function names(s) {
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
   if (flight && L) return flight(L.sheet(), L.flown);
-  const W = H.m.sw, B = H.m.sh, p = H.s.p || 0, rest = H.mine && Math.abs(p - Math.round(p)) < 0.35 && (H.live || shown() === Math.round(p)), side = H.s.zone === 1 ? H.m.colR : 0, list = [];
+  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? H.m.colR : 0, list = [];
+  const own = H.s.block ? FIRST + PRICED.indexOf(H.s.block) : { gate: 1, where: 2, numbers: PLAN }[H.s.act] ?? Math.round(p), rest = H.mine && (H.live ? Math.abs(p - own) < 0.35 : shown() === own); // the live camera is near the place of these names, or their picture is on the screen
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;

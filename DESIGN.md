@@ -145,8 +145,9 @@ The tone is exact and calm. Every number has a date and a source. The land and t
 Gloock for everything that is said loud (headings, prices, names of steps), Instrument Sans for everything that is read or used. Both are in the repository as small files. Each has a reserve font with the same measure, so nothing jumps when they arrive. The sales system keeps Albert Sans and JetBrains Mono.
 
 ### Hierarchy
-- **Display** (Gloock, 56 to 136px, on phones up to 60px): the first screen only. The hills stand a little in front of the letters.
+- **Display** (Gloock, 56 to 136px, on phones up to 60px): the first screen only. The hills stand a little in front of the letters: they touch the feet, but the g and the p stay whole.
 - **Headline** (Gloock, 38 to 68px): one for each section, balanced lines, with a full stop.
+- Large Gloock gets a wider gap between the words (.05 to .08em). Without it "DHA Margalla" and "WH Ventures" read as one word.
 - **Title** (Gloock, 21 to 30px): steps and dates.
 - **Lead / Body / Note** (Instrument Sans, 18 to 21 / 17 / 15px). 15px is the smallest text on the page.
 
@@ -237,7 +238,7 @@ Name and phone number first, then the button. All other questions are optional a
 - Do write "3D picture of the finished plan" where the land is shown, and "Illustration" at the home.
 - Do change pictures and cameras together: `views.json`, `public/land/land.json` and the pictures belong to one version.
 - Do keep the plan, its blocks and plot numbers exactly as FGEHA drew them, block order A to H.
-- Do test every change at 360, 390, 768, 820, 1024, 1440 and 1920px, on a tablet upright and on a phone on its side, with reduced motion and without WebGL (`tests/flow-home.cjs`). The test also measures how much of the headline is behind the hills.
+- Do test every change at 360, 390, 768, 820, 1024, 1440 and 1920px, on a tablet upright and on a phone on its side, with reduced motion and without WebGL (`tests/flow-home.cjs`). The test also measures how much of the headline is behind the hills, and that the g and the p are whole.
 
 ### Don't:
 - Don't list WH Ventures' own plots or plot numbers on the site (owner's decision, December 2026).

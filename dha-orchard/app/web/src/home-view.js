@@ -222,7 +222,7 @@ function dates(m) {
       <h2>From development to possession.</h2>
       ${timeline(m)}
       <figure class="proof">${shot("office", "(max-width:760px) 92vw, 55vw")}${shot("lamps", "(max-width:760px) 46vw, 36vw")}${shot("roller", "(max-width:760px) 46vw, 36vw")}
-        <figcaption class="note">Our photos from the site, 17 November 2026. The signs there say "Margalla Orchards". It is the same scheme.</figcaption></figure>
+        <figcaption class="note">Our photos from the site, 17 November 2026. The signs there say "Margalla Orchards". It is the same&nbsp;scheme.</figcaption></figure>
     </div></section>`;
 }
 export const stepList = () => `<ol class="st5">${STEPS.map(([t, d, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}</div>${STEP_ART[i] || ""}</li>`).join("")}</ol>`;
@@ -256,7 +256,7 @@ export function bookCard(m) {
     <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, add your country code.</small></label>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${send("top")}
-    <p class="when2">We call between 9 am and 9 pm, Pakistan time.</p>${meet(m, "btn line wide")}
+    <p class="when2">We call between 9 am and 9 pm, Pakistan&nbsp;time.</p>${meet(m, "btn line wide")}
     <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
     <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
       <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}
