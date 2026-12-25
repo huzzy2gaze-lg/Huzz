@@ -35,7 +35,7 @@ export async function makeLand(o) {
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0], uCloud: [0, 0, 0, 0] };
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0], uCloud: [0, 0, 0, 0], uSoft: [0, 0] };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -157,12 +157,12 @@ export async function makeLand(o) {
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
-    if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
+    if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x, 1);
     if (plan && areas.x > 0.004) (plan.net.length ? plan.net : plan.rims.flat()).forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
     if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
     gl.bindVertexArray(null); if (part) gl.disable(gl.SCISSOR_TEST);
   }
-  const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
+  const rope = (m, line, half, glow, uCol, how, on, uTail = 0) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on], uTail }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
   const ropeMesh = (r) => { const m = mesh(gl, r.data, null, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.FLOAT, false, 16, 32], [2, 3, gl.FLOAT, false, 16, 64]]); m.count = r.n * 2; return m; };
 
   // ---- the clock: a frame is drawn only when something moves or changed
@@ -298,7 +298,7 @@ export async function makeLand(o) {
     tiles = readHeights(h, J.terrain[f1], J.hq); const t = terrainMesh(tiles); houses = readHouses(b, J.houses[f2], J.hq); box = boxMesh();
     homes = mesh(gl, box.verts, box.index, [[0, 4, gl.BYTE, false, 4, 0]], { data: houses.data, layout: [[1, 3, gl.FLOAT, false, 24, 0], [2, 2, gl.SHORT, true, 24, 12], [3, 4, gl.UNSIGNED_SHORT, true, 24, 16]] });
     ground = mesh(gl, t.verts, t.index, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.BYTE, true, 16, 12]]);
-    if (o.cars !== false) { cars = makeCars({ gl, groundAt }); trash.push(() => cars.dispose()); } if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
+    if (o.cars !== false) { cars = makeCars({ gl, groundAt }); trash.push(() => cars.dispose()); } if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.3), false, groundAt, 0.06));
     if (!S.w) land.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); else setPoses();
     if (o.geo) setGeo(o.geo); for (const k in P) P[k].ready(); cancelAnimationFrame(raf); raf = 0; draw(); if (gl.isContextLost()) throw new Error("graphics context lost");
   } catch (e) { land.dispose(); throw e; }

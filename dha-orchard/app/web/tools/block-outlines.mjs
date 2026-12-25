@@ -1,9 +1,9 @@
 // The outline of Blocks A, B and C on their pictures (public/land/shot-<block>-<w|p>.webp), for the static pages. Also for the picture "where" (Park Road from the
-// lake to the main gate): the outline of each block, the line of the road, and the places of the names in parts of the picture.
+// lake to the main gate): the outline of each block, the line of the road, its far end (it fades out there), and the places of the names in parts of the picture.
 // It uses the same camera, plan and heights as the live 3D, so the line fits the picture.   node tools/block-outlines.mjs  -> tools/block-outlines.json
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path"; import { fileURLToPath } from "node:url";
-import { eye, matrix, pose } from "../src/land-path.js"; import { unzip, readHeights, heightAt, planMap, rimOf, simplify } from "../src/land-data.js"; import { buildGeo } from "../src/geo.js";
+import { eye, matrix, pose } from "../src/land-path.js"; import { unzip, readHeights, heightAt, planMap, rimOf, simplify } from "../src/land-data.js"; import { buildGeo } from "../src/geo.js"; import { soften } from "../src/rims.js";
 const W = resolve(dirname(fileURLToPath(import.meta.url)), ".."), buf = (f) => { const b = readFileSync(resolve(W, f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const J = JSON.parse(readFileSync(resolve(W, "public/land/land.json"))), raw = JSON.parse(readFileSync(resolve(W, "public/plotdata.json"))), geo = buildGeo(raw, {});
 const tiles = readHeights(await unzip(buf("public/land/land.bin")), J.terrain["land.bin"], J.hq), map = planMap([0, 0, raw.w, raw.h], geo), out = {};
@@ -21,6 +21,6 @@ for (const set of ["w", "p"]) {
     const rim = rimOf(J, geo, b).map((h) => h.map((p) => on(map.toScene(p[0] * map.s, p[1] * map.s)))), l = geo.blocks[b].label, k = (n) => (n * 4367) / 2096.1;
     out[`${b}@where-${set}`] = rim.map((h) => line(h, 0.7) + "Z").join(""); out[`${b}@spot-${set}`] = part(on([(k(l[0]) - 2183.5) / 436.7, (k(l[1]) - 1787.5) / 436.7]));
   }
-  out[`road-${set}`] = line(J.route.map(on), 0.8); out[`names-${set}`] = Object.fromEntries([...Object.entries(SPOTS), ["Margalla Hills", HILLS[set]]].map(([n, q]) => [n, part(at(...q))]));
+  const road = soften(J.route, false, 0.3).map(on), last = road[road.length - 1], from = road[Math.floor(road.length * 0.8)]; out[`road-${set}`] = line(road, 0.8); out[`road-end-${set}`] = [last[0], last[1], Math.hypot(last[0] - from[0], last[1] - from[1])].map(Math.round); out[`names-${set}`] = Object.fromEntries([...Object.entries(SPOTS), ["Margalla Hills", HILLS[set]]].map(([n, q]) => [n, part(at(...q))]));
 }
 writeFileSync(resolve(W, "tools/block-outlines.json"), JSON.stringify(out)); console.log(Object.entries(out).map(([k, p]) => k + " " + (typeof p === "string" ? p.length : JSON.stringify(p))).join("\n"));

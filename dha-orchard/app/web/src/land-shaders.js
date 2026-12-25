@@ -104,6 +104,7 @@ uniform vec4 uWind;                                                             
 uniform float uLit;                                                               // the lamps come on: 0..1. In the morning: -1..0
 uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
 uniform vec2 uSide;                                                               // where that glow is (north, east): in the west in the evening, in the east in the morning
+uniform vec2 uSoft;                                                               // how much of the light of the low sun the land has while the sun is behind the hills; how much darker the sky is then
 #define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
 vec3 beside(vec2 uv) { vec2 u = max(abs(uv - .5) - .5, 0.); float l = 4.5 + 3. * smoothstep(0., .3, u.x + u.y); uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, l).rgb, textureLod(tU0, uv, l).rgb, uLamp.y) : textureLod(tS1, uv, l).rgb; } // evening and night beside the picture: the soft colours of its edge, softer with the distance, or they show as stripes
 ${SUNAT((at) => `texture(tCloud, ${at})`)}
@@ -138,10 +139,10 @@ vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
     more *= mix(.35 * smoothstep(0., .14, max(more.r, more.g)), 1., smoothstep(.12, .75, uLamp.y)) * lampAt(p); // while there is light in the sky a lamp is weak and has a small glow. All of its light comes with the dark blue
     a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + more);
   }
-  if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .12 + .45 * smoothstep(9., 60., r), .3)); } // the haze in front of the hills takes a part of it
-  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); if (s < .004) return a;
+  if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .04 + .53 * smoothstep(5., 60., r), .3)); } // the haze in front of the hills takes a part of it
+  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); float soft = uSoft.x * (1. - s) * (1. - smoothstep(.12, .45, p.y)) * (1. - .75 * smoothstep(7., 26., length(p.xz))); if (s + soft < .004) return a; // not on the hills and little on the far plain: there it is a pale line on the ridge and a milky veil
   vec3 b = uLife.z > 0. ? textureGrad(tU1, uv, gx, gy).rgb : vec3(0.); if (!lamps && uLife.z < 1.) b = mix(textureGrad(tU0, uv, gx, gy).rgb, b, uLife.z);
-  vec3 l = toLight(a); return toShow(l + (toLight(b) - l) * s);
+  vec3 l = toLight(a), e = toLight(b) - l; return toShow(max(l + e * s + mix(e, vec3(dot(e, vec3(.3, .59, .11))), .34) * soft, 0.));
 }
 `;
 
@@ -309,7 +310,7 @@ float stars(vec3 d) {                                                           
 vec3 heaven(vec2 uv, vec3 d) {
   float s = 4.5 * smoothstep(.058, .082, d.y);                                    // high over the hills the sky is read from a soft level: the small picture files have flat squares there, and a dark sky shows them as bars
   vec3 a = mix(textureLod(tS0, uv, s).rgb, textureLod(tS1, uv, s).rgb, uLife.y), u = textureLod(tU0, uv, s).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, textureLod(tU1, uv, s).rgb, uLife.z), uLife.w);
-  if (uCloud.w > 0.) a = toShow(glow(toLight(a), asin(clamp(d.y, -1., 1.)), normalize(d.xz), 1., 1.));
+  if (uCloud.w > 0.) a = toShow(glow(toLight(a), asin(clamp(d.y, -1., 1.)), normalize(d.xz), 1., 1.) * (1. - uSoft.y));
   float n = streaks(d) * .66; if (uLamp.z > .7) a = mix(a, vec3(.87, .92, 1.), stars(d) * smoothstep(.7, 1., uLamp.z) * max(1. - 4. * n, 0.)); if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), uSide), 0.), 3.)); return toShow(mix(l, sun, n));
 }
 `;
@@ -409,9 +410,9 @@ void main() {
   gl_Position = c.w < N ? vec4(2., 2., 2., 1.) : vec4((s + n * side * h * m) / (.5 * uView.xy), uZ.x + uZ.y / z, 1.);
 }`;
 export const ribbonFS = VERSION + PRECISION + `
-in vec3 vL; out vec4 o; uniform vec3 uView, uCol, uEdge; uniform vec2 uW, uDraw;  // draw: how far, strength; edge: next to the words the line fades out between these two x (css px), how much
+in vec3 vL; out vec4 o; uniform vec3 uView, uCol, uEdge; uniform vec2 uW, uDraw; uniform float uTail;  // draw: how far, strength; tail: the far end fades out; edge: next to the words the line fades out between these two x (css px), how much
 void main() {
   float d = abs(vL.x), a = uW.y > 0. ? exp(-d * d / (uW.y * uW.y * .16)) * .26 : clamp((uW.x - d) * uView.z + .5, 0., 1.);
-  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z * mix(1., smoothstep(uEdge.x, uEdge.y, gl_FragCoord.x / uView.z), uEdge.z);
+  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z * mix(1., smoothstep(uEdge.x, uEdge.y, gl_FragCoord.x / uView.z), uEdge.z) * mix(1., 1. - smoothstep(.78, .985, vL.y), uTail);
   o = vec4(uCol * a, a);
 }`;

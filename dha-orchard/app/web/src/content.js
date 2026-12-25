@@ -29,6 +29,7 @@ export const MILESTONES = [
 
 // An answer is one text, or { p: first words, say: words before the list, list: points, then: last words, link: [words, address], ask: [words, question for WhatsApp] }. A point is one text, or [first words, text]
 export const FAQ = [
+  ["I am not a government employee. Can I buy?", "Yes. The first owners are federal government employees, lawyers of the Supreme Court Bar Association and people who gave land for the scheme. You buy from one of these owners. At the transfer, FGEHA puts the plot in your name."],
   ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."], ["If you cannot travel", "ask us if FGEHA accepts a power of attorney in your case. We ask FGEHA before you pay the token."]], then: "Ask us before you book the flight.", ask: ["Ask us about a power of attorney", "I live abroad and cannot travel to Islamabad. Does FGEHA accept a power of attorney for the transfer of a plot?"] }],
   ["Who holds my token money?", { p: "You and the seller agree on this person before you pay. The token agreement gives the full name and the CNIC number. If the name is missing, do not pay.", say: "The agreement must also say:", list: ["when you get the money back", "what happens if FGEHA does not approve the NDC (the paper which shows that nothing is owed on the plot)"], then: "Do not pay before our five checks are done. Ask for a signed receipt when you pay, and keep it." }],
   ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
@@ -43,7 +44,7 @@ export const answerHTML = (a, wa) => (typeof a === "string" ? `<p>${a}</p>` : `<
 
 // the questions on the home page: only those that the page itself does not answer. The buying guide has them all. Who develops
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
-export const HOME_FAQ = FAQ.slice(0, 6);
+export const HOME_FAQ = FAQ.slice(0, 7);
 
 // [name, text, words before the list and the list itself (only where a step has one)]. The buying guide has all of it; the home page has STEPS_BRIEF, and the two lists below the six steps
 export const STEPS_BRIEF = ["We help you choose a plot.", "Five checks of the plot and the seller.", "You pay the first part of the price and get a signed receipt.", "The No Demand Certificate: nothing is owed on the plot.", "You and the seller go to FGEHA. You pay the rest.", "FGEHA gives it to you, in your name."];

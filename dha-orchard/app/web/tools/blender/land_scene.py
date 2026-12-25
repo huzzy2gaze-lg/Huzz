@@ -242,11 +242,11 @@ def gate():                                                                     
     def add(me): o = obj('gate-part', me); o.parent = root; return o
     W, D_, H, T = 31., 5.0, 10.6, 1.7
     def slab(x0b, x1b, x0t, x1t, z0, z1, d, m):
-        V = [(x0b, -d, z0), (x1b, -d, z0), (x1b, d, z0), (x0b, d, z0), (x0t, -d, z1), (x1t, -d, z1), (x1t, d, z1), (x0t, d, z1)]; F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]; add(mesh('g', V, np.arange(0, 25, 4), np.ravel(F), m))
-    slab(-W, W, -W - .4, W + .4, H - T, H, D_, con)
+        V = [(x0b, -d, z0), (x1b, -d, z0), (x1b, d, z0), (x0b, d, z0), (x0t, -d, z1), (x1t, -d, z1), (x1t, d, z1), (x0t, d, z1)]; F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]; return add(mesh('g', V, np.arange(0, 25, 4), np.ravel(F), m))
+    o = slab(-W, W, -W - .4, W + .4, H - T, H, D_, con); o.data.materials.append(flat_mat('gate-roof', (.075, .070, .064), .8)); o.data.polygons[1].material_index = 1      # the top of the beam is dark and weathered: from the air the white name stands on it
     for s in (-1, 1): a_, b_ = sorted((s * (W - 1.5), s * (W - 6.0))); c_, e_ = sorted((s * (W + .4), s * (W - 2.2))); slab(a_, b_, c_, e_, -.3, H - T, D_, con); a_, b_ = sorted((s * (W + 3.0), s * (W + 4.4))); c_, e_ = sorted((s * (W + 5.2), s * (W + 6.0))); slab(a_, b_, c_, e_, -.3, H - 2.6, D_ * .8, con)
     slab(-3.2, 3.2, -2.3, 2.3, -.3, H - T, D_ * .9, st)
-    cu = bpy.data.curves.new('name', 'FONT'); cu.body = 'MARGALLA ORCHARDS'; cu.size = 3.1; cu.extrude = .18; cu.align_x = 'CENTER'; cu.space_character = 1.08; cu.materials.append(wh)
+    cu = bpy.data.curves.new('name', 'FONT'); cu.body = 'MARGALLA ORCHARDS'; cu.size = 3.7; cu.extrude = .26; cu.align_x = 'CENTER'; cu.space_character = 1.08; cu.materials.append(wh)
     o = add(cu); o.location = (0, D_ - .6, H + .12); o.rotation_euler = (math.pi / 2, 0, math.pi); say('gate')
 def lamps():                                                                      # posts in the scheme (their light is in the lamp picture)
     m = flat_mat('post', (.20, .21, .22), .5); C = protos('posts', [boxes('post', [(-.07, .07, -.07, .07, 0, 1.), (-.05, .05, -.17, .17, .985, 1.)], m)]); D = np.load(LAND + '/lamps.npz'); k = D['scheme']; p, y = D['p'][k], D['y'][k]; scatter('posts', C, np.stack([p[:, 0] * M, -p[:, 1] * M, y * M], 1), p[:, 2], np.zeros(len(p), int), np.zeros(len(p)))
@@ -265,6 +265,7 @@ if MODE == 'build':
 
 # ------------------------------------------------------------------------------------------------ render
 OUT = sys.argv[3]; SKY = MODE == 'sky'; bpy.ops.wm.read_factory_settings(use_empty=True) if SKY else bpy.ops.wm.open_mainfile(filepath=LAND + '/land.blend'); sc = bpy.context.scene; say('open')
+if '--gate' in sys.argv: LAMPIMG = img(LAND + '/lamps.png'); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('gate')]; gate()      # the main gate as this file makes it now, in a scene that was built earlier
 V = json.load(open(opt('views', HERE + '/views.json'))); V['views'].update({'round-' + k: q for k, q in V['around'].items()}); W = int(opt('w', 4096 if SKY else 960)); vl = sc.view_layers[0]; h = math.radians
 c = bpy.data.cameras.new('cam'); co = obj('cam', c); sc.camera = co
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = int(opt('spp', 24)); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .015; cy.use_denoising = not SKY; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.denoising_prefilter = 'ACCURATE'

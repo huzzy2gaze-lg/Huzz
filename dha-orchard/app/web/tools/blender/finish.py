@@ -55,7 +55,19 @@ if ROUND:                                                                       
     ring = lambda q, s: cv2.GaussianBlur(np.concatenate([q, q, q]).astype(np.float32).reshape(3 * w, -1), (0, 0), sigmaX=.01, sigmaY=s)[w:2 * w].reshape(w, -1)      # smooth along the horizon, over the left and right edge of the picture
     ze = ring(np.percentile(at(pos[..., 2]), 25, axis=0), w / 90)[:, 0]; ce = ring(np.median(at(rgb) / np.maximum(at(al), 1e-3), 0), w / 60)
     if opt('strip'): i_, n_ = map(int, opt('strip').split('/')); lap = w // 32; cols = np.arange(i_ * w // n_ - lap, (i_ + 1) * w // n_ + lap); rgb, al, pos = (q[:, cols % wf] for q in (rgb, al, pos)); ze, ce, w = ze[cols % wf], ce[cols % wf], len(cols); ch = None
-if opt('ortho'): full = rgb; dist = None
+def towns(x, z):                                                                 # how much town is at a place of the land (x north, z east, in scene units): 0 open land, 1 dense town. From the share of the ground under roofs, about 90 m around
+    B_ = np.load(LAND + '/buildings.npz'); P, S_ = B_['pts'].astype(np.float64), B_['start'].astype(int); n_ = np.arange(len(P)) + 1; n_[S_[1:] - 1] = S_[:-1]; area = np.abs(np.add.reduceat(P[:, 0] * P[n_, 1] - P[n_, 0] * P[:, 1], S_[:-1])) / 2
+    c_ = B_['c']; k = 30 / M; lo = c_.min(0) - 10 * k; g_ = np.ceil((c_.max(0) + 10 * k - lo) / k).astype(int); D_ = np.histogram2d(c_[:, 0], c_[:, 1], g_, [[lo[0], lo[0] + g_[0] * k], [lo[1], lo[1] + g_[1] * k]], weights=area)[0].astype(np.float32) / k ** 2
+    a_ = cv2.remap(cv2.GaussianBlur(D_, (0, 0), 3), ((z - lo[1]) / k - .5).astype(np.float32), ((x - lo[0]) / k - .5).astype(np.float32), cv2.INTER_LINEAR, borderValue=0)
+    a_ = np.clip((a_ - .05) / .12, 0, 1); return a_ * a_ * (3 - 2 * a_)
+def calm(q, on, out, town, s):                                                     # the towns around the scheme, calmer: from far away pale roofs beside black shadows look like gravel. Shadows only inside a town, and in the open land only the pale roofs: the woods keep their deep tones and the fields their light. Inside the scheme (out = 0) nothing changes. s: about 30 m, in dots
+    kh, kd, warm = ST.get('calm', V['calm']); l_ = np.maximum(q @ np.float32([.2126, .7152, .0722]), 1e-5); on = on.astype(np.float32); r_ = l_ / np.exp(blur(np.log(l_) * on, s) / np.maximum(blur(on, s), 1e-3)); pale = np.clip(1 - (q.max(-1) - q.min(-1)) / np.maximum(q.max(-1), 1e-5) / .42, 0, 1) * np.clip((r_ - .9) / .8, 0, 1) * out * on
+    return q * (1 + (np.where(r_ > 1, r_ ** ((kh - 1) * (town + (1 - town) * (.2 + .6 * pale))), r_ ** ((kd - 1) * town)) - 1) * out * on)[..., None] * (1 + (np.float32(warm) - 1) * pale[..., None])
+if opt('ortho'):
+    full = rgb; dist = None
+    if opt('view') in V['ortho'] and V.get('calm'):                                # the grounds of the search flight get the same calm towns as the views (the pieces of the numbered plan do not: plan_land.py makes their surroundings darker)
+        x0_, x1_, z0_, z1_ = V['ortho'][opt('view')]; q_ = cv2.GaussianBlur(np.load(LAND + '/scheme.npz')['inside'].astype(np.float32), (0, 0), 7); X_, Z_ = np.meshgrid(x0_ + (np.arange(w, dtype=np.float32) + .5) / w * (x1_ - x0_), z0_ + (np.arange(h, dtype=np.float32) + .5) / h * (z1_ - z0_))
+        out_ = 1 - cv2.remap(q_, X_ * 436.7 + q_.shape[1] / 2, Z_ * 436.7 + q_.shape[0] / 2, cv2.INTER_LINEAR, borderValue=0); t_ = towns(X_, Z_); del X_, Z_; full = calm(rgb, al[..., 0] > .02, out_, t_, 33 / ((x1_ - x0_) * M / w)); del out_
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
     v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float)
@@ -75,6 +87,10 @@ else:
     tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.); far = v.get('far'); more = lambda q, m: (far[1] * (np.maximum(q - far[0], 0) / 1e4) ** far[2] * m / .43)[..., None] * np.float32((.82, 1., 1.24)) if far else 0; tau = tau + more(dist, mean)      # far: [from (m), how much at 10 km more, power] = the evening haze over a wide plain: hills and plain fade together (the foot of a hill more than its top), the near land stays clear
     T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
     land = rgb / np.maximum(al, 1e-3)
+    def outside(s): q_ = np.load(LAND + '/scheme.npz')['inside']; ph, pw_ = q_.shape; return 1 - cv2.remap(cv2.GaussianBlur(q_.astype(np.float32), (0, 0), s), (pos[..., 0] / M * 436.7 + pw_ / 2).astype(np.float32), (-pos[..., 1] / M * 436.7 + ph / 2).astype(np.float32), cv2.INTER_LINEAR, borderValue=0)      # 1 outside the scheme, 0 inside; s: how soft (dots of the plan)
+    if V.get('calm') and not ST['night']: t_, u_ = np.clip((dist - 350) / 550, 0, 1), np.clip((pos[..., 2] - 160) / 200, 0, 1); land = calm(land, has, outside(7) * (t_ * t_ * (3 - 2 * t_)) * (1 - u_ * u_ * (3 - 2 * u_)), towns(pos[..., 0] / M, -pos[..., 1] / M), 22 * max(w / (b[1] - b[0]), 1) / 2592)      # not for the houses near the camera, there one sees that they are houses, and not for the hills
+    if ST['night'] > 0:                                                            # a wall beside a street lamp takes the light of the whole lamp and is burnt out: no larger area is brighter than the lit streets
+        k_ = max(w / (b[1] - b[0]), h / (b[3] - b[2])) / 2592; l_ = blur(land @ np.float32([.2126, .7152, .0722]), 5 * k_); land = land * (1 + (np.minimum(1, ST.get('wall', .014) / np.maximum(l_, 1e-6)) - 1) * outside(7))[..., None]
     sky_ = bg
     if ROUND:                                                                      # the plain behind the edge of the land
         tn = np.maximum(-d[..., 1], 1e-4); t_ = np.clip((cam[2] - ze)[None] / tn, 0, 6e5); on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > ze)[None]

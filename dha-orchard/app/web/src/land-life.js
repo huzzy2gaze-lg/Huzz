@@ -21,12 +21,14 @@ const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 // The morning goes the other way round: the sky gets gold in the east, the first sun lies on the tops of the hills and comes down to the plain, then it is day
 // day, lights: how much one sees of the cars on the roads, and of their lights (src/land-cars.js). The drivers switch them on a moment before the street lamps come on
 // glow: gold and rose over the hills, between the last sun and the blue hour, and before the first sun
+// after: the bright sky where the sun went down (or will come up) still lights the land: soft, long shadows, so the land is never flat and dull under a bright sky. deep: at these moments the sky is a little darker
 export function lightAt(t) {
   const am = t > 45, low = am ? 1 - smooth(61.5, ROUND, t) : smooth(EVENING, 21, t), down = smooth(22, 29, t), back = smooth(54.5, 61, t), dark = down * (1 - back), sun = 1 - down + smooth(56.6, 61.4, t);
   const lamps = t < LAMPS || t > 60 ? -1 : am ? 1 - smooth(52.5, 57, t) : Math.min(1, Math.max(0, t - DARK) / 8.6);                                            // the night picture: how dark; -1: not needed, its place holds the sunny day
   const lit = lamps < 0 ? 0 : am ? 1 - smooth(55.5, 59.8, t) : Math.min(1, (t - LAMPS) / 9.4);                                                                 // the lamps: in the morning they burn until the light is there, so the land is never dark without them
   let cloud = mix3(DAY, LOW, smooth(EVENING, 21, t)); cloud = mix3(cloud, DUSK, down); cloud = mix3(cloud, NIGHT, smooth(27.5, 36, t)); cloud = mix3(cloud, DUSK, smooth(52, 56, t)); cloud = mix3(cloud, LOW, smooth(56, 60, t)); cloud = mix3(cloud, DAY, smooth(61.5, ROUND, t));
   return { low, sun, dark, lamps, lit, cloud, shade: dark, line: am ? lerp(3.4, -1.2, smooth(56.8, 61.8, t)) : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (am ? 1 - smooth(60.5, ROUND, t) : 1), night: t > 27.2 && t < 55.6, day: 1 - smooth(20, 25.5, t) + smooth(57.5, 61.5, t), lights: smooth(LAMPS - 1.6, LAMPS + 1.4, t) * (1 - smooth(57, 60.5, t)),
+    after: am ? 0.5 * smooth(55, 58, t) * (1 - smooth(61, 63.5, t)) : 0.56 * smooth(19, 22, t) * (1 - smooth(24, 27.6, t)), deep: am ? 0.13 * smooth(56.8, 58.2, t) * (1 - smooth(60, 63, t)) : 0.13 * smooth(20, 23, t) * (1 - smooth(24.6, 26.6, t)),
     glow: smooth(17, 22, t) * (1 - smooth(24.4, 27.6, t)) + 0.9 * smooth(53.8, 58.2, t) * (1 - smooth(60, 64, t)) };
 }
 
@@ -78,7 +80,7 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
     },
     values() { // for the shader
       if (!cloud) sky(); const q = lightAt(t), T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
-      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: WEST.map((v, i) => lerp(v, EAST[i], east)), uCloud: [...q.cloud, q.glow] };
+      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: WEST.map((v, i) => lerp(v, EAST[i], east)), uCloud: [...q.cloud, q.glow], uSoft: [q.after, q.deep] };
     },
     free() { for (const k in pics) if (pics[k].t || pics[k].state === "ready") { gl.deleteTexture(pics[k].t); delete pics[k]; } on.set(0); asked = dawn = false; east = 0; reset(); },                                              // the camera is far away: give the memory back
     dispose() { dead = true; for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t); if (cloud) gl.deleteTexture(cloud.t); if (prog) gl.deleteProgram(prog.p); },

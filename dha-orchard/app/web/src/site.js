@@ -54,7 +54,7 @@ const layerOf = () => document.querySelector(".xmaplayer");
 const hold = () => { if (innerWidth === from[0] && Math.abs(scrollY - from[1]) > 1) scrollTo({ top: from[1], behavior: "instant" }); }; // a step back makes some browsers go to the start of the section
 
 function layerHTML(at) {
-  return `<div class="xmaplayer whole" role="dialog" aria-modal="true" aria-label="The numbered plan">
+  return `<div class="xmaplayer whole" role="dialog" aria-modal="true" aria-label="The numbered plan" tabindex="-1">
     <div class="planmap" style="opacity:0"></div><div class="spot" hidden><i></i><b></b></div><div class="tip" hidden></div>
     <div class="xbar"><button type="button" class="xmapback" data-act="mapClose" aria-label="Back to the page">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>Plots and numbers from FGEHA's official plan</p>
       <form class="mapsearch" id="searchForm" role="search" novalidate><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
@@ -151,7 +151,7 @@ export async function openMap(b, pt, plot) {
     if (plot) P.aim(plot); if (k > 1) { setTimeout(come, plot ? 560 : 260); await P.go(view, plot ? 850 : 520); } if (my !== turn) return;
   }
   flying = false; come(); stand(); if (next) { const go = next; next = null; return go(); }
-  if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; layer.querySelector(typed ? "#q" : ".xmapback").focus({ preventScroll: true }); }
+  if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; (typed ? layer.querySelector("#q") : layer).focus({ preventScroll: true }); } // after a tap on the land the plan itself has the focus: no frame around "Back". The first Tab goes to it
 }
 // the state changed (a card closed, a plot saved, the visitor signed in): the plan and its card follow
 export function renderLayer() { if (!P) return; P.pick(S.sitePlot); drawCard(); }

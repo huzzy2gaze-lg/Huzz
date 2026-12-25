@@ -7,7 +7,7 @@ import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
 import { G } from "./core.js";
 import { planAhead } from "./plan.js";
-import { calmRim, points } from "./rims.js";
+import { calmRim, points, soften } from "./rims.js";
 import "./home.css";
 
 const V = typeof __LAND_V__ === "string" ? __LAND_V__ : "";
@@ -114,7 +114,7 @@ function measure() {
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
     vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, bar: H.bar.offsetHeight || (H.m && H.m.bar) || (phone ? 67 : 0), h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
-    w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
+    w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, tall, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
     // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
     // wide: the words of the finder fade in when the camera is there, and fade out before it leaves for Block A)
@@ -248,8 +248,9 @@ function sheet(name, on, html) {
 const path = (pts) => "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L");
 function overlay() { H.seen = shown(); road(); rims(); }
 function road() { // Park Road from the main gate
-  const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<path pathLength="1"/><path pathLength="1"/>'); if (!e) return;
-  const d = path(route.map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind)); for (const k of e.children) k.setAttribute("d", d);
+  const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<defs><radialGradient id="roadend"><stop offset=".05"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="roadmask" maskUnits="userSpaceOnUse" x="-9999" y="-9999" width="19998" height="19998"><rect fill="#fff" x="-9999" y="-9999" width="19998" height="19998"/><circle fill="url(#roadend)"/></mask></defs><g mask="url(#roadmask)"><path pathLength="1"/><path pathLength="1"/></g>'); if (!e) return;
+  const l = soften(route, false, 0.3).map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind), d = path(l), end = l[l.length - 1], from = l[Math.floor(l.length * 0.8)], c = e.querySelector("circle"); for (const k of e.querySelectorAll("g path")) k.setAttribute("d", d);
+  c.setAttribute("cx", end.x); c.setAttribute("cy", end.y); c.setAttribute("r", Math.hypot(end.x - from.x, end.y - from.y)); // the far end of the road fades out
   void e.getBoundingClientRect(); e.classList.add("on");
 }
 function rims() { // the borders of the blocks: a thin line around each of them beside "Every plot has a number", the rose line around the block of the price card
@@ -489,10 +490,11 @@ function filmClick(k) {
 
 // ---------------------------------------------------------------- the plot and the home: the picture changes behind an edge that follows the scroll
 function wipeTick(y) {
-  const m = H.m, q = clamp((y - m.z0) / m.ZL), a = ease(clamp((q - 0.08) / 0.3)), b = ease(clamp((q - 0.7) / 0.22)), st = H.wipe.style;
-  if (H.wa === a && H.wb === b) return; H.wa = a; H.wb = b;
-  st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); const mv = a;
-  st.setProperty("--edge", mv.toFixed(4)); st.setProperty("--eo", mv > 0.002 && mv < 0.998 ? 1 : 0); H.wipe.classList.toggle("home", a > 0.5);
+  // first the camera stands near the empty plot. It moves back while the home comes, so the whole home is in the picture. ox: the point that stays in its place (home.css: transform-origin)
+  const m = H.m, q = clamp((y - m.z0) / m.ZL), a = ease(clamp((q - 0.08) / 0.3)), b = ease(clamp((q - 0.7) / 0.22)), z = reduce() ? 1 : 1 + (m.tall ? 0.24 : 0.16) * (1 - ease(clamp(q / 0.36))), ox = m.tall ? 0.96 : 0.08, st = H.wipe.style;
+  if (H.wa === a && H.wb === b && H.wz === z) return; H.wa = a; H.wb = b; H.wz = z;
+  st.setProperty("--a", a.toFixed(4)); st.setProperty("--b", b.toFixed(4)); st.setProperty("--z", z.toFixed(4));
+  st.setProperty("--edge", (1 - ox - z * (1 - a - ox)).toFixed(4)); st.setProperty("--eo", a > 0.002 && a < 0.998 ? 1 : 0); H.wipe.classList.toggle("home", a > 0.5);
 }
 
 // ---------------------------------------------------------------- the prices: one card, three blocks
@@ -551,7 +553,7 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const all = H.root.querySelectorAll(".tl > li,.st5 > li,.stepend,.work,.bothpic");
+  const all = H.root.querySelectorAll(".tl > li,.st5 > li,.stepend,.work,.bothpic,.gatepic,.wipe");
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);

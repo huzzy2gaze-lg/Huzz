@@ -290,6 +290,7 @@
 /* the price comparison, on the dark ground: headline, both schemes on the real land and the price chart stand together on one screen of a laptop. What we think of it comes below them */
 .p-enc{background:var(--abyss);color:#fff;padding:clamp(18px,3.2vh,40px) 0 0}.p-enc p{color:#E3ECEA}.p-enc .note{color:var(--sage)}.p-enc + .paper{padding-top:clamp(76px,10.5vh,132px)}
 .p-enc h2{padding:0 var(--m);position:relative;z-index:1}
+.p-enc .encsub{display:none}
 .encrow,.encthink{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px clamp(36px,6vw,110px);padding:clamp(20px,3vh,36px) var(--m) 0;align-items:start}
 .encsay{display:grid;gap:clamp(12px,2vh,20px);max-width:32em}.encsay .note{font-size:15px;line-height:1.45;text-wrap:pretty}
 .encthink{padding-top:clamp(38px,7vh,76px);padding-bottom:clamp(60px,9.5vh,110px)}
@@ -348,24 +349,38 @@
 .sizes thead th{border:0;font-size:15px;color:var(--slate);padding:0 0 8px}
 .sizes tbody th{font-weight:600}.sizes td:last-child,.sizes th:last-child{text-align:right}.sizes td{white-space:nowrap}
 /* who does what */
-/* four parties, four columns: name and role, what it does, and the official papers that show it. The rows of all four have one height */
-.who4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:clamp(26px,3.2vw,60px);margin-top:clamp(28px,4.4vh,54px)}
-.who4 li{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;border-top:1px solid rgba(6,37,42,.24);padding-top:clamp(16px,2.4vh,24px)}
+/* the real gate over the whole width; under it four parties in four columns: name and role, what it does, and the official papers that show it. The rows of all four have one height */
+.whohead{display:flex;align-items:end;justify-content:space-between;gap:20px clamp(30px,6vw,110px)}.hm .plain{font-weight:600;font-size:18px;line-height:1.42;max-width:27em;padding-bottom:.4em;text-wrap:balance}
+.gatepic{margin:clamp(20px,3.2vh,38px) 0 0}.gatepic > div{height:clamp(250px,38vh,560px);overflow:hidden;background:#8a94a0}.gatepic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 56%}
+.gatepic figcaption{padding:10px var(--m) 0;color:var(--slate);font-size:16px;line-height:1.4}
+.gatepic.play img{animation:a-near 1.8s var(--out) both}
+.who4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:clamp(26px,3.2vw,60px);margin-top:clamp(20px,3vh,36px)}
+.who4 li{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;border-top:1px solid rgba(6,37,42,.24);padding-top:clamp(14px,2vh,22px)}
 .who4 .wh{font:400 clamp(25px,2.05vw,38px)/1.16 var(--disp);letter-spacing:-.005em;text-wrap:balance}.who4 .wh b{display:block;font-weight:400}.who4 .wh span{color:#4C6967}.who4 li:last-child b{color:var(--gold-ink)}
-.who4 .wd{margin-top:12px;text-wrap:pretty}
-.who4 .wl{display:grid;gap:10px;align-content:start;margin-top:18px;font-size:18px}.who4 .wl > span{display:block}.who4 .wl .link{font-size:18px}.who4 small{display:block;font-size:15.5px;line-height:1.35;color:var(--slate);margin-top:1px}
-.hm .plain{padding-top:clamp(16px,2.4vh,26px);margin-top:clamp(26px,4vh,46px);border-top:1px solid rgba(6,37,42,.24);font-weight:600;font-size:19px}
-@media (max-width:1100px) and (min-width:761px){.who4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;row-gap:30px}}
+.who4 .wd{margin-top:10px;text-wrap:pretty}
+.who4 .wl{display:grid;gap:8px;align-content:start;margin-top:14px;font-size:18px}.who4 .wl > span{display:block}.who4 .wl .link{font-size:18px}.who4 small{display:block;font-size:15.5px;line-height:1.35;color:var(--slate);margin-top:1px}
+@media (max-width:1100px) and (min-width:761px){.who4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;row-gap:30px}.gatepic > div{height:36vw}}
 
 /* ---------------------------------------------------------------- the plot and the home */
 .wipe{position:relative;height:280vh;height:280svh;z-index:4;background:var(--abyss)}
 .wipepin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.wipepics{position:absolute;inset:0;transform:scale(var(--z,1));transform-origin:8% 100%} /* home.js wipeTick: the camera moves back while the home comes */
 .wipepin picture{position:absolute;inset:0}
+/* the outline of the plot draws itself on the ground, with its two lengths. The home then comes over it */
+.plotline,.plotline svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.pl-p{display:none}
+.plotline .pf{fill:#F0C96A;fill-opacity:.17}.plotline :is(.pg,.pe){fill:none;stroke:#F0C96A;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1 2}.plotline .pg{stroke-opacity:.3}.plotline .pe{stroke:#FAD67A}
+.plotline rect{fill:rgba(6,37,42,.92)}.plotline text{fill:#fff;font-family:var(--body);font-weight:600;text-anchor:middle}
+.wipe.play .plotline .draw{animation-duration:2.1s}.wipe.play .plotline :is(.pf,.pw){animation:a-in .9s 1.1s both}.wipe.play .plotline .pt{animation:a-in .45s var(--b) both}
+@media (max-aspect-ratio:19/20){.wipepics{transform-origin:96% 100%}.pl-w{display:none}.pl-p{display:block}}
+@media (max-aspect-ratio:19/20) and (min-width:761px){.plotline .pl-p{inset:50% 0 auto;height:auto;aspect-ratio:1/2;transform:translateY(-50%)}} /* an upright tablet shows the middle of the tall picture, a phone its lower end */
+@media (max-aspect-ratio:19/20) and (max-width:760px){.wipepin img{object-position:50% 100%}}
 .wipepin img{width:100%;height:100%;object-fit:cover;display:block}
 .w-dusk{clip-path:inset(0 0 0 calc(100% - var(--a,0)*100%))}
 .w-night{opacity:var(--b,0)}
 .wipepin::after{content:"";position:absolute;top:calc(var(--hdr) + 6px);bottom:0;-webkit-mask-image:linear-gradient(#0000,#000 34px);mask-image:linear-gradient(#0000,#000 34px);width:2px;left:calc(100% - var(--edge,0)*100%);background:rgba(255,255,255,.85);opacity:var(--eo,0)}
 .wipesay{position:absolute;left:0;right:0;bottom:0;padding:130px var(--m) clamp(28px,5vh,52px);background:linear-gradient(0deg,rgba(6,20,24,.82),rgba(6,20,24,.66) 46%,rgba(6,20,24,0));color:#fff;display:grid;gap:14px}
+@media (min-aspect-ratio:19/20){.wipesay{padding-top:190px;background:radial-gradient(112% 100% at 0 100%,rgba(6,20,24,.9),rgba(6,20,24,.74) 34%,rgba(6,20,24,.4) 58%,rgba(6,20,24,.12) 76%,rgba(6,20,24,0) 90%)}} /* only the corner behind the words is dark: the plot beside them stays bright */
+@media (max-height:480px){.plotline .pt{display:none}}
 .wipesay h2{display:grid}.wipesay h2 span{transition:opacity .35s ease}
 .wipe .h-home{opacity:.6}.wipe.home .h-home{opacity:1}.wipe.home .h-plot{opacity:.74} /* the line of the other picture steps back, but it stays easy to read */
 .wipesay .note{color:#DCE6E4}
@@ -462,7 +477,7 @@
 @supports (interpolate-size:allow-keywords){.faq2{interpolate-size:allow-keywords}.faq2 details::details-content{block-size:0;overflow:clip;transition:block-size .3s var(--out),content-visibility .3s allow-discrete}.faq2 details[open]::details-content{block-size:auto}}
 
 /* ---------------------------------------------------------------- night, and the form */
-.a-night{color:#fff}
+.a-night{color:#fff;position:relative}.a-night::before{content:"";position:absolute;inset:auto 0 0;height:clamp(80px,18vh,190px);background:linear-gradient(0deg,var(--abyss),rgba(6,37,42,.72) 30%,rgba(6,37,42,.3) 64%,rgba(6,37,42,0));pointer-events:none}.nightgrid{position:relative} /* the lit streets go softly into the dark of the footer */
 .nightgrid{min-height:100vh;min-height:100svh;padding-top:calc(var(--hdr) + 32px);padding-bottom:clamp(32px,6vh,72px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);grid-template-areas:"say form" "ways form";grid-template-rows:auto 1fr;column-gap:clamp(36px,6vw,120px);row-gap:28px;align-content:center}
 .nightsay{grid-area:say;display:grid;gap:18px;align-content:start}.nightsay .lead{max-width:34ch;color:#E3ECEA}
 .nightways{grid-area:ways}
@@ -520,7 +535,7 @@
 &.mapmode .hm main,&.mapmode .hm .ft,&.mapmode .hm .hdr{pointer-events:none}&.mapmode .hm main *{pointer-events:none!important}
 &.mapmode .cbar{display:none!important}
 .xmaplayer{position:fixed;inset:0;z-index:50;overflow:hidden;pointer-events:none;color:var(--abyss)}
-.xmaplayer.in{pointer-events:auto}
+.xmaplayer.in{pointer-events:auto}.hm .xmaplayer:focus{outline:none}
 .xmaplayer.fade .planmap{animation:a-in .34s ease}
 .xmaplayer.fadeout{opacity:0;transition:opacity .24s ease}
 .planmap{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -610,9 +625,10 @@
 @media (max-width:1180px) and (min-width:761px){.lt{padding:8px 11px 7px;gap:3px;font-size:15px}.lt b{font-size:25px}}
 @media (max-width:760px),(max-width:1020px) and (min-height:821px){.p-size .two.flip{display:flex;flex-direction:column;align-items:stretch;gap:0}.p-size .say2{display:contents}.p-size .szbox{order:1;margin-top:22px}.p-size .say2 > :not(h2){order:2;margin-top:20px}} /* the picture stands directly under its title */
 @media (min-width:761px) and (max-width:1020px) and (max-height:820px){.p-size .two.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:center}.p-size .two.flip .say2{order:2}} /* a low, wide window: side by side, or the picture is taller than the window */
-@media (max-width:1020px){.p-enc{padding-top:64px}.bothpic{height:var(--h)}.encrow,.encthink{grid-template-columns:minmax(0,1fr)}.encsay{order:1}.datesgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1020px){.p-enc .encsub{display:block;padding:14px var(--m) 0;color:#fff;font-size:clamp(17px,2.1vw,20px);line-height:1.45;max-width:36em;text-wrap:pretty}.encsay .wide{display:none}.p-enc{padding-top:64px}.bothpic{height:var(--h)}.encrow,.encthink{grid-template-columns:minmax(0,1fr)}.encsay{order:1}.datesgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1020px) and (min-width:761px){.p-enc{padding-top:76px}.two,.two.flip{grid-template-columns:1fr;gap:40px}.two.flip .say2{order:0}.stick{position:static}.col,.pcol{width:min(480px,54vw)}.stage .shade::after,.stage .shade b{background:linear-gradient(90deg,rgba(6,37,42,0.95) 36%,rgba(6,37,42,0.923) 40.8%,rgba(6,37,42,0.851) 45.6%,rgba(6,37,42,0.745) 50.4%,rgba(6,37,42,0.616) 55.2%,rgba(6,37,42,0.475) 60%,rgba(6,37,42,0.334) 64.8%,rgba(6,37,42,0.205) 69.6%,rgba(6,37,42,0.099) 74.4%,rgba(6,37,42,0.027) 79.2%,rgba(6,37,42,0) 84%)}}
-@media (max-width:900px) and (min-width:761px){.hdnav a:nth-child(2){display:none}.nightgrid{grid-template-columns:1fr;grid-template-areas:"say" "form" "ways"}}
+@media (max-width:900px) and (min-width:761px){.hdnav a:nth-child(2){display:none}.nightgrid{grid-template-columns:1fr;grid-template-areas:"say" "form" "ways";padding-bottom:0}}
+@media (max-width:900px){.hm .formcard{position:relative;z-index:1}.nightways{position:relative;margin:26px calc(-1*var(--m)) 0;padding:4px var(--m) 6px;background:var(--abyss)}.nightways::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:150px;background:linear-gradient(0deg,var(--abyss),rgba(6,37,42,.86) 26%,rgba(6,37,42,.5) 58%,rgba(6,37,42,0))}} /* one column: the lit streets end behind the form, the phone numbers stand on calm ground */
 @media (min-width:761px) and (max-width:1020px) and (max-aspect-ratio:19/20){.filmsay{grid-template-columns:minmax(0,1fr);gap:26px}.filmbar ol,.hm .filmbar li{flex:1}.hm .filmbar li button{width:100%}} /* an upright tablet: the film words over the whole width, its parts below them */
 
 /* ---------------------------------------------------------------- phones: their own layout, the picture above and the text below */
@@ -656,10 +672,10 @@
   .hm .tabs3 button{min-height:46px;font-size:17px}
   /* the price card is short, so the whole block and its name stand over it: the number on the left, what it means beside it */
   .pan{grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:0 16px}.pan > *{grid-column:1/-1}.pan .fig{display:contents}
-  .fig b{grid-area:1/1/3/2;align-self:center;font-size:min(20vw,84px)}.fig span{grid-area:1/2;align-self:end;font-size:17px}.fig small{font-size:15px}.pan .plus{grid-area:2/2;align-self:start;font-size:15px;line-height:1.35}
-  .pan .outl{margin-top:12px}.outl th{width:132px;font-size:16px;padding:0 10px 0 0}.outl td{height:31px}.outl tr:last-child td{height:40px}.outl i{top:5px;bottom:5px;width:calc((100% - 108px)*var(--v))}.outl tr:last-child i{top:9px;bottom:9px}.outl b{font-size:18px;left:calc((100% - 108px)*var(--v) + 8px)}.outl em{left:calc((100% - 108px)*var(--v) + 56px);font-size:15px}
+  .fig b{grid-area:1/1;align-self:center;font-size:min(20vw,84px)}.fig span{grid-area:1/2;align-self:center;font-size:17px}.fig small{font-size:15px;line-height:1.3;margin-top:1px}.pan .plus{grid-area:2/1/3/-1;font-size:15px;line-height:1.35;margin-top:9px}
+  .pan .outl{margin-top:14px}.outl th{width:132px;font-size:16px;padding:0 10px 0 0}.outl td{height:31px}.outl tr:last-child td{height:40px}.outl i{top:5px;bottom:5px;width:calc((100% - 108px)*var(--v))}.outl tr:last-child i{top:9px;bottom:9px}.outl b{font-size:18px;left:calc((100% - 108px)*var(--v) + 8px)}.outl em{left:calc((100% - 108px)*var(--v) + 56px);font-size:15px}
   .outl th small{font-size:15px;display:inline}
-  .pan :is(.say,.poss,.view){font-size:16px;line-height:1.35}.pan .view{margin-top:7px}.pan .poss{margin-top:5px}.pan .say{margin-top:3px}.pan :is(.say,.poss) span{display:none}.pan .row{grid-row:7;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
+  .pan :is(.say,.poss,.view){font-size:16px;line-height:1.35}.pan .view{margin-top:11px}.pan .poss{margin-top:5px}.pan .say{margin-top:3px}.pan :is(.say,.poss) span{display:none}.pan .row{grid-row:7;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
   .lowpan .pan .say,.lowpan .pcol .note{display:none}.lowest .pcol h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lowest .pcol{padding-top:3px;gap:7px}.hm.lowest .tabs3 button{min-height:44px}.lowest .pan .outl{margin-top:8px}.lowest .outl td{height:29px}.lowest .outl tr:last-child td{height:38px}.lowest .pan .view{margin-top:4px}.lowest .pan .poss{margin-top:3px}.lowest .pan .row{margin-top:10px} /* the window of a real phone is low (about 660): the land needs the room more than a second title */
   .pan .row .rose{display:none}.pan .row{gap:9px;flex-wrap:nowrap}.pan .row .btn{flex:1;padding:0 8px;min-height:48px;font-size:16px}.pan .airp{gap:8px}@media (max-width:379px){.pan .airp svg{display:none}}
   .pcol .note{font-size:15px;line-height:1.4}
@@ -675,10 +691,11 @@
   .lt{left:var(--px);top:var(--py);transform:translateX(-50%);padding:9px 12px 8px;gap:4px}.lt.e{transform:translate(-50%,-100%)}.lt b{font-size:28px}.lt.km{padding:4px 7px 3px;font-size:15px;transform:translate(calc(-100% - 9px),-50%)}.lt:is(.o,.e){box-shadow:0 0 0 1px rgba(169,196,196,.36)}
   .ec-w{display:none}.ec-p{display:block}.szbox{margin-inline:calc(-1*var(--m))}.szpic{border-radius:0}.szbox{container-type:inline-size}
   .sizes th,.sizes td{font-size:17px}
-  .who4{display:block;margin-top:22px}.who4 li{display:block;padding:15px 0 17px}.who4 .wh{font-size:clamp(23px,6.6vw,28px)}.who4 .wh b{display:inline}.who4 .wd{margin-top:6px}.who4 .wl{gap:2px;margin-top:7px}.who4 .wl > span{display:flex;align-items:baseline;gap:9px}.who4 .wl .link{font-size:17px;flex:none}.who4 small{margin:0}.hm .plain{margin-top:0}
+  .whohead{display:block}.hm .plain{font-size:17px;padding:0;margin-top:14px}.gatepic{margin-top:20px}.gatepic > div{height:66.6vw}.gatepic img{object-position:50% 50%}.gatepic figcaption{font-size:15px}
+  .who4{display:block;margin-top:20px}.who4 li{display:block;padding:15px 0 17px}.who4 .wh{font-size:clamp(23px,6.6vw,28px)}.who4 .wh b{display:inline}.who4 .wd{margin-top:6px}.who4 .wl{gap:2px;margin-top:7px}.who4 .wl > span{display:flex;align-items:baseline;gap:9px}.who4 .wl .link{font-size:17px;flex:none}.who4 small{margin:0}
   .wipe{height:260vh;height:260svh}
   .wipesay{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
-  .hm .wipesay h2{font-size:clamp(27px,8.7vw,38px)}.wipepin img{object-position:50% 100%} /* two lines, and the whole home over them, also on a low phone */
+  .hm .wipesay h2{font-size:clamp(27px,8.7vw,38px)} /* two lines, and the whole home over them, also on a low phone */
   .datesgrid{gap:40px;margin-top:30px}.datesgrid .tl{--tg:30px;--aw:138px;margin-top:0}@media (max-width:350px){.datesgrid .tl{--aw:100px}}.work{order:0;gap:10px;grid-template-rows:none}.work .ph{height:44vw}.work .ph-work{height:56vw}
 /* pages-steps-small> */
   .st5 > li{grid-template-columns:minmax(0,1fr) 158px;grid-template-rows:auto 1fr auto;padding:16px 0 24px}.st5 > li::before{font-size:46px;grid-area:1 / 1;align-self:end}.st5 > li::after{width:40px}
@@ -698,6 +715,7 @@
   .nightsay{padding-bottom:4px;position:relative;z-index:0}
   .nightsay::before{content:"";position:absolute;z-index:-1;inset:-120px calc(-1*var(--m)) -260px;pointer-events:none;background:linear-gradient(180deg,rgba(6,37,42,0),rgba(6,37,42,.14) 40px,rgba(6,37,42,.46) 88px,rgba(6,37,42,.7) 132px,rgba(6,37,42,.8) 190px,rgba(6,37,42,.8) calc(100% - 240px),rgba(6,37,42,.34) calc(100% - 100px),rgba(6,37,42,0))} /* the lit streets lie behind these words: the shade goes with them and ends behind the form */
   .hm .formcard{position:relative;z-index:1;margin:0 -8px;padding:22px 18px 24px}
+  .nightgrid{padding-bottom:0}
   .ways{width:100%;justify-items:stretch}.ways li{justify-content:space-between;column-gap:10px}.ways .num{font-size:clamp(17px,5.3vw,22px);gap:9px}.ways .wab{padding:0 12px 0 10px}@media (max-width:345px){.ways .wab{padding:0 11px}.ways .wab span{display:none}}.ways > p{display:grid;gap:0}.ways > p :is(a,span){min-height:40px}.ways > p a{min-height:44px;justify-self:start}
   .ftfine{grid-template-columns:1fr}
   .ft{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
