@@ -448,7 +448,8 @@ function film() {
   const btn = H.root.querySelector('[data-film="toggle"]'), show = () => { btn.classList.toggle("paused", v.paused); btn.setAttribute("aria-label", v.paused ? "Play the film" : "Pause the film"); };
   on("play", show); on("pause", show); on("playing", bar); H.film.want = !saver() && !reduce(); show();
 }
-function filmLoad() { const v = H.video, p = H.m.phone; if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = `site/film-${p ? "p1080" : saver() ? "w720" : "w1080"}.mp4${FV}`; v.preload = "auto"; v.load(); }
+const filmTall = () => H.m.phone && H.m.vw / H.m.boxH < 1.5; // phones get the tall film. On a very low window the place for it is flat: there the wide film shows more
+function filmLoad() { const v = H.video, p = filmTall(); if (v.dataset.src) return; v.dataset.src = p ? "p" : "w"; v.src = `site/film-${p ? "p1080" : saver() || H.m.phone ? "w720" : "w1080"}.mp4${FV}`; v.preload = "auto"; v.load(); }
 const CH_W = [0, 4.4, 12.3], CH_P = [0, 3.57, 8.03]; // where the three parts start: the wide film, and the tall cut for phones
 const ch = () => (H.video.dataset.src === "p" ? CH_P : CH_W);
 function bar() { // the three lines under the film show the position in it
@@ -460,7 +461,7 @@ function bar() { // the three lines under the film show the position in it
 }
 function filmTick(y, k) {
   const m = H.m, F = H.film, c = H.filmsec.classList, v = H.video;
-  if (!v.poster && document.readyState === "complete" && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${m.phone ? "p" : "w"}.webp${FV}`; // the first picture of the film that this screen gets
+  if (!v.poster && document.readyState === "complete" && y > m.f0 - 1.9 * m.sv) v.poster = `site/film-${filmTall() ? "p" : "w"}.webp${FV}`; // the first picture of the film that this screen gets
   if (H.film.want && y > m.f0 - 1.3 * m.sv && y < m.filmEnd) filmLoad();
   if (k !== F.k || F.g !== H.gate) {
     F.k = k; F.g = H.gate;

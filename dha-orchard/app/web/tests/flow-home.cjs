@@ -53,6 +53,7 @@ const NET = require('../public/land/land.json').net.length;
     ok(inView(await box(p, '.plotcard .rose')), 'a plot card stands whole on the screen'); await p.tap('.xmapback'); await p.waitForFunction(() => !document.querySelector('.xmaplayer'), null, { timeout: 8000 }); ok(true, 'the back button closes the plan');
     await done(p, 'phone');
   }
+  const innerH = (h) => 1.5 * h;
   if (part === 'sizes' || part === 'all') { const list = [[320, 568, 1], [360, 560, 1], [360, 640, 1], [375, 553, 1], [390, 664, 1], [375, 667, 1], [430, 932, 1], [667, 375, 1], [780, 360, 1], [844, 390, 1], [932, 430, 1], [768, 1024, 1], [820, 1180, 1], [1024, 1366, 1], [900, 1000, 0], [1024, 768, 1], [1180, 820, 1], [1366, 1024, 1], [1280, 720, 0], [1366, 768, 0], [1920, 1080, 0], [2560, 1300, 0]].filter((q) => !process.env.SIZES || process.env.SIZES.split(',').includes(q[0] + 'x' + q[1])); await Promise.all([0, 1, 2, 3].map(async () => { for (let q; (q = list.shift());) { const [w, h, m] = q; // four at the same time
     const p = await open(w, h, m ? phone : {});
     // the headline stands in the sky: which part of its letters is behind the hills? (the strip of hills has a clear sky)
@@ -96,6 +97,8 @@ const NET = require('../public/land/land.json').net.length;
       const L = [...document.querySelectorAll('.bothpic svg')].filter((e) => getComputedStyle(e).display !== 'none'), im = document.querySelector('.bothpic img'); if (L.length !== 1 || Math.abs(L[0].viewBox.baseVal.height / 1000 - im.naturalHeight / im.naturalWidth) > 0.002) bad.push('the lines belong to another picture');
       return { wide, screens: +(H / innerHeight).toFixed(1), small: [...small], bad };
     }, w);
+    const calm = await p.evaluate(async () => { const P = document.querySelector('.a-prices'), hs = new Set(); let film = 1e9; scrollTo({ top: scrollY + P.getBoundingClientRect().top + 40, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 700)); for (let i = 0; i < 24; i++) { await new Promise((r) => requestAnimationFrame(r)); hs.add(document.documentElement.scrollHeight); film = Math.min(film, document.querySelector('.film').offsetHeight); } return { heights: [...hs], film }; });
+    ok(calm.heights.length === 1 && calm.film > innerH(h), `${w}x${h}: the page stands still at the prices, and the film has its place`, JSON.stringify(calm)); // once a rule for the short words of low phones also hid the film
     ok(!r.bad.length, `${w}x${h}: both prices stand free on the land, the headline beside the chart`, r.bad.join(', ')); ok(r.wide <= 0, `${w}x${h}: no sideways scroll`, `${r.screens} screens`); if (m) ok(!r.small.length, `${w}x${h}: nothing to tap is too low`, r.small.join(', ')); await done(p, `${w}x${h}`);
   } })); }
   if (part === 'plan' || part === 'all') { // "Find a plot": every way to a plot, and out again
