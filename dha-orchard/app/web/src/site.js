@@ -5,7 +5,7 @@ import { S, G, esc, hooks, toast } from "./core.js";
 import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
-import { makePlan, miniHTML, WAY } from "./plan.js";
+import { makePlan, miniHTML, WAY, WAY2 } from "./plan.js";
 import { head, foot, waHref } from "./home-view.js";
 import SQUARE from "./block-views.json";
 import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
@@ -97,7 +97,7 @@ function stand() { // the flight is over: the plan stands still and answers. The
   p.land().then(() => { if (P !== p || l.dataset.closing) return; l.classList.add("solid"); document.body.classList.add("mapopen"); stageAsleep(true); });
 }
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
-let flying = false, next = null;
+let flying = false, next = null, again = null, part = [0.36, 0.66];                              // part: in this part of the flight the plan comes over the land
 const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.choose(b); P.go(P.blockView(b, at)); };
 async function goPlot(id) { // from the place where the visitor is to a plot
   if (flying) { next = () => goPlot(id); P.pick(id); P.aim(id); return; }
@@ -123,7 +123,7 @@ const byLink = () => document.documentElement.classList.contains("toplan"), unco
 const pictured = (b, [w, h]) => { const q = SQUARE[b], k = Math.max(w, h) / q[2]; return [q[0] + (q[2] - w / k) / 2, q[1] + (q[2] - h / k) / 2, w / k, h / k]; };
 // block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot
 export async function openMap(b, pt, plot) {
-  if (S.mapOpen) return;
+  if (S.mapOpen) { const l = layerOf(); if (l && l.dataset.closing) again = [b, pt, plot]; return; }   // a tap while the camera is on its way back: it counts, right after
   if (!G.geo) { // still loading: it opens as soon as it is there
     if (S.bootErr) return toast(S.bootErr, "err");
     waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); return toast("The plan is loading. It opens in a moment.");
@@ -143,8 +143,8 @@ export async function openMap(b, pt, plot) {
     P.set(first, calm() ? "" : "bare"); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
     layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
   } else if (canFly()) {
-    P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead(WAY.map((f) => landSheet(f, view, win))); await frame();
-    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(0.36, 0.66, f)); if (f > 0.94) come(); } }, plot ? 1750 : 1500, own);
+    const via = own && P.over(own, view); part = via ? [0.22, 0.42] : [0.36, 0.66]; P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead((via ? WAY2 : WAY).map((f) => landSheet(f, view, win, via))); await frame();   // via: first over the whole block, then down
+    if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(...part, f)); if (f > (via ? 0.975 : 0.94)) come(); } }, via ? (plot ? 2200 : 1900) : plot ? 1750 : 1500, own, via);
     if (my !== turn) return;
   } else { // without the live land the plan comes in over the page, a little wider, and settles
     const k = calm() ? 1 : plot ? 2.1 : 1.14, c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; P.set([c[0] - (view[2] * k) / 2, c[1] - (view[3] * k) / 2, view[2] * k, view[3] * k]); layer.classList.add("fade"); P.land();
@@ -165,14 +165,15 @@ export function findPlot(b, n) {
 function put() { uncover(); const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
 export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
-  turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
+  const [a, z] = flying ? part : [0.4, 0.8]; turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
   layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
   document.body.classList.remove("mapopen"); from[1] = homePlace(from[1]); hold(); stageAsleep(false);
-  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(0.4, 0.8, f)); if (f < 0.1) document.body.classList.add("mapback"); /* the words come when the land is nearly still, never over a moving picture */ }, 1200); }
+  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(a, z, f)); if (f < 0.1) document.body.classList.add("mapback"); /* the words come when the land is nearly still, never over a moving picture */ }, 1200); }
   else { layer.classList.add("fadeout"); await wait(240); }
   put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   if (before && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
+  if (again) { const q = again; again = null; openMap(...q); }
 }
 // a link in the plan ("Book a call about this plot") leaves it at once
 export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); return step; }

@@ -60,7 +60,8 @@ vec3 toLight(vec3 c) { c = clamp(c, .003, .985); return pow(c / (1. - c), vec3(.
 vec3 toShow(vec3 l) { return 1. / (1. + pow(max(l, 1e-4), vec3(-1.2121))); }
 float sunlit(vec3 l) { return clamp(1. - .7 * l.b / max(l.r, 1e-3), 0., 1.); }
 
-uniform vec4 uMist;                                                               // on the way to the plan: colour of land that has no picture yet, and how far the flight is
+uniform vec4 uMist;                                                               // on the way to the plan: colour of land that has no picture yet, and how much of the light of the plan is there
+#define PLANLIGHT smoothstep(.08, .46, uMist.a)
 struct Look { vec2 uv; float in_; float w; };                                     // where a point lies in a still
 Look find(mat4 M, vec4 p, float hold) {
   vec4 c = M * p; float w = max(c.w, 1e-3); vec2 n = c.xy / w, e = 1. - abs(n);
@@ -77,7 +78,7 @@ vec4 miss(sampler2D V, Look k, float part, float on) {
 // the corrections of both stills: at the edge of a still only its own counts, so no line shows between them; far from both they fade
 vec3 meet(vec4 a, vec4 b, float s, float fade) { return mix(a.rgb, b.rgb, (a.a + .01 * s) / (a.a + b.a + .01)) * exp(-fade * min(a.a, b.a)); }
 // a day colour in the evening, where the night still shows nothing (or is not loaded yet, on: how far it is): dark and blue, and a part of the soft colour of the night still
-vec3 dim(vec3 c, sampler2D T, vec2 uv, float on) { return mix(c * vec3(.24, .27, .38), textureLod(T, clamp(uv, .01, .99), 3.).rgb, on); }
+vec3 dim(vec3 c, sampler2D T, vec2 uv, float on) { return mix(c * mix(vec3(.24, .27, .38), vec3(1.), PLANLIGHT), textureLod(T, clamp(uv, .01, .99), 3.).rgb, on); } // a flight from the night to the plan: the day comes
 // smallest number of picture dots for one dot of the screen, in any direction: under 1 the picture looks soft
 float sharpness(vec2 x, vec2 y) { float q = .5 * (dot(x, x) + dot(y, y)), d = abs(x.x * y.y - x.y * y.x); return d / sqrt(q + sqrt(max(q * q - d * d, 0.)) + 1e-9); }
 // the moment when the second still takes over: earlier where it is the sharper one. x: fine detail, changes fast, so that trees do not
@@ -252,20 +253,26 @@ void main() {
     lost *= 1. - min(1., 8. * (wa + wb));                                         // a small place behind a house or a hill: the soft colour of the still fits, not the mist
     if (no * (wa + wb) > .001) e = mix(e, (textureLod(tA, ka.uv, 2.5).rgb * wa + textureLod(tB, kb.uv, 2.5).rgb * wb) / (wa + wb), no * min(1., 8. * (wa + wb)) * (1. - smoothstep(10., 14., D)));
     if (dark) e = dim(e, tA, ka.uv, uMix.y);                                      // beside the night still: its own soft colours
-    if (uLife.x > 0.) e *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z);  // the visitor leaves the first picture in the night: no bright holes
+    if (uLife.x > 0.) e *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT));  // the visitor leaves the first picture in the night: no bright holes
     c += e * r;
   }
   if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);
-  if (uFocus.x > 0.) {                                                            // the block in focus stays, the rest steps back; far away the air hides it
+  float all = PLANLIGHT;                                                          // on the way to the plan the evening light becomes the light of the plan, before its pictures come. The numbers: both pictures of the same land, measured
+  if (all > 0.) c = mix(c, c * mat3(.92, -.075, -.014, -.102, 1.032, -.025, .025, .028, 1.08) + vec3(.111, .091, -.031), all);
+  if (uFocus.x > 0.) {                                                            // the block in focus stays, the rest steps back; far away the air hides it. On the way to the plan: the shade of the plan (src/plan.js, "glass")
     vec2 p = (vP.xz - uPlan.xy) * uPlan.zw; float m = 0.;
     if (min(p.x, p.y) > 0. && max(p.x, p.y) < 1.) { p.y = clamp(p.y, .002, .998) / 3.; m = dot(textureLod(tMask, p, 0.).rgb, uF0) + dot(textureLod(tMask, p + vec2(0., 1. / 3.), 0.).rgb, uF1) + dot(textureLod(tMask, p + vec2(0., 2. / 3.), 0.).rgb, uF2); }
-    float back = max(uFocus.x - m, 0.) * exp(-.22 * vS.x); c = mix(c, vec3(dot(c, GREY)), .45 * back) * (1. - uFocus.y * back);
+    float rest = max(uFocus.x - m, 0.), back = rest * exp(-.22 * vS.x); c = mix(mix(c, vec3(dot(c, GREY)), .45 * back) * (1. - uFocus.y * back), mix(c, vec3(.0235, .098, .1137), .46 * rest), all);
   }
   if (uMist.a > 0.) {                                                             // on the way to the plan: the land around the scheme gets darker and greyer, like in the pictures of the plan (tools/blender/plan_land.py)
-    float all = smoothstep(.08, .46, uMist.a); vec3 air = uMix.w > 0. ? uMist.rgb : mix(min(toShow(vAir), uMist.rgb + .3), uMist.rgb, all);
+    vec3 air = uMix.w > 0. ? uMist.rgb : mix(min(toShow(vAir), uMist.rgb + .3), uMist.rgb, all);
+    if (uHave.y > 0. && lost > 0.) {                                              // kilometres away, beyond the last ground picture: the soft colour of its edge in the same haze, so no light corner shows
+      vec3 w = toLight(textureLod(tNear, clamp((bp - uRn.xy) * uRn.zw, .06, .94), 5.5).rgb);
+      w = toShow(vAir + (w * uGain - vAir) * exp(-BETA * vS.x)) * mix(vec3(1.), vec3(.24, .27, .38), max(min(uMix.w, 1.), uLife.x * uLamp.z) * (1. - all)); air = mix(air, mix(w, (w * .62 + dot(w, GREY) * .38) * vec3(.71, .71, .735), all), uHave.y);
+    }
     float bare = (1. - uHave.x * smoothstep(.5, .33, pow(dot(e1 * e1, e1), .3333))) * (1. - uHave.y * smoothstep(.5, .38, pow(dot(e2 * e2, e2), .3333)));   // no ground picture here (yet): a round edge, not the corner of a picture
     lost = bare * mix(1. - max(ka.in_ * uMix.y * middle(ka.uv), kb.in_ * uMix.z * middle(kb.uv)), lost, uHave.y);   // a visitor who is faster than the pictures: the plain colour begins inside the still, so its edge does not show
-    c = mix(mix(c, (c * .72 + dot(c, GREY) * .28) * vec3(.64, .66, .70), all * smoothstep(-.3, .6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.)))), air, lost * smoothstep(0., mix(.2, .03, uHave.y), uMist.a));
+    c = mix(mix(c, (c * .62 + dot(c, GREY) * .38) * vec3(.71, .71, .735), all * smoothstep(-.3, .6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.)))), air, lost * smoothstep(0., mix(.2, .03, uHave.y), uMist.a));
   }
   o = vec4(c, 1.);
 #ifdef SHOW
@@ -309,7 +316,7 @@ void main() {
     if (uSky.z > 0.) g = mix(g, textureLod(tSky, vec2(atan(d.z, d.x) / 6.2831853 + .5, clamp(1. - (e - uSky.x) / uSky.y, .002, .998)), 0.).rgb, uSky.z);
     g = clamp(g + meet(miss(vA, ka, 1., on.x), miss(vB, kb, 1., dusk ? 0. : on.y), smoothstep(.1, .9, uMix.x), 1.5), 0., 1.);
     if (dark) g = dim(g, tA, ka.uv, uMix.y);
-    if (uLife.x > 0.) g *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z);
+    if (uLife.x > 0.) g *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT));
     c += g * r;
   }
   if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);

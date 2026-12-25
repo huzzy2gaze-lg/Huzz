@@ -111,7 +111,7 @@ function measure() {
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c1 = at(H.cols[0]), c2 = stack ? at(H.cols[1])[0] - gap : c1[0] + c1[1], hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
-    vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
+    vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, bar: H.bar.offsetHeight || (H.m && H.m.bar) || (phone ? 67 : 0), h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
     w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
     // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
@@ -668,14 +668,14 @@ let flight = null; // while the camera flies, each drawn frame tells the plan wh
 const onStage = (v, win) => [v[0], v[1], (v[2] * H.m.sw) / win[0], (v[3] * H.m.sh) / win[1]];
 export const canFly = () => !!(H && L && H.live && !H.s.covered && !reduce());
 export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // the place of the plan under a tap on the land
-export const landSheet = (f, view, win) => L.sheet(f, view && onStage(view, win));                 // where the plan lies on the screen: now, or later in a flight to this view
-export async function flyIn(view, win, onFrame, ms, block) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
+export const landSheet = (f, view, win, via) => L.sheet(f, view && onStage(view, win), via && onStage(via, win));   // where the plan lies on the screen: now, or later in a flight to this view (via: over the whole block)
+export async function flyIn(view, win, onFrame, ms, block, via) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms, via && onStage(via, win)); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
 // the page comes back from the plan. On a phone the words can hide most of the land (the keyboard moved the page): then the page
 // goes so far down that the land is open above the words and the search still stands on the screen
 export function homePlace(y) {
   const m = H && H.m; if (!m || !m.phone || y < m.c2 || y > m.p0 - m.sv) return y;
-  return Math.round(clamp(H.root.querySelector("#homeFind").getBoundingClientRect().bottom + scrollY - (m.sv - H.bar.offsetHeight - 14), m.c2, y));
+  return Math.round(clamp(H.root.querySelector("#homeFind").getBoundingClientRect().bottom + scrollY - (m.sv - m.bar - 14), m.c2, y));   // m.bar: the bar itself has no height while the plan is open
 }
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
   if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));

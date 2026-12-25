@@ -44,7 +44,7 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky }) { /
   const job = (list) => { const next = () => want && !tired && !dead && list.find((n) => !pics[n]); return next() ? () => { const k = next(); return k ? load(k) : Promise.resolve(); } : null; };
   return {
     first: () => job(["lit", "dim"]), rest: () => (have("lit", "dim") ? job(["low", "dusk", "late"]) : null),                     // the next picture to load, or nothing
-    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get pale() { return pale.x; }, get time() { return t; },
+    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get pale() { return pale.x; }, get time() { return t; }, get dark() { return on.x * lightAt(t).dark; },
     want(v) { if (want !== v) { want = v; this.poke(); wake(); } },
     poke() { spent = 0; if (!speed.goal) speed.to(1, 900); },                      // the visitor is still here
     turn() { // the button: from day to night, or back

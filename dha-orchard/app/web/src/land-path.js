@@ -47,6 +47,17 @@ export function rise(a, b, f, t = f) {
   const dist = geo(a.dist, b.dist, f), ty = geo(a.ty, b.ty, f), A = a.dist * a.ty, B = b.dist * b.ty, p = B < A ? 1 - ((1 - f) * dist * ty) / A : (f * dist * ty) / B;
   return { look: lerp3(a.look, b.look, p), az: a.az + turn(a.az, b.az) * smooth(0, 0.54, t), el: lerp(a.el, b.el, smooth(0, 0.48, t)), dist, ty };
 }
+// the way to a plot, in two movements: first the camera turns, tilts down and comes over the whole block (v). There it is slow for a moment, so the eye
+// sees where in the block the plot lies. Then it goes straight down to the plot (b). t: the part of the time. L: the logarithm of the size of the view
+export const MID = 0.42;                                                              // at this part of the time the camera is over the block
+const SLOW = 0.9, view = (c) => log(c.dist * c.ty);                                   // SLOW: so fast does the picture still grow there
+export function visit(a, v, b, t) {
+  if (t <= 0) return a; if (t >= 1) return b;
+  const A = view(a), M = min(A, view(v)), Z = view(b), s = min(SLOW, (2 * (A - M)) / MID), n = 1 - MID, ty = geo(a.ty, b.ty, smooth(0, MID + 0.1, t)); let L, look;
+  if (t < MID) { const q = t / MID, q2 = q * q, q3 = q2 * q; L = A * (2 * q3 - 3 * q2 + 1) + M * (3 * q2 - 2 * q3) - s * MID * (q3 - q2); look = lerp3(v.look, a.look, (1 - smooth(0, 0.7, q)) * exp(L - A)); }  // the block comes to the middle before the turn ends: so it stays on the screen, on phones too
+  else { const q = (t - MID) / n; L = M + (Z - M) * bezier(0.42, M > Z ? min(1, (0.42 * s * n) / (M - Z)) : 0, 0.3, 1)(q); look = lerp3(b.look, v.look, (1 - smooth(0, 0.7, q)) * exp(L - M)); }
+  return { look, az: a.az + turn(a.az, b.az) * smooth(0, MID + 0.05, t), el: lerp(a.el, b.el, smooth(0, MID, t)), dist: exp(L) / ty, ty };
+}
 
 // position and axes: f forward, r right, u up
 export function eye(c) {

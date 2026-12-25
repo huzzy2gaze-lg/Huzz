@@ -50,10 +50,14 @@ function seen(m, w, h) { // the part of the plan that a window shows through the
   const x0 = min(...x), y0 = min(...y); return [x0, y0, max(...x) - x0, max(...y) - y0];
 }
 const underWay = (m, w, h) => { const v = seen(m, w, h); if (!v) return null; const q = tilesOf(min(1, levelOf(sqrt((w * h) / (v[2] * v[3])))), v); return q.length > 26 ? null : q; };   // the land that a moving camera sees, not sharper than it needs to be. null: too much land
-export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76];                               // at these moments of a flight the land under the camera must be there
+export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76], WAY2 = [0.25, 0.3, 0.36, 0.42, 0.5, 0.6, 0.7, 0.8, 0.88];   // at these moments of a flight the land under the camera must be there. WAY2: a flight that stops for a moment over the whole block
+const boxes = {}, boxOf = (b) => (boxes[b] = boxes[b] || RIMS[b].reduce((q, f) => { for (let i = 0; i < f.length; i += 2) q = [min(q[0], f[i]), min(q[1], f[i + 1]), max(q[2], f[i]), max(q[3], f[i + 1])]; return q; }, [1e9, 1e9, -1e9, -1e9]));
+function wholeBlock(b, w, h, top, goal) { // on the way to a plot: the whole block in the free part of the window under the bar (top). null: the goal shows nearly as much
+  const [x0, y0, x1, y1] = boxOf(b), k = min(w / ((x1 - x0) * 1.1), (h - top) / ((y1 - y0) * 1.1)); return w / k > goal[2] * 1.5 ? [(x0 + x1) / 2 - w / (2 * k), (y0 + y1) / 2 - (top + h) / (2 * k), w / k, h / k] : null;
+}
 export function planAhead(id, at) { // somebody types a plot number: its land is there before the camera arrives. at(f, view, window): the matrix of the camera at a later moment of the flight
   const p = G.geo && G.geo.plots[id]; if (!p || saver()) return; const k = innerWidth <= 760 ? 4.6 : 5.4, w = innerWidth / k, h = innerHeight / k;
-  const l = levelOf(k), v = [p.cx - w / 2, p.cy - h / 2, w, h], way = at ? WAY.flatMap((f) => underWay(at(f, v, [innerWidth, innerHeight]), innerWidth, innerHeight) || []) : [];
+  const l = levelOf(k), v = [p.cx - w / 2, p.cy - h / 2, w, h], via = wholeBlock(p.block, innerWidth, innerHeight, innerWidth <= 760 ? 62 : 74, v), way = at ? (via ? WAY2 : WAY).flatMap((f) => underWay(at(f, v, [innerWidth, innerHeight], via), innerWidth, innerHeight) || []) : [];
   for (const q of [...way, ...tilesOf(l, v), ...(l > 1 ? tilesOf(l - 1, grown(v, FAR)) : [])]) load(turf(q.id));
 }
 
@@ -198,6 +202,7 @@ export function makePlan(layer, o) {
     if (!at) { [cx, cy] = busiest(b, ex, ey); let best = 1e9, q = null; for (const p of G.geo.blocks[b].plots) { const d = (p.cx - cx) ** 2 + (p.cy - cy) ** 2; if (d < best) { best = d; q = p; } } if (q && best > (0.4 * min(ex, ey)) ** 2) [cx, cy] = [q.cx, q.cy]; }     // never an empty middle
     return around(cx, cy, k, t, f);
   }
+  const over = (b, goal) => wholeBlock(b, ww, wh, bars()[0], goal);
   // a plot: the plot, its street and its neighbours; the plot stands in the middle of the part above its card
   function plotView(id, card = 0) { const p = G.geo.plots[id], [t] = bars(), k = clamp((phone() ? 27 : 31) / fontOf(p) / 1.15, phone() ? 4 : 4.6, phone() ? 5.4 : 6.2); return around(p.cx, p.cy, k, t, phone() ? card : 0); }
   const shaped = (v) => { const k = min(ww / v[2], wh / v[3]), w = ww / k, h = wh / k; return [v[0] + v[2] / 2 - w / 2, v[1] + v[3] / 2 - h / 2, w, h]; };
@@ -226,7 +231,7 @@ export function makePlan(layer, o) {
   }
 
   const api = {
-    get view() { return view.slice(); }, get moving() { return !!ended; }, get chosen() { return chosen; }, whole, blockView, plotView, go, choose,
+    get view() { return view.slice(); }, get moving() { return !!ended; }, get chosen() { return chosen; }, whole, blockView, plotView, over, go, choose,
     set(v, how = "") { // the first view. how: "bare" = only the land and the outline of the block; "fly" = the camera of the live land brings it, and the outline is there on all the way
       view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && first) for (const n of first.soft.length ? first.soft : first.list) n.held = first.soft.length > 0; if (how === "fly" && chosen) sheet(grown(view, FAR), true); const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
     },
