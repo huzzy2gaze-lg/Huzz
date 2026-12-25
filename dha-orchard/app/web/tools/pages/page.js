@@ -11,7 +11,7 @@ if (map) {
 if ("IntersectionObserver" in window) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); e.target.classList.remove("wait"); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 });
-    for (const e of document.querySelectorAll(".st5 > li, .tl > li, .spot")) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
+    for (const e of document.querySelectorAll(".st5 > li, .st6 > li, .tl > li, .spot")) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
     const again = (ev) => {
       const a = ev.target.closest && ev.target.closest(".art"), li = a && a.closest("li");
       if (!li || li.classList.contains("wait") || li.getAnimations({ subtree: true }).some((n) => n.playState === "running")) return;

@@ -69,6 +69,9 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
   await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' })); await page.waitForTimeout(500); const bar = () => page.evaluate(() => getComputedStyle(document.querySelector('.cbar')).visibility); must((await bar()) === 'visible', 'the bar is there');
   await page.locator('.talk .row').scrollIntoViewIfNeeded(); await page.waitForTimeout(700); must((await bar()) === 'hidden', 'the bar goes away at "Talk to our team"');
 
+  // each block page gives the facts of its own block: the date of Block A is a fact of Block A only
+  for (const [l, big, no] of [['a', /July 2027/, /After/], ['b', /After Block A/, /2027/], ['c', /After Block A/, /2027/]]) { await page.at('/block-' + l); const f = await page.evaluate(() => [...document.querySelectorAll('.facts dd')].map((e) => e.textContent.replace(/\s+/g, ' ')).join(' | ')); must(big.test(f) && !no.test(f), 'Block ' + l.toUpperCase() + ': ' + f); }
+
   // from a block page to the form: the block is chosen. And to the plan
   await page.at('/block-b'); await page.click('.cbar .btn'); await page.waitForSelector('.formcard'); await page.waitForTimeout(1800);
   must(page.url().endsWith('/#book-b') && !(await page.evaluate(() => document.documentElement.classList.contains('app'))), 'the bar opens the form of the home page');
@@ -86,6 +89,6 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
 
   // less motion; no script
   const calm = await open(390, 844, { reducedMotion: 'reduce' }); await calm.at('/buying-guide'); must(!(await calm.locator('.wait, .play').count()), 'less motion: the last pictures stand'); await calm.done();
-  const plain = await open(390, 844, { javaScriptEnabled: false }); await plain.at('/block-a'); must((await plain.locator('.st5 .art').count()) === 6 && await plain.locator('.cbar .btn').isVisible(), 'without a script: the drawings and the bar are there'); await plain.done();
+  const plain = await open(390, 844, { javaScriptEnabled: false }); await plain.at('/block-a'); must((await plain.locator('.st6 .art').count()) === 6 && await plain.locator('.cbar .btn').isVisible(), 'without a script: the drawings and the bar are there'); await plain.done();
   await b.close(); must(!errs.length, 'no errors ' + errs.join(' ')); console.log('all ok');
 })().catch((e) => { console.log('FAILED', e.message); process.exit(1); });

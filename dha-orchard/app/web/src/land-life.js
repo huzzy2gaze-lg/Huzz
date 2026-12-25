@@ -16,11 +16,12 @@ const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 // what the light does at a moment t (0 to ROUND). At 0 and at ROUND it is the same.
 // down: the one number of the sunset. The sky, its clouds, the hills and the land in the shade all get dark with it, so that no part is in the night
 // while another is still in the day. Before it the last sun leaves the plain and climbs up the hills (line)
+// glow: gold and rose over the hills, between the last sun and the blue hour, and a little of it before the new day
 export function lightAt(t) {
   const low = smooth(EVENING, 21, t) * (1 - smooth(50, 51, t)), down = smooth(22, 29, t), back = smooth(57.5, 64, t), dark = down * (1 - back), sun = 1 - down + smooth(61, 66, t);
   const lamps = t < LAMPS || t > 57.5 ? -1 : t < 54 ? Math.min(1, (t - LAMPS) / 8.6) : 1 - smooth(54, 57.5, t);
   let cloud = mix3(DAY, LOW, smooth(EVENING, 21, t)); cloud = mix3(cloud, DUSK, down); cloud = mix3(cloud, NIGHT, smooth(27.5, 36, t)); cloud = mix3(cloud, DUSK, smooth(54, 58, t)); cloud = mix3(cloud, DAY, smooth(58, 65, t));
-  return { low, sun, dark, lamps, cloud, shade: dark, line: t > 45 ? -9 : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (1 - back), night: t > 26.9 && t < 59.2 };
+  return { low, sun, dark, lamps, cloud, shade: dark, line: t > 45 ? -9 : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (1 - back), night: t > 26.9 && t < 59.2, glow: smooth(17, 22, t) * (1 - smooth(24.4, 27.6, t)) + 0.5 * smooth(57.5, 60.5, t) * (1 - smooth(61.5, 65, t)) };
 }
 
 export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too. The menu and the headline change colour at the same moment
@@ -63,7 +64,7 @@ export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSk
     },
     values() { // for the shader
       if (!cloud) sky(); const q = lightAt(t), T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
-      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uCloud: q.cloud };
+      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uCloud: [...q.cloud, q.glow] };
     },
     free() { for (const k in pics) if (pics[k].t || pics[k].state === "ready") { gl.deleteTexture(pics[k].t); delete pics[k]; } on.set(0); t = wind = 0; hold = null; k = 1; },                                              // the camera is far away: give the memory back
     dispose() { dead = true; for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t); if (cloud) gl.deleteTexture(cloud.t); if (prog) gl.deleteProgram(prog.p); },

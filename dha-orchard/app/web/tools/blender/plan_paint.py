@@ -48,9 +48,9 @@ class Scheme:
         for j, i in enumerate(see): cv2.fillPoly(id_, [P(s.plots[i][0])], j + 1, cv2.LINE_8, 3)
         if len(see):                                                               # every plot a little different: dry grass to green grass, and patches in it
             t = np.concatenate([[0], s.tone[see]])[id_] + big * .10 + n(((5, .10), (2.2, .07))); t = np.clip(t, 0, 1)[..., None]; v = np.concatenate([[1], s.val[see]])[id_][..., None]
-            pk = id_ > 0; c[pk] = ((C(.215, .205, .096) * (1 - t) + C(.082, .134, .036) * t) * v * (1 + fine * 1.15)[..., None])[pk]
+            pk = id_ > 0; c[pk] = ((C(.204, .200, .096) * (1 - t) + C(.078, .134, .038) * t) * v * (1 + fine * 1.15)[..., None])[pk]
             _, lab = cv2.distanceTransformWithLabels((~pk).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); near = np.zeros(lab.max() + 1, np.int32); near[lab[pk]] = id_[pk]; full = np.where((us == 2) | pk, near[lab], -1)   # the narrow strip between two plots belongs to the nearest plot
-            gap = (us == 2) & ~pk; t2 = np.concatenate([[0], s.tone[see]])[near[lab]][..., None]; c[gap] = ((C(.215, .205, .096) * (1 - t2) + C(.082, .134, .036) * t2) * (1 + fine * 1.15)[..., None])[gap]
+            gap = (us == 2) & ~pk; t2 = np.concatenate([[0], s.tone[see]])[near[lab]][..., None]; c[gap] = ((C(.204, .200, .096) * (1 - t2) + C(.078, .134, .038) * t2) * (1 + fine * 1.15)[..., None])[gap]
             lo, hi = cv2.erode(full.astype(np.float32), np.ones((3, 3))), cv2.dilate(full.astype(np.float32), np.ones((3, 3))); line = ((hi != lo) & (full >= 0)).astype(np.uint8); r_ = max(1, round(.62 / mpx)); line = cv2.dilate(line, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r_, r_)))   # one thin pale line, in the middle of the strip
             k = (cv2.GaussianBlur(line.astype(np.float32), (0, 0), .8) * .78)[..., None]; c = c * (1 - k) + C(.40, .375, .30) * k
         return enc8(c), np.clip((ins - .35) / .4, 0, 1).astype(np.float32)

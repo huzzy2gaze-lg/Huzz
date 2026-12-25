@@ -28,7 +28,7 @@ const PLACES = [
   ["Rawal Lake", 12.2, 0.1, -12.6, 0],
 ];
 const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
-const MID = [0, 0, 0.35, 0.319, 0.2, 0.196, 0.195];                                 // the middle of what the tall pictures of these places show (hills to gate, the scheme, Block A, B, C), in parts of their height
+const MID = [0, 0, 0.35, 0.319, 0.2, 0.2, 0.2];                                 // the middle of what the tall pictures of these places show (hills to gate, the scheme, Block A, B, C), in parts of their height
 
 let H = null;            // the page on the screen
 let L = null;            // the live land (it stays when the visitor opens another page and comes back)
@@ -106,7 +106,7 @@ function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
   // phones: the headline takes two lines where that makes it larger, and a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
-  const lv = H.stage.clientHeight, tall = vw / lv < 0.95, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && tall && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640);
+  const lv = H.stage.clientHeight, tall = vw / lv < 0.95, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && tall && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700);
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c1 = at(H.cols[0]), c2 = stack ? at(H.cols[1])[0] - gap : c1[0] + c1[1], hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
@@ -127,12 +127,12 @@ function measure() {
   const box = (e) => e.getBoundingClientRect(), nt = box(H.cols[1]).top; H.m.free = stack ? null : [box(H.cols[1].querySelector(".numhead")).bottom - nt, box(H.cols[1].querySelector(".numbar")).top - nt]; // the land between the title and the finder
   const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
   H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
-  // an upright tablet cuts the tall pictures at the top and at the bottom: there each picture stands so much lower or higher that its subject is in the middle of the window
+  // a phone and an upright tablet cut the tall pictures at the top and at the bottom: each picture stands so much lower or higher that its subject is in the middle of the window. A phone needs it most: its window is low; the menu is not there while the visitor scrolls down. 64 and 44: room for the names over the plan and over the hills
   const ih = (sw * 2068) / 900, room = Math.max(0, (ih - sh) / 2), wins = [0, 0, at(H.cols[0])[0] - w0, gap, H.m.win, H.m.win, H.m.win];
-  H.m.drop = stack && !phone ? wins.map((w, i) => (w ? Math.round(clamp((H.m.hdr + (i === PLAN ? 64 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
+  H.m.drop = stack ? wins.map((w, i) => (w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? 64 : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
-  for (const e of H.night.querySelectorAll(".nightsay,.formcard,.nightways")) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
+  for (const e of [...H.night.querySelectorAll(".nightsay,.formcard,.nightways"), H.root.querySelector(".ft")]) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
   H.gate = place(GATE, 1);
   if (H.signed && (H.signed.sw !== sw || H.signed.sh !== sh)) H.signed = null; // the headline has a new size and place
   if (touch && old && old.vw !== vw && H.y > 0) { // the phone was turned: stay at the same place of the same section
@@ -212,6 +212,7 @@ function frame(y, s) {
   const m = H.m, list = s.zone === 1 ? m.wins : s.zone === 2 ? [[m.n0, 1e9, "night", 7]] : []; let i = list.length - 1; while (i > 0 && list[i][0] >= y + m.sh) i--;
   const w = list[i], top = w ? clamp(w[0] - y, 0, m.sh) : 0, u = top > 0 && list[i - 1], low = top * (m.calm ? 1 : 0.86);
   H.strip = u && u[1] > y ? { y: (u[1] + w[0]) / 2 - y, p: along(w[0] - m.sh), names: s.act === u[2] } : null; H.nth = w ? w[3] : 0; H.mine = !m.stack || !w || s.act === w[2] || !!(H.strip && H.strip.names); // mine: the window of these names is on the screen
+  H.top = H.strip && H.strip.names ? 0 : top; // the upper edge of the window that has the names
   if (L) L.frame(low, H.strip);
   if (low !== H.low) { H.low = low; H.stills.style.transform = H.shade.style.transform = lower(low); }
   if (!H.live) { upper(H.strip); for (const e of H.stage.querySelectorAll(".road,.rims")) lay(e); }
@@ -386,7 +387,7 @@ function names(s) {
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
   if (flight && L) return flight(L.sheet(), L.flown);
-  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : H.m.hdr, low = free ? free[1] : B, list = []; // roof: the menu, or the title above the scheme
+  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : Math.max(H.m.phone && H.hdr.classList.contains("away") ? 0 : H.m.hdr, H.top || 0), low = free ? free[1] : B, list = []; // roof: the menu (a phone puts it away on the way down), the upper edge of the window, or the title above the scheme
   const own = H.s.block ? FIRST + PRICED.indexOf(H.s.block) : { gate: 1, where: 2, numbers: PLAN }[H.s.act] ?? Math.round(p), rest = H.mine && (H.live ? Math.abs(p - own) < 0.35 : shown() === own); // the live camera is near the place of these names, or their picture is on the screen
   for (const t of H.tags.values()) {
     if (!t.want) continue;
@@ -507,7 +508,7 @@ function head(y, fk) {
   if (t !== "paper" && m.texts.some(([a, b]) => a < y + m.hdr + 6 && b > y + 14)) t = "dark";
   if (H.hdr.dataset.tone !== t) H.hdr.dataset.tone = t;
   // phones: the header goes away on the way down and comes back on the way up
-  const d = y - (H.lastY || 0); if (Math.abs(d) > 6 || y < 80) { H.hdr.classList.toggle("away", m.phone && d > 0 && y > 0.8 * m.sv && y < m.end - 40); H.lastY = y; }
+  const d = y - (H.lastY || 0); if (Math.abs(d) > 6 || y < 80) { const go = m.phone && d > 0 && y > 0.8 * m.sv && y < m.end - 40; if (go !== H.hdr.classList.contains("away")) { H.hdr.classList.toggle("away", go); moved(); } H.lastY = y; } // the names make room for it
   H.bar.classList.toggle("away", !!H.typing || !!H.formIn);
 }
 function watchButtons() { // only one rose button at a time

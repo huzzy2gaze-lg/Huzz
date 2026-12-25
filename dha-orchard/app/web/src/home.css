@@ -89,7 +89,7 @@
 .stage .still,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stills,.stills2{position:absolute;inset:0}.stage .still{opacity:0;transition:opacity .6s ease}
 .stage .still.on{opacity:1}
-.stage .still img{width:100%;height:100%;object-fit:cover;display:block}
+.stage .still img{width:100%;height:100%;object-fit:cover;object-position:50% calc(50% + var(--drop,0px));display:block} /* --drop: on phones and upright tablets the subject stands in the middle of the free part of the screen (home.js) */
 .stage canvas{opacity:0;transition:opacity .35s ease;touch-action:pan-y}
 .stage.live canvas{opacity:1}
 .stage.live .stills{visibility:hidden;transition:visibility 0s .4s}
@@ -273,11 +273,14 @@
 /* the price chart, on the dark ground: the one dark place between the flights and the light part of the page */
 .p-enc{background:var(--abyss);color:#fff}.p-enc p{color:#E3ECEA}.p-enc .note{color:var(--sage)}.p-enc + .paper{padding-top:clamp(76px,10.5vh,132px)}
 .p-enc{padding-top:0}
-/* both schemes on the real land, each with its price: the words lie on the shaded side */
-.both{position:relative;display:grid;margin-bottom:clamp(30px,5vh,60px)}
-.both > *{grid-area:1/1}
-.bothsay{position:relative;z-index:1;align-self:center;display:grid;gap:20px;width:min(500px,35vw);margin-left:var(--m)}
-.bothpic{overflow:hidden}.bothin{position:relative}
+/* both schemes on the real land, each with its price: the words lie on the shaded side. On wide screens the headline stays on the screen while the picture goes up, and stops above the words beside the chart: the chart is never without its headline */
+.enc{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(36px,6vw,110px);padding:0 var(--m)}
+.encside{--in:clamp(56px,9vh,104px);grid-area:1/1/3/2;position:relative;z-index:1;display:flex;flex-direction:column;gap:clamp(26px,4vh,40px)}
+.lane{padding-top:var(--in)}.lane::before{content:"";display:block;height:calc(100vw/2.4 - var(--in) + clamp(16px,4vh,44px))}
+.bothsay{position:sticky;bottom:min(100svh - 560px,40svh);display:grid;gap:20px;max-width:clamp(500px,32vw,630px)}
+.chart figcaption{font:400 26px/1.2 var(--disp);color:#fff;margin-bottom:18px}
+.enc .chart{grid-area:2/2;align-self:start;position:sticky;top:calc(var(--hdr) + 28px)}
+.bothpic{grid-area:1/1/2/3;margin:0 calc(-1*var(--m));overflow:hidden}.bothin{position:relative}
 .bothpic img{display:block;width:100%;height:auto}
 .bothpic picture::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.42) 5%,rgba(6,37,42,.1) 11%,rgba(6,37,42,0) 16%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.6) 8%,rgba(6,37,42,.18) 17%,rgba(6,37,42,0) 26%),linear-gradient(90deg,rgba(6,37,42,.93),rgba(6,37,42,.88) 16%,rgba(6,37,42,.68) 28%,rgba(6,37,42,.36) 38%,rgba(6,37,42,.12) 47%,rgba(6,37,42,0) 55%)}
 .bothpic svg{position:absolute;inset:0;width:100%;height:100%}.bl-p{display:none}
@@ -340,7 +343,7 @@
 .wipepin img{width:100%;height:100%;object-fit:cover;display:block}
 .w-dusk{clip-path:inset(0 0 0 calc(100% - var(--a,0)*100%))}
 .w-night{opacity:var(--b,0)}
-.wipepin::after{content:"";position:absolute;top:0;bottom:0;width:2px;left:calc(100% - var(--edge,0)*100%);background:rgba(255,255,255,.85);opacity:var(--eo,0)}
+.wipepin::after{content:"";position:absolute;top:calc(var(--hdr) + 6px);bottom:0;-webkit-mask-image:linear-gradient(#0000,#000 34px);mask-image:linear-gradient(#0000,#000 34px);width:2px;left:calc(100% - var(--edge,0)*100%);background:rgba(255,255,255,.85);opacity:var(--eo,0)}
 .wipesay{position:absolute;left:0;right:0;bottom:0;padding:130px var(--m) clamp(28px,5vh,52px);background:linear-gradient(0deg,rgba(6,20,24,.78),rgba(6,20,24,0));color:#fff;display:grid;gap:14px}
 .wipesay h2{display:grid}.wipesay h2 span{transition:opacity .35s ease}
 .wipe .h-home{opacity:.42}.wipe.home .h-home{opacity:1}.wipe.home .h-plot{opacity:.42}
@@ -377,7 +380,7 @@
 .st5 .art{grid-area:1 / 3 / 5 / 4;align-self:center;width:192px;margin:-6px -8px}
 .st5 b{font:400 clamp(25px,2vw,30px)/1.2 var(--disp);grid-area:2 / 2}
 .st5 > li > div{color:var(--slate);font-size:18px;grid-area:3 / 2;margin-top:2px;padding-right:20px;text-wrap:pretty}
-.ticks{list-style:none;padding:0;margin:4px 0 0}.ticks li{position:relative;padding:1px 0 1px 27px}
+.chk{margin-top:6px}.chk2{display:none}.ticks{list-style:none;padding:0;margin:4px 0 0}.ticks li{position:relative;padding:1px 0 1px 27px}
 .ticks li::before{content:"";position:absolute;left:5px;top:.3em;width:7px;height:13px;border:solid var(--gold-ink);border-width:0 2.5px 2.5px 0;rotate:42deg}
 .ticks li:nth-child(1){--d:.35s}.ticks li:nth-child(2){--d:.65s}.ticks li:nth-child(3){--d:.95s}.ticks li:nth-child(4){--d:1.25s}.ticks li:nth-child(5){--d:1.55s}
 /* the objects: each tells its step once, when it comes into view (home.js: stories). Without motion the last picture stands */
@@ -417,7 +420,12 @@
   .p-steps .st5 > li > div{grid-area:5 / 1;margin-top:8px;padding:0;font-size:clamp(16px,1.16vw,18px);line-height:1.5}
   .p-steps .ticks li{padding-left:22px}.p-steps .ticks li::before{left:3px}
 }
-@media (min-width:1200px){.p-steps .st5{grid-template-columns:repeat(6,minmax(0,1fr))}.p-steps .st5 > li:last-child::after{margin-right:0}}
+@media (min-width:1200px){
+  .p-steps .st5{grid-template-columns:repeat(6,minmax(0,1fr))}.p-steps .st5 > li:last-child::after{margin-right:0}.p-steps .chk{display:none}
+  .p-steps .chk2{display:grid;margin-top:clamp(22px,3.6vh,38px);font-size:clamp(16px,1.16vw,18px);line-height:1.5;color:#DCE6E4}
+  .chk2 > div{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:baseline;gap:4px 24px;padding:13px 0;border-top:1px solid rgba(169,196,196,.32)}
+  .chk2 dt{display:flex;align-items:baseline;gap:14px;font-weight:600;color:#fff}.chk2 dt i{font:400 26px/1 var(--disp);color:var(--gold-hi)}.chk2 .ticks{display:flex;flex-wrap:wrap;gap:4px clamp(16px,1.85vw,38px);margin:0}
+}
 @media (min-width:761px) and (max-width:1199px){.p-steps .st5 > li:nth-child(3n)::after{margin-right:0}.p-steps .st5 > li:nth-child(n+4){margin-top:clamp(30px,5vh,56px)}.p-steps .st5 .art{max-width:250px}}
 .p-faq .two{align-items:start}
 /* questions */
@@ -479,9 +487,9 @@
 /* ---------------------------------------------------------------- the numbered plan over the page (src/site.js opens it, src/plan.js draws it) */
 &.mapmode{overflow:hidden}
 .hm main,.hm .ft,.mega{transition:opacity .3s ease}
-/* the words, the menu and the strip of hills go before the camera moves. On the way back the words come while the camera settles (mapback); the headline waits for its hills */
+/* the words, the menu and the strip of hills go before the camera moves. On the way back the words come when the camera is nearly still (mapback); the headline waits for its hills */
 &.mapmode:not(.mapback) :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags),&.mapmode .hm .mega,&.mapmode .hm .ridge{opacity:0;transition:opacity .14s ease}
-&.mapback :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags){transition:opacity .45s ease}
+&.mapback :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags){transition:opacity .24s ease-out}
 &.mapmode .hm main,&.mapmode .hm .ft,&.mapmode .hm .hdr{pointer-events:none}&.mapmode .hm main *{pointer-events:none!important}
 &.mapmode .cbar{display:none!important}
 .xmaplayer{position:fixed;inset:0;z-index:50;overflow:hidden;pointer-events:none;color:var(--abyss)}
@@ -553,8 +561,8 @@
 .cards{position:absolute;left:var(--m);bottom:32px;z-index:5;width:min(440px,calc(100% - 2*var(--m)))}
 .plotcard{position:relative;pointer-events:auto;background:var(--abyss);color:#fff;border-radius:12px;padding:22px 24px 24px;display:grid;gap:6px;animation:cardup .34s var(--out);transition:transform .2s ease,opacity .2s ease}
 .plotcard.still{animation:none}.plotcard.bye{opacity:0;transform:translateY(14px)}
-.hm .plotcard h3{font:400 34px/1.1 var(--disp)}.plotcard p{color:#D8E4E2}.plotcard .row{margin-top:12px}
-.hm .plotcard .x{position:absolute;right:10px;top:10px;width:46px;height:46px;display:grid;place-items:center;border-radius:8px}
+.hm .plotcard h3{font:400 34px/1.1 var(--disp);padding-right:92px}.plotcard p{color:#D8E4E2}.plotcard .row{margin-top:12px}
+.hm .plotcard .x{position:absolute;right:10px;top:10px;width:46px;height:46px;display:grid;place-items:center;border-radius:8px}.hm .plotcard .send{right:58px;color:#fff}
 .xmaplayer :focus-visible,.hm .plotcard :focus-visible{outline-color:var(--gold-hi)}.hm :is(.zoom,.xblocks) :focus-visible,.hm .mini:focus-visible{outline-offset:-4px}
 .xmaplayer:has(.plotcard:not(.bye)) .xblocks p,.xmaplayer.quiet .xblocks p{display:none}
 @media (min-width:761px) and (max-width:1080px){.xmaplayer:has(.plotcard:not(.bye)) .xblocks{opacity:0;visibility:hidden}.xbar p{display:none}.xbar{justify-content:space-between}}
@@ -572,7 +580,8 @@
 /* ---------------------------------------------------------------- less wide screens */
 @media (max-width:1180px){.hdtel{display:none!important}}
 @media (max-width:1180px) and (min-width:761px){.lt{padding:8px 11px 7px;gap:3px;font-size:15px}.lt b{font-size:25px}}
-@media (max-width:1020px) and (min-width:761px){.both{display:block}.bothsay{width:auto;max-width:640px;margin:0 var(--m);padding:76px 0 28px}.bothpic{padding-bottom:30px}.bothpic picture::after{background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.4) 5%,rgba(6,37,42,0) 14%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 7%,rgba(6,37,42,0) 20%)}.two,.two.flip{grid-template-columns:1fr;gap:40px}.two.flip .say2{order:0}.stick{position:static}.col,.pcol{width:min(480px,54vw)}.stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 36%,rgba(6,37,42,0.923) 40.8%,rgba(6,37,42,0.851) 45.6%,rgba(6,37,42,0.745) 50.4%,rgba(6,37,42,0.616) 55.2%,rgba(6,37,42,0.475) 60%,rgba(6,37,42,0.334) 64.8%,rgba(6,37,42,0.205) 69.6%,rgba(6,37,42,0.099) 74.4%,rgba(6,37,42,0.027) 79.2%,rgba(6,37,42,0) 84%)}}
+@media (max-width:1020px){.enc{display:flex;flex-direction:column}.encside,.lane{display:contents}.lane::before{display:none}.bothsay{position:static;max-width:640px}.bothpic{order:1}.p-enc .say2{order:2}.enc .chart{order:3;position:relative;top:auto}}
+@media (max-width:1020px) and (min-width:761px){.bothsay{padding:76px 0 28px}.bothpic{padding-bottom:60px}.enc .chart{margin-top:40px}.bothpic picture::after{background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.4) 5%,rgba(6,37,42,0) 14%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 7%,rgba(6,37,42,0) 20%)}.two,.two.flip{grid-template-columns:1fr;gap:40px}.two.flip .say2{order:0}.stick{position:static}.col,.pcol{width:min(480px,54vw)}.stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 36%,rgba(6,37,42,0.923) 40.8%,rgba(6,37,42,0.851) 45.6%,rgba(6,37,42,0.745) 50.4%,rgba(6,37,42,0.616) 55.2%,rgba(6,37,42,0.475) 60%,rgba(6,37,42,0.334) 64.8%,rgba(6,37,42,0.205) 69.6%,rgba(6,37,42,0.099) 74.4%,rgba(6,37,42,0.027) 79.2%,rgba(6,37,42,0) 84%)}}
 @media (max-width:900px) and (min-width:761px){.hdnav a:nth-child(2){display:none}.nightgrid{grid-template-columns:1fr;grid-template-areas:"say" "form" "ways"}}
 
 /* ---------------------------------------------------------------- phones: their own layout, the picture above and the text below */
@@ -609,15 +618,16 @@
   .facts{display:block;border:0;padding:0}.facts div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-top:1px solid rgba(234,241,238,.24);padding:11px 0 10px}.facts dt,.facts dd{font-size:18px;line-height:1.25;color:#fff} /* the same rows as the distances above */
   .a-prices{height:310vh;height:310svh}
   .pin{align-items:flex-end}
-  .pcol{width:100%;margin:0;background:var(--abyss);padding:14px 20px calc(80px + env(safe-area-inset-bottom,0px));gap:10px}
+  .pcol{width:100%;margin:0;background:var(--abyss);padding:12px 20px calc(80px + env(safe-area-inset-bottom,0px));gap:12px}
   .pcol h2{font-size:26px}
   .hm .tabs3 button{min-height:46px;font-size:17px}
-  .pan{gap:10px}
-  .fig b{font-size:min(20vw,12.4vh)}.fig span{font-size:17px}.fig small{font-size:15px}
-  @media (min-height:720px){.fig{padding-top:7px}} /* air between the line of the tabs and the large number */
-  .outl th{width:112px;font-size:16px;padding:2px 0}@media (min-height:780px){.outl{border-collapse:separate;border-spacing:0 8px;margin:-8px 0}}.outl td{height:36px}.outl i{top:7px;bottom:7px;width:calc((100% - 108px)*var(--v))}.outl b{font-size:18px;left:calc((100% - 108px)*var(--v) + 8px)}.outl em{left:calc((100% - 108px)*var(--v) + 56px);font-size:15px}
+  /* the price card is short, so the whole block and its name stand over it: the number on the left, what it means beside it */
+  .pan{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;gap:0 16px}.pan > *{grid-column:1/-1}.pan .fig{display:contents}
+  .fig b{grid-area:1/1/3/2;align-self:center;font-size:min(20vw,84px)}.fig span{grid-area:1/2;align-self:end;font-size:17px}.fig small{font-size:15px}.pan .plus{grid-area:2/2;align-self:start;font-size:15px;line-height:1.35}
+  .pan .outl{margin-top:12px}.outl th{width:122px;font-size:16px;padding:0}.outl td{height:31px}.outl tr:last-child td{height:40px}.outl i{top:5px;bottom:5px;width:calc((100% - 108px)*var(--v))}.outl tr:last-child i{top:9px;bottom:9px}.outl b{font-size:18px;left:calc((100% - 108px)*var(--v) + 8px)}.outl em{left:calc((100% - 108px)*var(--v) + 56px);font-size:15px}
   .outl th small{font-size:15px;display:inline}
-  .pan .say{font-size:16px;line-height:1.35}.pan .say span,.outl tr.now{display:none} /* the large number above says it already */
+  .pan .say{font-size:16px;line-height:1.35;margin-top:10px}.pan .say span{display:none}.pan .row{grid-row:5;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
+  .lowpan .pan .say,.lowpan .pcol .note span{display:none}.lowest .pcol h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lowest .pcol{padding-top:4px;gap:10px} /* the window of a real phone is low (about 660): the land needs the room more than a second title */
   .pan .row .rose{display:none}.pan .row .btn{flex:1;padding:0 12px;min-height:48px;font-size:16px}
   .pcol .note{font-size:15px;line-height:1.4}
   /* paper */
@@ -625,11 +635,11 @@
   .two,.two.flip{grid-template-columns:minmax(0,1fr);gap:30px}.two.flip .say2{order:0}
   .stick{position:static}
   .stephead{grid-template-columns:minmax(0,1fr)}.p-steps .st5{margin-top:30px}
-  .p-enc .two{gap:20px}.p-enc .say2{display:contents}.p-enc .note{order:1}.p-enc .chart{margin:10px 0 4px}
-  .both{display:block;margin-bottom:26px}.bothsay{width:auto;margin:0 var(--m);padding:64px 0 24px}
+  .p-enc .say2{display:contents}.p-enc .say2 > p{order:2;margin-bottom:20px}.p-enc .say2 > .note{order:4;margin:0}.enc .chart{margin:10px 0 24px}
+  .bothsay{padding:64px 0 24px}
   .bothpic picture::after{background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.36) 3.5%,rgba(6,37,42,0) 9%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 5%,rgba(6,37,42,0) 14%)}
   .bl-w{display:none}.bl-p{display:block}.bothpic path{stroke-width:5.5}.bothpic .lw{stroke-width:5;stroke-dasharray:.1 14}
-  .bothpic{padding-bottom:38px}.lt{left:var(--px);top:var(--py);padding:9px 12px 8px;gap:4px}.lt b{font-size:28px}.lt.km{padding:4px 7px 3px}.lt:is(.o,.e){box-shadow:0 0 0 1px rgba(169,196,196,.36)}
+  .bothpic{padding-bottom:64px}.lt{left:var(--px);top:var(--py);padding:9px 12px 8px;gap:4px}.lt b{font-size:28px}.lt.km{padding:4px 7px 3px}.lt:is(.o,.e){box-shadow:0 0 0 1px rgba(169,196,196,.36)}
   .ec-w{display:none}.ec-p{display:block}.szbox{margin:0 calc(-1*var(--m))}.szpic{border-radius:0}.szbox{container-type:inline-size}
   .sizes th,.sizes td{font-size:17px}
   .srcs ul{grid-template-columns:1fr 1fr;gap:12px 16px}.srcs li,.srcs li + li{padding:0}.srcs .link{font-size:18px}
@@ -639,7 +649,7 @@
   .hm .wipesay h2{font-size:clamp(27px,8.7vw,38px)}.wipepin img{object-position:50% 100%} /* two lines, and the whole home over them, also on a low phone */
   /* dates: from top to bottom, still at the true distance in time */
 /* pages-dates-tall> */
-  .tl{height:auto;display:grid;gap:30px;margin-top:30px;padding-left:34px}
+  .tl{height:auto;display:grid;gap:30px;margin-top:30px;padding-left:34px}@media (max-width:350px){.tl{--aw:100px}}
   .tl::before,.tl::after{display:none}
   .tl li,.tl li.last{--d:0s!important;position:relative;left:auto;right:auto;top:auto;width:auto;padding:0 var(--aw,138px) 0 0;text-align:left;min-height:calc(var(--aw,138px)*.7)}.tl li::before,.tl li.last::before{left:-34px;right:auto;top:2px}
   .tl li::after{content:"";position:absolute;left:-26px;top:10px;bottom:-42px;width:3px;background:var(--gold-ink);transform-origin:50% 0}.tl li.now::after{background:#BFD0CD;bottom:-31px}.tl li.next::after{content:none}
@@ -669,7 +679,7 @@
   /* the numbered plan: one bar at the top, the letters and the zoom at the thumb, the plot as a sheet at the bottom */
   .xbar{padding:env(safe-area-inset-top,0) 8px 0;gap:8px}.xbar p,.xmapback span{display:none}
   .hm .xmapback{width:46px;padding:0;justify-content:center;flex:none}
-  .mapsearch{flex:1}.mapsearch .grow{flex:1}.hm .mapsearch input{width:100%;min-width:0}.hm .mapsearch select{padding:0 8px}.hm .mapsearch .btn{padding:0 14px}
+  .mapsearch{flex:1;min-width:0}.mapsearch .grow{flex:1;min-width:0}.hm .mapsearch input{width:100%;min-width:0}.hm .mapsearch select{padding:0 8px}.hm .mapsearch .btn{padding:0 14px}
   .xerr{padding:11px 16px;text-align:left}
   .hm .mini{right:12px;top:calc(var(--hdr) + 12px);width:112px;padding:8px}
   .looks{left:12px;top:calc(var(--hdr) + 12px)}.hm .looks button{padding:0 11px;font-size:15px}
@@ -683,7 +693,7 @@
   .hm .plotcard:has([data-saveplot]) .row{flex-wrap:wrap}.hm .plotcard:has([data-saveplot]) .row .btn{flex:1}.hm .plotcard:has([data-saveplot]) .row .rose{flex:1 0 100%}
   .xmaplayer:has(.plotcard:not(.bye)) :is(.zoom,.xblocks){opacity:0;visibility:hidden}
 }
-@media (max-width:345px){.hdnav button{display:none!important}}
+@media (max-width:345px){.hdnav button{display:none!important}}.hm .link{max-width:100%}
 @media (max-width:374px){.hdnav{gap:14px}.hm .brand{gap:7px}}
 @media (max-width:360px){.hm .brand span{font-size:19px}.hm .cb{min-width:66px}.cbar .btn{padding:0 12px}}
 /* large screens: the text grows with the picture */
@@ -712,7 +722,7 @@
   .hm.duo .mega{font-size:min((100vw - 40px)/8.5,(var(--ry) - var(--hdr))/2.02);z-index:3}.duo .mega :is(.ln,.l2 .ln){display:inline}.duo .mega .br{display:block}
   .lowscr .heroend{gap:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}.hm.lowscr .heroend .lead{font-size:16px;line-height:1.4}.hm.lowscr .heroend .btn{min-height:44px;padding-inline:16px}.lowscr .heroend .row{gap:8px}.hm.lowscr .truth{font-size:14px;line-height:1.35}.lowscr .heroend::before{--e:96px}
 }
-@media (max-width:760px) and (max-height:530px){.pcol h2,.pan .say{display:none}.pcol,.pan{gap:6px}.fig b{font-size:44px}.outl th{padding:0}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
+@media (max-width:760px) and (max-height:530px){.pcol h2,.pan .say{display:none}.pcol{gap:6px}.fig b{font-size:44px}.pan .outl,.pan .row{margin-top:6px}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
 @supports (height:100lvh){.hm{--ry:calc(50lvh - .145*max(100lvh,41.67vw))}}
 /* an upright screen (a phone, an upright tablet) has the tall picture, as in still(): there the ridge stands at another place */
 @media (max-aspect-ratio:19/20){.hm{--ry:calc(50vh - .178*max(100vh,229.7vw))}@supports (height:100lvh){.hm{--ry:calc(50lvh - .178*max(100lvh,229.7vw))}}}
@@ -723,7 +733,6 @@
 @media (max-width:760px),(max-aspect-ratio:19/20){.stage[data-shade="night"] .shade::after{background:linear-gradient(0deg,rgba(6,37,42,0.930) 34.0%,rgba(6,37,42,0.912) 38.3%,rgba(6,37,42,0.861) 42.7%,rgba(6,37,42,0.785) 47.0%,rgba(6,37,42,0.689) 51.3%,rgba(6,37,42,0.580) 55.7%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.350) 64.3%,rgba(6,37,42,0.241) 68.7%,rgba(6,37,42,0.145) 73.0%,rgba(6,37,42,0.069) 77.3%,rgba(6,37,42,0.018) 81.7%,rgba(6,37,42,0.000) 86.0%)}}
 /* upright tablets: the land stands in windows above the words, and the words have a solid ground, like on a phone (H.m.stack in src/home.js). But here is room for two columns */
 @media (min-width:761px) and (max-aspect-ratio:19/20){
-  .stage .still img{object-position:50% calc(50% + var(--drop,0px))} /* the subject of each picture stands in the middle of its window */
   .numhead,.numbar{display:contents}
   .col{width:auto;margin:0;min-height:0;padding:44px var(--m) 52px;background:var(--abyss);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px clamp(32px,6vw,72px);align-items:start;justify-content:stretch}
   .a-where{padding-top:74vh;padding-top:74svh}.numwrap .col{margin-top:72vh;margin-top:72svh}

@@ -32,7 +32,7 @@ export async function makeLand(o) {
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uCloud: [0, 0, 0] };
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uCloud: [0, 0, 0, 0] };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };

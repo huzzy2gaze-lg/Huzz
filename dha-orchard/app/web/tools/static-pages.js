@@ -7,8 +7,9 @@
 //     Their only script is tools/pages/page.js; without it nothing is missing
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
-import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, HOME_FAQ, answerText, answerHTML, SOURCES, DISTANCES, PLOT_SIZES, WHO } from "../src/content.js";
+import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, HOME_FAQ, answerText, answerHTML, SOURCES, DISTANCES, PLOT_SIZES, WHO, STEPS } from "../src/content.js";
 import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot } from "../src/home-view.js";
+import { stepArt } from "../src/home-art.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -96,6 +97,9 @@ h1{font:400 clamp(44px,6.1vw,100px)/1 var(--disp);letter-spacing:-.018em;word-sp
 .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:44px 0 0}.photos .ph{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden}.photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photos .ph-lamps img{object-position:62% 50%}.photos figcaption{grid-column:1/-1;font-size:16px;color:var(--slate)}
 .cbar{display:none}
 .body h2{font:400 clamp(30px,2.7vw,42px)/1.1 var(--disp);letter-spacing:-.01em;text-wrap:balance}.body section{display:contents}.body section > div{max-width:46em}.body p + p{margin-top:14px}.body .fine{font-size:16px;color:var(--slate)}
+.way{padding:0 var(--m) clamp(64px,11vh,120px)}.way > div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px 40px;border-top:1px solid var(--line);padding-top:clamp(40px,7vh,72px)}.way h2{font:400 clamp(30px,2.7vw,42px)/1.1 var(--disp);letter-spacing:-.01em;text-wrap:balance}
+.st6{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:clamp(14px,3vh,30px)}.st6 li{counter-increment:s;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:13px;align-items:baseline;align-content:start}.st6 .art{grid-column:1/-1;width:calc(100% - 10px);max-width:250px}.st6 li::before{content:counter(s);grid-row:2;font:400 clamp(30px,2.6vw,42px)/1 var(--disp);color:var(--gold-ink);padding-top:16px;border-top:2px solid var(--gold-ink)}.st6 b{grid-row:2;align-self:stretch;margin-left:-13px;padding:20px 14px 0 13px;border-top:2px solid var(--gold-ink);font:400 clamp(20px,1.5vw,25px)/1.16 var(--disp);text-wrap:balance}.st6 .play::before{animation:none}
+@media (max-width:1100px){.st6{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:28px}}@media (max-width:640px){.st6{grid-template-columns:1fr 1fr;row-gap:22px}.st6 b{font-size:21px;padding-top:17px}}
 .st5,.tl{list-style:none}${shared("motion")}${shared("dates")}${shared("dates-tall")}.tl{margin-top:4px;--aw:184px}
 ${shared("steps")}.qa dt{display:block;font-weight:600;font-size:19px;line-height:1.35}
 .dates{list-style:none}.dates li{display:grid;grid-template-columns:11em 1fr;gap:20px;padding:16px 0;border-top:1px solid var(--line)}.dates > li > span{color:var(--gold-ink);font-weight:600}
@@ -119,6 +123,7 @@ footer{padding:clamp(44px,7vh,72px) var(--m) 40px;color:#D8E4E2}.ftname{font:400
 .tl{--aw:138px}${shared("steps-small")}
 .cbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--abyss);color:#fff;border-top:1px solid rgba(234,241,238,.18);transition:transform .32s var(--sheet);view-transition-name:bar}.cbar.away{transform:translateY(110%);visibility:hidden;transition:transform .32s var(--sheet),visibility 0s .32s}
 .cb{display:grid;justify-items:center;align-content:center;gap:3px;min-width:78px;height:50px;text-decoration:none;font:600 14px/1 var(--body)}.cbar .btn{padding:0 10px}.has-bar footer{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}}
+@media (max-width:350px){.hd nav a:last-child{display:none}.tl{--aw:100px}.facts{gap:26px 20px}.facts dd{font-size:26px}}
 @media (max-aspect-ratio:19/20){.pic{--h:max(300px,46vh)}.fit{top:0;width:100%;aspect-ratio:1080/2481;transform:translateX(-50%)}.fit .p{display:block}.fit .w{display:none}h1 span{display:block}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}html{scroll-behavior:smooth}}`;
@@ -185,17 +190,17 @@ const when = (s) => (([m, y]) => month(new Date(`1 ${m} ${y} UTC`)))((s || "Oct 
 
 function blockPage(site, b, font) {
   const x = BLOCKS[b], fact = (v, l) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
-  const facts = [fact(`about ${tens(x.plots)}`, `plots in Block ${b}`), fact(esc(x.sizes.replace(" · ", ", ")), "plot sizes")];
-  if (x.price) facts.push(fact(ask(b), `asking price for 1 Kanal, ${when(x.asOf)}`));
-  if (possession) facts.push(fact(month(possession[0]), "FGEHA's target for Block A possession"));
-  const low = b.toLowerCase(), book = `/#book-${low}`, other = PLOT_SIZES.slice(1).map(([n]) => n).filter((n) => PLOTS.filter((p) => p[0] === b && p[2] === KEY[n]).length > 4).join(" or ");
+  const facts = [fact(`about ${tens(x.plots)}`, `plots in Block ${b}`), fact(esc(x.sizes.replace(" · ", ", ")), x.sizes.includes("·") ? "plot sizes" : "plot size")], [p0, p1] = x.price || [];
+  if (x.price) facts.push(p0 === p1 ? fact(ask(b), `asking price for 1 Kanal, ${when(x.asOf)}`) : fact(`${cr((p0 + p1) / 2)} crore`, `middle asking price for 1 Kanal, from ${cr(p0)} to ${cr(p1)}, ${when(x.asOf)}`));
+  if (possession) facts.push(b === "A" ? fact(month(possession[0]), "FGEHA's target for possession of Block A") : fact("After Block A", `possession. FGEHA's target for Block A is ${month(possession[0])}`)); // the date is a fact of Block A only
+  const low = b.toLowerCase(), pics = stepArt(), book = `/#book-${low}`, other = PLOT_SIZES.slice(1).map(([n]) => n).filter((n) => PLOTS.filter((p) => p[0] === b && p[2] === KEY[n]).length > 4).join(" or ");
   const others = PAGES_BLOCKS.filter((o) => o !== b).map((o) => `<a href="/block-${o.toLowerCase()}"><i><img src="${above(o, "t")}" width="320" height="320" loading="lazy" decoding="async" alt=""></i><div><b>Block ${o}</b><span>About ${tens(BLOCKS[o].plots)} plots, ${sizesOf(o)}</span><span>${ask(o)} for 1 Kanal</span></div></a>`).join("");
   const body = `<section class="pair"><div class="say"><h2>The plots of Block ${b}</h2><p>From straight above, on FGEHA's approved layout plan. Open the plan and tap a plot to see its number and size.</p>${sizeTable(b)}<p class="fine">Counted on the official plan.${b === "C" ? "" : " Some corner plots have other sizes."}</p>${other ? `<p>The price on this page is for 1 Kanal. For ${other}, <a href="${wa(`what is today's price of a ${other} plot in Block ${b} of DHA Margalla Orchard?`)}" target="_blank" rel="noopener">ask us for today's price</a>.</p>` : ""}</div>
 <a class="map" href="/#plan-${low}" data-ahead="${font.ahead}"><picture><source media="(max-width: 640px)" srcset="${above(b, "s")}"><img src="${above(b, "l")}" width="1400" height="1400" loading="lazy" decoding="async" alt=""></picture><span>Open Block ${b} on the plan</span></a></section>
 ${spot(b)}
-<div class="body">${part("The scheme", `<p>${esc(INTRO)}</p>`)}
-${part(`How to buy a plot in Block ${b}`, `${stepList()}<p>More in the <a href="/buying-guide">buying guide</a>.</p>`)}
-${part("Other blocks", `<div class="others">${others}</div><p><a href="/#prices">Compare the prices of Blocks A, B and C</a></p><p class="fine">Prices change from plot to plot. Ask us for today's price of a plot.</p>`)}</div>`;
+<div class="body">${part("Other blocks", `<div class="others">${others}</div><p><a href="/#prices">Compare the prices of Blocks A, B and C</a></p><p class="fine">Prices change from plot to plot. Ask us for today's price of a plot.</p>`)}
+${part("The scheme", `<p>${esc(INTRO)}</p>`)}</div>
+<section class="way"><div><h2>How to buy a plot in Block ${b}</h2><p>Six steps. We do them with you. <a href="/buying-guide#steps">Read the buying guide</a></p></div><ol class="st6">${STEPS.map(([t], i) => `<li>${pics[i]}<b>${t}</b></li>`).join("")}</ol></section>`;
   const desc = `Block ${b} of DHA Margalla Orchard, Islamabad: about ${tens(x.plots)} plots, ${x.sizes.replace(" · ", " and ")}.${x.price ? ` 1 Kanal asking price ${ask(b)} (${x.asOf || "Oct 2026"}).` : ""} Book a call.`;
   return page(site, `/block-${b.toLowerCase()}`, `Block ${b}, DHA Margalla Orchard: plots and prices | WH Ventures`, desc,
     { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)}${x.more ? " " + esc(x.more) : ""} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body, book, about: `plots in Block ${b} of DHA Margalla Orchard` }, font);
@@ -206,7 +211,7 @@ function guidePage(site, font) {
   const body = `<div class="body">${anchor("steps", "The six steps", stepList())}
 ${anchor("who", "Who does what", `<dl class="who">${WHO.map(([n, v, d]) => `<div><dt>${esc(n)}<span>${esc(v)}</span></dt><dd>${esc(d)}</dd></div>`).join("")}</dl><p class="plain">${LEGAL} is a private property company. We are not DHA or FGEHA.</p>`)}
 ${anchor("questions", "Questions buyers ask", `<dl class="qa">${FAQ.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${answerHTML(a)}</dd>`).join("")}</dl>`)}
-${anchor("dates", "From development to possession", `${timeline(m)}<figure class="photos">${shot("asphalt", "(max-width:900px) 46vw, 40vw")}${shot("lamps", "(max-width:900px) 46vw, 40vw")}<figcaption>Our photos from the site, 17 November 2026. Dates in the future are targets set by the authority.</figcaption></figure>`)}
+${anchor("dates", "From development to possession", `${timeline(m)}<figure class="photos">${shot("asphalt", "(max-width:900px) 46vw, 40vw")}${shot("lamps", "(max-width:900px) 46vw, 40vw")}<figcaption>Our photos from the site, 17 November 2026. Dates in the future are FGEHA's targets.</figcaption></figure>`)}
 ${anchor("check", "Check it yourself", `<ul class="dates">${SOURCES.map(([t, w, u]) => `<li><span>${esc(t)}</span><div><a href="${u}" target="_blank" rel="noopener">${esc(w)}</a></div></li>`).join("")}</ul>`)}</div>`;
   const pic = `<div class="pic real"><img src="/site/gate-l.webp" srcset="/site/gate-s.webp 960w, /site/gate-l.webp 1600w" sizes="100vw" width="1600" height="1067" fetchpriority="high" alt="The main gate of Margalla Orchards with scaffolding around it, and a painted truck on the new road"></div>`;
   return page(site, "/buying-guide", "How to buy a plot in DHA Margalla Orchard: token, NDC, transfer | WH Ventures",

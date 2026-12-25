@@ -92,15 +92,32 @@ uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                   
 uniform vec4 uLife;                                                               // how much of the living light; way from tS0 to tS1; way from tU0 to tU1; how strong the sun is
 uniform vec4 uWind;                                                               // where the wind has carried the clouds: over the land (north, east), in the sky (north, east)
 uniform vec4 uLamp;                                                               // height under which the last sun is gone; the lamps come on: 0..1, or -1; how dark the day pictures get; how much cloud
-uniform vec3 uCloud;                                                              // colour of the clouds in the sky (light)
+uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
 float sunAt(vec2 p) {                                                             // sunlight that comes through the clouds above this place
   vec2 q = p - uWind.xy; float n = texture(tCloud, q / 23.).r * .72 + texture(tCloud, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006).g * .28;
   float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
   n = 1. - smoothstep(.485 - .10 * far, .60 + .12 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
 }
-float lampAt(vec3 p) {                                                            // the street lamps of the scheme come on from the main gate; the town follows, house by house
-  float d = length(p.xz - vec2(-3.862, -3.898)), in_ = 1. - smoothstep(4.6, 5.6, length(p.xz * vec2(1., 1.18))), n = texture(tCloud, p.xz / 1.7).b;
-  float at = mix(.13 + .5 * smoothstep(.2, .8, n), d / 13.5 * .75, in_), far = smoothstep(6., 17., length(p.xz)); at = mix(at, .2, far); return smoothstep(at, at + mix(mix(.36, .14, in_), .74, far), uLamp.y); // the far plain, seen flat: all of it together, softly
+// the street lamps come on as real ones do: every piece of a street has its own switch. The main boulevard is first, from the gate to its end; the
+// other streets follow here and there, each from dark to full light in less than half a second. The first windows of the town light up at the same time
+const vec2 AVENUE[8] = vec2[8](vec2(-3.86, -3.9), vec2(-1.86, -.5), vec2(-1.41, .17), vec2(-.96, .63), vec2(.39, 1.41), vec2(2.19, 1.61), vec2(3.09, 1.85), vec2(4.15, 2.8));
+vec3 dice(vec2 c) { vec3 q = fract(c.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+float lampAt(vec3 p) {
+  float t = uLamp.y; if (t >= .99) return 1.;
+  float in_ = 1. - smoothstep(4.6, 5.6, length(p.xz * vec2(1., 1.18))), n = texture(tCloud, p.xz / 1.7).b, far = smoothstep(6., 17., length(p.xz)), town = .04 + .46 * smoothstep(.2, .8, n);
+  town = smoothstep(mix(town, .06, far), mix(town + .3, .84, far), t); if (in_ <= 0.) return town;      // the far plain, seen flat: all of it together, softly
+  vec2 q = p.xz / .46, i = floor(q); vec3 near = vec3(9., 9., 0.); float other = 0.;                   // the two nearest switches: between them the light goes over softly
+  for (int k = 0; k < 9; k++) { vec2 g = i + vec2(k % 3 - 1, k / 3 - 1); vec3 h = dice(g); vec2 d = g + .1 + .8 * h.xy - q; float e = dot(d, d); if (e < near.x) { other = near.z; near = vec3(e, near.x, h.z); } else if (e < near.y) { near.y = e; other = h.z; } }
+  float a = smoothstep(.13 + .27 * near.z, .18 + .27 * near.z, t), b = smoothstep(.13 + .27 * other, .18 + .27 * other, t); a = mix(.5 * (a + b), a, smoothstep(0., .1, near.y - near.x));
+  float way = 9., at = 0.;                                                                             // the boulevard: how far from its middle, and how far along
+  for (int k = 0; k < 7; k++) { vec2 u = AVENUE[k], v = AVENUE[k + 1] - u; float s = clamp(dot(p.xz - u, v) / dot(v, v), 0., 1.), e = length(p.xz - u - v * s); if (e < way) { way = e; at = (float(k) + s) / 7.; } }
+  a = mix(max(a, smoothstep(.01 + .1 * at, .06 + .1 * at, t)), a, smoothstep(.09, .15, way)); return mix(town, a, in_);
+}
+// when the sun is gone, the sky over the hills is gold, then rose, before it gets blue: the long way through the air takes the blue out of the light.
+// l: the light of the picture, h: height over the horizon (radians), d: direction from above, k: how much of it
+vec3 glow(vec3 l, float h, vec2 d, float k, float more) {
+  k *= uCloud.w * exp(-pow(max(h - .04, 0.) / .13, 2.)) * mix(.6, 1.15, smoothstep(-.5, .8, dot(d, vec2(.27066, -.96267)))); float u = smoothstep(0., .12, h);
+  return l * exp(-k * mix(vec3(0., .62, 1.25), vec3(0., .46, .26), u)) + k * more * mix(vec3(1.6, .42, .03), vec3(.5, .1, .14), u);
 }
 vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
   vec3 a = textureGrad(tS0, uv, gx, gy).rgb; bool lamps = uLamp.y >= 0.;
@@ -110,6 +127,7 @@ vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
     vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q);
     a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + (toLight(n) - l) * lampAt(p));
   }
+  if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .12 + .45 * smoothstep(9., 60., r), .3)); } // the haze in front of the hills takes a part of it
   float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); if (s < .004) return a;
   vec3 b = uLife.z > 0. ? textureGrad(tU1, uv, gx, gy).rgb : vec3(0.); if (!lamps && uLife.z < 1.) b = mix(textureGrad(tU0, uv, gx, gy).rgb, b, uLife.z);
   vec3 l = toLight(a); return toShow(l + (toLight(b) - l) * s);
@@ -266,7 +284,8 @@ float streaks(vec3 d) {                                                         
 }
 vec3 heaven(vec2 uv, vec3 d) {
   vec3 a = mix(texture(tS0, uv).rgb, texture(tS1, uv).rgb, uLife.y), u = texture(tU0, uv).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, texture(tU1, uv).rgb, uLife.z), uLife.w);
-  float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud * (.72 + .7 * pow(max(dot(normalize(d.xz), vec2(.27066, -.96267)), 0.), 3.)); return toShow(mix(l, sun, n));
+  if (uCloud.w > 0.) a = toShow(glow(toLight(a), asin(clamp(d.y, -1., 1.)), normalize(d.xz), 1., 1.));
+  float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), vec2(.27066, -.96267)), 0.), 3.)); return toShow(mix(l, sun, n));
 }
 `;
 export const skyFS = VERSION + PRECISION + PICTURES + LIFE + HEAVEN + `

@@ -26,31 +26,31 @@ export const MILESTONES = [
   ["2027-07-01", "Block A possession", "FGEHA's target date to hand over the plots of the first block."],
 ];
 
-// An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }
+// An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }. A point is one text, or [first words, text]
 export const FAQ = [
-  ["I live abroad. Can I buy a plot?", "Yes, with your NICOP (the identity card for overseas Pakistanis), through the same transfer. The first calls can be by video: we show you the plot on the official plan and tell you what the check of the papers found. At the transfer, the buyer gives fingerprints at the authority in Islamabad. Ask us about your case before you book a flight."],
-  ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["the transfer fee of the authority", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
-  ["What do I need for the transfer?", "Your original CNIC or NICOP and the payment (pay order, bank transfer or another mode that the authority accepts). We tell you the exact list for your plot before the date."],
+  ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). The transfer is the same.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA."]], then: "Ask us about your case before you book a flight." }],
+  ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
+  ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
   ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
   ["Which plot sizes are there?", "1 Kanal (50 × 90 ft, 500 sq yd), 14 Marla (40 × 80 ft, 356 sq yd) and 10 Marla (32 × 70 ft, 249 sq yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
 ];
-export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${a.list.join(", ")}. ${a.then}`);
-export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${a.p}</p><ul class="dots">${a.list.map((x) => `<li>${x}</li>`).join("")}</ul><p>${a.then}</p><p><a class="link" href="${a.link[1]}" target="_blank" rel="noopener">${a.link[0]}</a></p>`);
+export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${Array.isArray(a.list[0]) ? a.list.map((x) => x.join(": ")).join(" ") : a.list.join(", ") + "."} ${a.then}`);
+export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${a.p}</p><ul class="dots">${a.list.map((x) => `<li>${Array.isArray(x) ? `<b>${x[0]}:</b> ${x[1]}` : x}</li>`).join("")}</ul><p>${a.then}</p>${a.link ? `<p><a class="link" href="${a.link[1]}" target="_blank" rel="noopener">${a.link[0]}</a></p>` : ""}`);
 
 // the questions on the home page: only those that the page itself does not answer. The buying guide has them all. Who develops
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
 export const HOME_FAQ = FAQ.slice(0, 5);
 
-// [name, text, a list of points (only where a step has one)]
+// [name, text, words before the list and the list itself (only where a step has one)]
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
-  ["We check the papers", "Before you pay anything, we check:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
-  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt. The token agreement must say:", ["who holds the money", "when you get it back", "what happens if the NDC is not approved"]],
-  ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. The authority must approve it."],
-  ["Transfer", "You and the seller go to the authority with your CNIC or NICOP and give your fingerprints. We go with you."],
-  ["Allotment letter", "The authority gives you a receipt, then the allotment letter in your name."],
+  ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
+  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt.", "The token agreement must say:", ["who holds the money", "when you get it back", "what happens if the NDC is not approved"]],
+  ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. FGEHA must approve it."],
+  ["Transfer", "You and the seller go to FGEHA in Islamabad and give your fingerprints. You pay the rest of the price. We go with you."],
+  ["Allotment letter", "FGEHA gives you a receipt, then the allotment letter in your name."],
 ];
 
 // ---------------------------------------------------------------- prices and the outlook

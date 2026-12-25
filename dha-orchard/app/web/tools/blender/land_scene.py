@@ -104,8 +104,8 @@ def terrain(k, fine):                                                           
 def buildings():
     B = np.load(LAND + '/buildings.npz'); P, S, H, C, Y, DS, L = B['pts'], B['start'], B['h'], B['c'], B['y'], B['ds'], B['lum']; rng = np.random.default_rng(11)
     keep = np.flatnonzero(DS > .012); n = len(keep); cnt = (S[1:] - S[:-1])[keep]; say('buildings', n)
-    roofs = np.float32([(.34, .315, .27), (.40, .375, .325), (.24, .15, .105), (.30, .25, .19), (.26, .265, .27), (.20, .19, .175)]); walls = np.float32([(.42, .38, .31), (.50, .46, .39), (.36, .31, .24), (.30, .18, .12), (.44, .42, .38), (.40, .33, .24)])
-    ri, wi = rng.choice(6, n, p=(.33, .2, .13, .17, .07, .10)), rng.choice(6, n, p=(.26, .24, .16, .08, .14, .12)); tone = .80 * np.clip(rng.normal(1, .14, n), .6, 1.35) * np.clip(.72 + L[keep] * 1.9, .7, 1.15)
+    roofs = np.float32([(.40, .375, .325), (.56, .54, .49), (.30, .165, .105), (.38, .315, .235), (.29, .29, .285), (.17, .165, .155)]); walls = np.float32([(.42, .38, .31), (.50, .46, .39), (.36, .31, .24), (.30, .18, .12), (.44, .42, .38), (.40, .33, .24)])
+    ri, wi = rng.choice(6, n, p=(.30, .22, .13, .19, .08, .08)), rng.choice(6, n, p=(.26, .24, .16, .08, .14, .12)); tone = .86 * np.clip(rng.normal(1, .16, n), .6, 1.4) * np.clip(.72 + L[keep] * 1.9, .7, 1.15)
     rc, wc = roofs[ri] * tone[:, None], walls[wi] * tone[:, None]; near = (DS[keep] < 5.5)
     vs, ls, st, cc, uu, rr, nv, nl = [], [], [0], [], [], [], 0, 0
     def add(v, f, col, uv, r):                                                   # v: (k,3), f: list of index lists (as an array of equal length)
@@ -131,6 +131,29 @@ def buildings():
     me = mesh('buildings', np.vstack(vs), np.array(st), np.concatenate(ls), building_mat()); ca = me.attributes.new('col', 'FLOAT_COLOR', 'CORNER'); ca.data.foreach_set('color', np.vstack(cc).astype(np.float32).ravel())
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.vstack(uu).astype(np.float32).ravel()); me.attributes.new('rnd', 'FLOAT', 'CORNER').data.foreach_set('value', np.concatenate(rr)); obj('buildings', me); say('building mesh', len(st) - 1, 'faces')
 
+def town():                                                                       # what makes the houses a town (land_data.py --town): walls around the yards, upper floors, solar panels, trees in the yards. Illustration only
+    T = np.load(LAND + '/town.npz'); rng = np.random.default_rng(31); cols = np.float32([(.42, .38, .31), (.50, .46, .39), (.36, .31, .24), (.30, .18, .12), (.44, .42, .38), (.40, .33, .24)]); roofs = np.float32([(.40, .375, .325), (.56, .54, .49), (.38, .315, .235), (.29, .29, .285)])
+    V, C_, U_ = [], [], []                                                       # faces with four corners, their colour (alpha 0: a wall with windows, 1: without), their place on the wall in metres
+    def quads(v, col, uv=None): V.append(np.asarray(v, np.float32)); C_.append(np.repeat(np.asarray(col, np.float32)[:, None], 4, 1)); U_.append(np.zeros((len(v), 4, 2), np.float32) if uv is None else np.asarray(uv, np.float32))
+    def block(c, u, a, b, z0, z1, side, top):                                    # boxes: c middle, u long side, a and b half sizes
+        g = np.stack([-u[:, 1], u[:, 0]], 1); k = [c - u * a[:, None] - g * b[:, None], c + u * a[:, None] - g * b[:, None], c + u * a[:, None] + g * b[:, None], c - u * a[:, None] + g * b[:, None]]; lo = [np.column_stack([p, z0]) for p in k]; hi = [np.column_stack([p, z1]) for p in k]
+        for i in range(4):
+            j = (i + 1) % 4; l = np.hypot(*(k[j] - k[i]).T); z_ = np.zeros(len(l)); quads(np.stack([lo[i], lo[j], hi[j], hi[i]], 1), side, np.stack([np.stack([z_, z_], 1), np.stack([l, z_], 1), np.stack([l, z1 - z0], 1), np.stack([z_, z1 - z0], 1)], 1))
+        quads(np.stack(hi, 1), top)
+    w, y = T['wall'].astype(np.float64), T['wy'].astype(np.float64); a, b = np.stack([w[:, 0], -w[:, 1]], 1) * M, np.stack([w[:, 2], -w[:, 3]], 1) * M; d = b - a; l = np.hypot(*d.T); ok = l > 1.5; a, b, d, l, w, y = (q[ok] for q in (a, b, d, l, w, y)); u = d / l[:, None]; g = np.stack([-u[:, 1], u[:, 0]], 1) * .12
+    n = w[:, 5].astype(int); own = np.random.default_rng(32); wc = cols[own.choice(6, n.max() + 1, p=(.26, .24, .16, .10, .14, .10))] * own.uniform(.80, 1.12, (n.max() + 1, 1)).astype(np.float32); col = np.column_stack([wc[n], np.ones(len(n))]); cap = col * [1.12, 1.12, 1.12, 1]; z0, z1 = y * M - .6, y * M + w[:, 4:5]
+    for s_ in (1, -1): p, q = (a + g * s_, b + g * s_) if s_ < 0 else (b + g * s_, a + g * s_); i, j = (0, 1) if s_ < 0 else (1, 0); quads(np.stack([np.column_stack([p, z0[:, i]]), np.column_stack([q, z0[:, j]]), np.column_stack([q, z1[:, j]]), np.column_stack([p, z1[:, i]])], 1), col)
+    quads(np.stack([np.column_stack([a - g, z1[:, 0]]), np.column_stack([b - g, z1[:, 1]]), np.column_stack([b + g, z1[:, 1]]), np.column_stack([a + g, z1[:, 0]])], 1), cap); nw = len(w)
+    q = T['up'].astype(np.float64); y = T['uy'].astype(np.float64) * M; n = q[:, 8].astype(int); r = rng.integers(0, 4, len(q)); c = np.stack([q[:, 0], -q[:, 1]], 1) * M; u = np.stack([q[:, 2], -q[:, 3]], 1); wc = cols[rng.integers(0, 6, len(q))] * rng.uniform(.8, 1.12, (len(q), 1))
+    block(c, u, q[:, 4], q[:, 5], y + q[:, 6] - .1, y + q[:, 6] + q[:, 7], np.column_stack([wc, np.zeros(len(q))]), np.column_stack([roofs[r] * rng.uniform(.75, 1.05, (len(q), 1)), np.ones(len(q))]))
+    k = np.flatnonzero(rng.random(len(q)) < .5); t = rng.uniform(-.5, .5, (len(k), 2)); u2 = u[k]; g2 = np.stack([-u2[:, 1], u2[:, 0]], 1); block(c[k] + u2 * (q[k, 4] * t[:, 0])[:, None] + g2 * (q[k, 5] * t[:, 1])[:, None], u2, np.full(len(k), .62), np.full(len(k), .62), y[k] + q[k, 6] + q[k, 7] - .1, y[k] + q[k, 6] + q[k, 7] + 1.3, *(np.column_stack([np.where((rng.random(len(k)) < .4)[:, None], np.float32([(.10, .17, .28)]), np.float32([(.52, .52, .50)])), np.ones(len(k))]),) * 2)       # water tanks
+    v, c_, u_ = np.concatenate(V), np.concatenate(C_), np.concatenate(U_); me = mesh('town', v.reshape(-1, 3), np.arange(0, 4 * len(v) + 1, 4), np.arange(4 * len(v)), bpy.data.materials['building']); me.attributes.new('col', 'FLOAT_COLOR', 'CORNER').data.foreach_set('color', c_.ravel()); me.uv_layers.new(name='UVMap').data.foreach_set('uv', u_.ravel()); me.attributes.new('rnd', 'FLOAT', 'CORNER').data.foreach_set('value', np.repeat(rng.random(len(v)), 4).astype(np.float32)); obj('town', me)
+    q = T['sun'].astype(np.float64); y = T['sy'].astype(np.float64) * M + q[:, 4]; P_ = []                                                                                     # rows of panels on frames: they run from east to west and look to the south (-X)
+    for (x, z, r, k, h_, n_), y_ in zip(q, y):
+        k = int(k); L = math.sqrt(max(r * r - (k * 1.25) ** 2 * .6, 1.)); c = np.array([x * M, -z * M])
+        for j in range(k): x0 = c[0] + (j - (k - 1) / 2) * 2.5; P_.append([(x0 - .95, c[1] + L, y_ + .45), (x0 - .95, c[1] - L, y_ + .45), (x0 + .95, c[1] - L, y_ + 1.15), (x0 + .95, c[1] + L, y_ + 1.15)])
+    P_ = np.array(P_, np.float32); m, n = mat('solar'); n('ShaderNodeOutputMaterial', None, i_0=n('ShaderNodeBsdfPrincipled', i_Base_Color=(.010, .018, .045, 1), i_Roughness=.22)); obj('town-solar', mesh('town-solar', P_.reshape(-1, 3), np.arange(0, 4 * len(P_) + 1, 4), np.arange(4 * len(P_)), m))
+    t = T['tree']; scatter('town-trees', bpy.data.collections['trees'], np.stack([t[:, 0] * M, -t[:, 1] * M, T['ty'] * M - .15], 1), np.where(t[:, 3] == 6, t[:, 2] * .4, t[:, 2]), t[:, 3].astype(int), rng.uniform(0, 6.28, len(t))); say('town: walls', nw, 'upper floors', len(T['up']), 'solar', len(P_), 'trees', len(t))
 def tree_proto(name, kind, seed, m, trunk):                                      # a tree of height 1: a trunk, and a crown of many small leaf patches on several rounded lobes
     rng = np.random.default_rng(seed); V, F, tone, mi = [], [], [], []
     def quad(c, n, s, t, asp=1.):
@@ -183,8 +206,8 @@ def protos(name, items):
     for k, me in enumerate(items): c.objects.link(bpy.data.objects.new(f'{name}-{k:02d}', me))       # index = name order; the collection is not in the scene, so it does not show itself
     return c
 def trees():
-    bark = flat_mat('bark', (.11, .085, .06), .9); g = [leaf_mat('leaf-a', (.036, .062, .016, 1), (.085, .115, .030, 1)), leaf_mat('leaf-b', (.028, .050, .018, 1), (.060, .092, .030, 1)), leaf_mat('leaf-c', (.055, .070, .020, 1), (.120, .125, .040, 1))]
-    pine = leaf_mat('leaf-pine', (.018, .036, .014, 1), (.036, .060, .022, 1)); palm = leaf_mat('leaf-palm', (.050, .085, .022, 1), (.090, .125, .036, 1))
+    bark = flat_mat('bark', (.11, .085, .06), .9); g = [leaf_mat('leaf-a', (.052, .088, .022, 1), (.112, .156, .040, 1)), leaf_mat('leaf-b', (.042, .072, .024, 1), (.084, .126, .040, 1)), leaf_mat('leaf-c', (.074, .096, .026, 1), (.152, .164, .050, 1))]
+    pine = leaf_mat('leaf-pine', (.020, .040, .015, 1), (.042, .068, .025, 1)); palm = leaf_mat('leaf-palm', (.062, .104, .027, 1), (.112, .152, .044, 1))
     it = [tree_proto(f't{k}', 'leaf', 20 + k, g[k % 3], bark) for k in range(6)] + [tree_proto('bush', 'bush', 40, g[2], bark), tree_proto('pine', 'pine', 41, pine, bark), tree_proto('palm', 'palm', 42, palm, bark)]
     C = protos('trees', it); T = np.load(LAND + '/trees.npz'); rng = np.random.default_rng(3); co = np.stack([T['x'] * M, -T['z'] * M, T['y'] * M - .15], 1); hill = (T['x'] > 24) & (T['y'] > .3)
     scatter('trees', C, co[~hill], T['s'][~hill], T['k'][~hill], rng.uniform(0, 6.28, (~hill).sum())); say('trees', int((~hill).sum()))
@@ -235,7 +258,7 @@ def lampmap():                                                                  
 
 if MODE == 'build':
     os.environ.setdefault('OPENCV_IO_ENABLE_OPENEXR', '1'); bpy.ops.wm.read_factory_settings(use_empty=True); lampmap(); LAMPIMG = img(LAND + '/lamps.png')
-    r = terrain('core', None); r = terrain('near', r); r = terrain('mid', r); terrain('far', r); buildings(); trees(); cars(); gate(); lamps()
+    r = terrain('core', None); r = terrain('near', r); r = terrain('mid', r); terrain('far', r); buildings(); trees(); town(); cars(); gate(); lamps()
     bpy.ops.wm.save_as_mainfile(filepath=LAND + '/land.blend', compress=False); say('saved', os.path.getsize(LAND + '/land.blend') // 2 ** 20, 'MB'); sys.exit()
 
 # ------------------------------------------------------------------------------------------------ render

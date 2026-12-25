@@ -55,7 +55,7 @@ function hero(m) {
     <div class="hero">
       <h1 class="mega"><span class="ln">Your plot in</span> <span class="l2"><span class="ln">DHA<i class="br"></i> Margalla</span> <span class="ln">Orchard.</span></span></h1>
       <div class="heroend">
-        <p class="lead">${esc(m.company)} helps you find, check and buy a plot on Park Road, Islamabad. <span class="ask">1 Kanal in Blocks A to C: asking price <b>${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore</b> <span class="when">(Oct and Nov 2026).</span></span></p>
+        <p class="lead">${esc(m.company)} is a private company. We help you find, check and buy a plot on Park Road, Islamabad. <span class="ask">1 Kanal in Blocks A to C: asking price <b>${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore</b> <span class="when">(Oct and Nov 2026).</span></span></p>
         <div class="row"><a href="#book" class="btn rose big hidep">Book a call</a><button type="button" class="btn line big" data-mapopen="all">See the plan</button><button type="button" class="btn line big sun" data-daynight aria-label="Show the land at night">${SUN}<span>Night</span></button></div>
         <p class="truth">3D picture of the finished plan on the real land. Site work is in progress.</p>
       </div>
@@ -97,8 +97,8 @@ export function pricePanel(b, m) {
   const bar = (label, v, cls, extra = "") => `<tr class="${cls}" style="--v:${(v / max).toFixed(4)}"><th scope="row">${label}</th><td><i></i><b>${f2(v)}</b>${extra}</td></tr>`;
   return `<div class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
       <h3 class="sr">Block ${b}</h3>
-      <p class="fig"><b>${f2(o.mid)}</b><span>crore<small>${range ? `Middle price. Asking prices ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
-      <p class="plus">Plus <span class="wide">the transfer fee, taxes and any unpaid development charges</span><span class="low">fees and taxes</span>. <a href="#questions" data-open="fees">What are these?</a></p>
+      <p class="fig"><b>${f2(o.mid)}</b><span>crore for 1 Kanal<small>${range ? `Middle price. Asking prices ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
+      <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus fees and taxes</a></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
       <p class="say">${esc(x.line)}<span>${x.more ? " " + esc(x.more) : ""} About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</span></p>
       <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button></div>
@@ -109,7 +109,7 @@ function prices(m) {
       <h2>1 Kanal prices by block</h2>
       <div class="tabs3" role="tablist" aria-label="Blocks">${PRICED.map((b, i) => `<button type="button" role="tab" id="tab-${b}" aria-controls="pr-${b}" aria-selected="${!i}" data-tab3="${b}"${i ? ' tabindex="-1"' : ""}>Block ${b}</button>`).join("")}</div>
       <div class="pans">${PRICED.map((b, i) => pricePanel(b, m).replace('class="pan"', `class="pan${i ? "" : " on"}"`)).join("")}</div>
-      <p class="note">Crore for 1 Kanal. The outlook is our team's view, not a promise. Blocks D to H: ask us.</p>
+      <p class="note">Outlook: our team's view, not a promise. <span>Blocks D to H: ask us.</span></p>
     </div></div></section>`;
 }
 
@@ -152,16 +152,15 @@ function bothLands(orch) {
 }
 function enclave() {
   const orch = PRICED.reduce((a, b) => a + outlook(b).mid, 0) / PRICED.length;
-  return `<section class="paper p-enc" data-tone="dark"><div class="both">
-      <div class="bothsay"><h2>4 km away, DHA asks ${f2(ENCLAVE[2][1])} crore.</h2>
-        <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p></div>
-      ${bothLands(orch)}
-    </div><div class="wrap two">
+  return `<section class="paper p-enc" data-tone="dark"><div class="enc">
+      <div class="encside"><div class="lane"><div class="bothsay"><h2>4 km away, Margalla Enclave costs ${f2(ENCLAVE[2][1])} crore.</h2>
+        <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p></div></div>
       <div class="say2"><p>In Blocks A, B and C, the middle asking price for 1 Kanal is ${f2(orch)} crore. The average of ${LISTINGS_1K} listings in the whole scheme is lower, about ${TODAY_1K} crore.</p>
         <p>This gap is the reason for our outlook. We expect the average to reach about 85% of today's Enclave price by July 2027, and the same price by the end of 2028. Blocks A, B and C start higher, so our outlook for them is higher too.</p>
         <p class="fall"><b>Prices can also fall.</b> Past prices do not tell you future prices.</p>
-        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: asking prices of October and November 2026. 4 km is the straight line from middle to middle. The area of the Enclave is from OpenStreetMap.</p></div>
-      <figure class="chart" data-chart>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div></figure>
+        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: asking prices of October and November 2026. 4 km is the straight line from middle to middle. The area of the Enclave is from OpenStreetMap.</p></div></div>
+      ${bothLands(orch)}
+      <figure class="chart" data-chart><figcaption>Price of a 1 Kanal plot</figcaption>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div></figure>
     </div></section>`;
 }
 
@@ -223,11 +222,14 @@ function dates(m) {
         <figcaption class="note">Our photos from the site, 17 November 2026.</figcaption></figure>
     </div></section>`;
 }
-export const stepList = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t, d, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}</div>${pics[i] || ""}</li>`).join("")}</ol>`;
+const ticks = (list) => `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>`;
+export const stepList = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t, d, say, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<div class="chk"><p>${say}</p>${ticks(list)}</div>` : ""}</div>${pics[i] || ""}</li>`).join("")}</ol>`;
+// where the six steps stand side by side, their two lists stand below them, each on one line: so all six columns have about the same length
+const checks = () => `<dl class="chk2">${STEPS.map(([, , say, list], i) => (list ? `<div><dt><i>${i + 1}</i>${say}</dt><dd>${ticks(list)}</dd></div>` : "")).join("")}</dl>`;
 function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="dark"><div class="wrap">
       <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><div><p class="lead">Six steps. We do them with you.</p><a class="link" href="/buying-guide">Read the buying guide</a></div></div>
-      ${stepList()}
+      ${stepList()}${checks()}
     </div></section>`;
 }
 function questions() {
