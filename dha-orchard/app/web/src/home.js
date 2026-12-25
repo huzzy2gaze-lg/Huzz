@@ -23,11 +23,12 @@ const UNIT = 4367 / 2096.1, plan2 = (x, y) => [(x * UNIT - 2183.5) / 436.7, (y *
 
 // names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right, more].
 // under: the plate hangs so far under its point. stem: the line on phones. tall and wide: the line on upright tablets and on wide screens, in parts of the width.
-// The names at the gate stand close together: so each one is near its own point, and none lies on the yellow road
+// The names at the gate stand close together: so each one is near its own point, and none lies on the yellow road.
+// way: the far end of the yellow road. An arrow stands there; it points away from this second point. The shortest way to the Red Zone goes along the whole line
 const GATE = [-3.862, 0.03, -3.898];
 const PLACES = [
   ["Main gate", ...GATE, 1, { under: 12 }], ["COMSATS University", -4.35, 0.03, -4.95, 1, { stem: 40, tall: 0.128, wide: 0.046 }], ["Park Road", 0.6, 0.03, -5.97, -1], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
-  ["Rawal Lake", 12.2, 0.1, -12.6, 0],
+  ["Rawal Lake", 12.2, 0.1, -12.6, 0], ["To the Red Zone, 10 km", 8.846, 0.03, -16.744, -1, { way: [8.849, 0.03, -16.156] }],
 ];
 const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
 const MID = [0, 0, 0.35, 0.319, 0.2, 0.2, 0.2];                                 // the middle of what the tall pictures of these places show (hills to gate, the scheme, Block A, B, C), in parts of their height
@@ -134,7 +135,7 @@ function measure() {
   const hero = /([\d.]+)px/.exec(getComputedStyle(H.ridge.lastElementChild).objectPosition); // the first picture: src/home.css moves it (--d0), so that it stands right before this script runs
   H.m.drop = stack ? wins.map((w, i) => (!i ? (hero ? +hero[1] : 0) : w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? (phone ? -16 : 64) : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null;
   // beside the words: a window that is not so wide cuts the wide pictures at the left and at the right (a tablet, a phone on its side). There each picture stands so much more to one side that its subject is whole between the words and the edge of the window
-  const iw = Math.max(sh * 2.4, sw), aside = (s) => { if (!s) return 0; const a = sw / 2 + s[0] * iw, b = sw / 2 + s[1] * iw, to = sw - 18; return Math.round(clamp(b > to || b - a > to - H.m.colR ? to - b : Math.max(0, H.m.colR - a), (sw - iw) / 2, (iw - sw) / 2)); }, moves = stack ? [] : PATH.map((k, i) => aside(i === 2 ? [-0.012, 0.2] : i >= FIRST && i < FIRST + PRICED.length ? [-0.0345, 0.3095] : null));
+  const iw = Math.max(sh * 2.4, sw), aside = (s) => { if (!s) return 0; const a = sw / 2 + s[0] * iw, b = sw / 2 + s[1] * iw, to = sw - 18; return Math.round(clamp(b > to || b - a > to - H.m.colR ? to - b : Math.max(0, H.m.colR - a), (sw - iw) / 2, (iw - sw) / 2)); }, moves = stack ? [] : PATH.map((k, i) => aside(i === 2 ? [-0.045, 0.2] : i >= FIRST && i < FIRST + PRICED.length ? [-0.0345, 0.3095] : null));
   H.m.side = moves.some(Boolean) ? moves : null; drops(); // the two numbers: the ends of the subject (Park Road from the gate, the rose line around the block), from the middle of the picture, in widths of the picture
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
@@ -247,10 +248,9 @@ function sheet(name, on, html) {
 }
 const path = (pts) => "M" + pts.map((q) => q.x.toFixed(1) + "," + q.y.toFixed(1)).join("L");
 function overlay() { H.seen = shown(); road(); rims(); }
-function road() { // Park Road from the main gate
-  const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<defs><radialGradient id="roadend"><stop offset=".05"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="roadmask" maskUnits="userSpaceOnUse" x="-9999" y="-9999" width="19998" height="19998"><rect fill="#fff" x="-9999" y="-9999" width="19998" height="19998"/><circle fill="url(#roadend)"/></mask></defs><g mask="url(#roadmask)"><path pathLength="1"/><path pathLength="1"/></g>'); if (!e) return;
-  const l = soften(route, false, 0.3).map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind), d = path(l), end = l[l.length - 1], from = l[Math.floor(l.length * 0.8)], c = e.querySelector("circle"); for (const k of e.querySelectorAll("g path")) k.setAttribute("d", d);
-  c.setAttribute("cx", end.x); c.setAttribute("cy", end.y); c.setAttribute("r", Math.hypot(end.x - from.x, end.y - from.y)); // the far end of the road fades out
+function road() { // Park Road from the main gate. Its far end has an arrow and a name (names())
+  const e = sheet("road", !H.live && H.s.act === "where" && (H.pic === 2 || (H.strip && H.strip.names)) && route && views, '<path pathLength="1"/><path pathLength="1"/>'); if (!e) return;
+  const d = path(soften(route, false, 0.3).map(([x, z]) => place([x, 0.03, z], 2)).filter((q) => q && !q.behind)); for (const k of e.children) k.setAttribute("d", d);
   void e.getBoundingClientRect(); e.classList.add("on");
 }
 function rims() { // the borders of the blocks: a thin line around each of them beside "Every plot has a number", the rose line around the block of the price card
@@ -376,7 +376,7 @@ function middles(i) {
 function names(s) {
   const want = new Map();
   if (s.act === "gate") want.set("Main gate", { html: "Main gate", p: GATE });
-  if (s.act === "where") { const short = H.m.phone || (!H.m.stack && innerWidth < 1440); for (const [t, x, h, z, a, near] of PLACES) want.set(t, { html: short ? t.replace(" University", "") : t, p: [x, h, z], a, ...near, ...(near && near.tall && !H.m.phone && { stem: Math.round((H.m.stack ? near.tall : near.wide) * innerWidth) }) }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
+  if (s.act === "where") { const short = H.m.phone || (!H.m.stack && innerWidth < 1440); const few = innerWidth < 350 || (!H.m.stack && H.m.sh <= 480); for (const [t, x, h, z, a, near] of PLACES) if (!few || !t.startsWith("COMSATS")) want.set(t, { html: few && !H.m.phone ? t.replace(/^To the |, 10 km/g, "") : short ? t.replace(/ University|, 10 km/, "") : t, p: [x, h, z], a, ...near, ...(near && near.tall && !H.m.phone && { stem: Math.round((H.m.stack ? near.tall : near.wide) * innerWidth) }) }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); } // few: no room for COMSATS, and the headline and the list name it already
   const letters = s.act === "numbers" ? (G.geo ? Object.keys(G.geo.blocks) : []) : s.block ? [s.block] : [];
   for (const b of letters) { if (G.geo && G.geo.blocks[b]) { const [x, z] = middles(s.block ? FIRST + PRICED.indexOf(b) : PLAN)[b]; want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);
@@ -384,10 +384,10 @@ function names(s) {
   let n = 0; for (const [k, w] of want) {
     let t = H.tags.get(k);
     if (!t) { const el = document.createElement("div"); H.tagbox.append(el); t = { el }; H.tags.set(k, t); }
-    t.el.className = "tag " + (w.cls || "") + (w.under ? "under" : "") + (t.el.classList.contains("on") ? " on" : "");
+    t.el.className = "tag " + (w.cls || "") + (w.under ? "under" : w.way ? "way" : "") + (t.el.classList.contains("on") ? " on" : "");
     if (t.html !== w.html) { t.html = w.html; t.el.innerHTML = `<span>${w.html}</span>`; }
     const r = t.el.firstElementChild; t.w = r.offsetWidth; t.h = r.offsetHeight; t.under = !!w.under; t.stem0 = w.under || w.stem || parseFloat(getComputedStyle(t.el).getPropertyValue("--stem")) || 44;
-    t.p = w.p; t.a = w.a || 0; t.rank = n++; t.want = true;
+    t.p = w.p; t.way = w.way; t.a = w.a || 0; t.rank = n++; t.want = true;
   }
   moved();
 }
@@ -399,26 +399,28 @@ function moved() { // after every drawn frame of the land
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;
-    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && (t.under ? q.y > roof + 8 && q.y + t.stem0 + t.h < low - 6 : q.y - t.h > roof + 13 && q.y < low - 8);
+    t.q = q; const see = rest && !(t.way && H.live && L.driven < 0.98) && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && (t.under ? q.y > roof + 8 && q.y + t.stem0 + t.h < low - 6 : q.y - t.h > roof + 13 && q.y < low - 8);
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
-  list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
+  list.sort((a, b) => !!b.way - !!a.way || b.q.y - a.q.y); // the end of the road has a fixed place. Then from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
   // beside "On Park Road" no line goes through another name: a name without a place chooses first at the next try. Then one stays away: this one, or the least important one (the first three in the list always stay)
-  const lid = roof - 12, neat = H.s.act === "where", went = new Set(), through = (x, a, b, d) => neat && x > d.x0 - 4 && x < d.x1 + 4 && a < d.y1 && b > d.y0; let rows = list, out;
+  const lid = roof - 12, neat = H.s.act === "where", tight = neat && !H.m.stack && B <= 480, went = new Set(), through = (x, a, b, d) => neat && x > d.x0 - 4 && x < d.x1 + 4 && a < d.y1 && b > d.y0; let rows = list, out;
   do { // no room for one of them: the farthest one stays away, and the others find their places again
     const done = []; out = null;
     for (const t of rows) {
-      const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - roof - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
+      const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - roof - 4); let x0 = 0, stem = first, free = false, best = null; // near the menu: a shorter line
+      if (t.way) { const f = spot(t.way), wide = !H.m.stack && q.x - w - 18 > side + 4; x0 = wide ? q.x - w - 18 : clamp(q.x + 18 - w, 8, W - w - 8); t.x0 = x0; t.up = wide ? -h / 2 : 13; t.el.style.setProperty("--turn", Math.atan2(q.y - f.y, q.x - f.x).toFixed(2) + "rad"); done.push({ x0, x1: x0 + w, y0: q.y - t.up - h, y1: q.y - t.up, x: q.x, y: q.y }); continue; } // before the arrow, or above it
       if (t.under) { x0 = clamp(q.x + own, Math.max(8, side), W - w - 8); t.x0 = x0; t.up = t.stem0; done.push({ x0, x1: x0 + w, y0: q.y + t.stem0, y1: q.y + t.stem0 + h, x: q.x, y: q.y }); continue; }
       for (const d of [own, own - w * 0.36, own + w * 0.36]) {
         x0 = clamp(q.x + d, Math.max(8, side), W - w - 8);
         for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => (x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) || through(q.x, y1, q.y, d) || through(d.x, d.y1, d.y, { x0, x1: x0 + w, y0: y1 - h, y1 })) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
+        if (free && tight) { if (!best || stem < best[1] - 9) best = [x0, stem]; free = false; } // a low window: the shortest of the three lines
         if (free) break;
       }
-      if (!free) out = t;
+      if (best) [x0, stem] = best; else if (!free) out = t;
       t.x0 = x0; t.up = stem; done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem, x: q.x, y: q.y });
     }
-    if (out && neat && !went.has(out)) { went.add(out); rows = [out, ...rows.filter((t) => t !== out)]; }
+    if (out && neat && !went.has(out)) { went.add(out); rows = [...rows.filter((t) => t.way), out, ...rows.filter((t) => t !== out && !t.way)]; }
     else if (out) { const g = neat && out.rank < 3 ? rows.reduce((a, b) => (b.rank > a.rank ? b : a)) : out; g.el.classList.remove("on"); rows = list.filter((t) => rows.includes(t) && t !== g); went.clear(); }
   } while (out);
   for (const t of rows) {

@@ -157,12 +157,12 @@ export async function makeLand(o) {
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
-    if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x, 1);
+    if (road.mesh && road.on.x > 0.004) rope(road.mesh, line, 1.35, 9, hex("#F0C96A"), road.draw.x, road.on.x);
     if (plan && areas.x > 0.004) (plan.net.length ? plan.net : plan.rims.flat()).forEach((m) => rope(m, line, 0.7, 0, hex("#EAF1EE"), 1, areas.x * 0.8));
     if (plan) rims.forEach((q, k) => { if (q.on.x > 0.004 && plan.rims[k]) plan.rims[k].forEach((m) => rope(m, line, 1.125, 9, q.col, q.draw.x, q.on.x)); });
     gl.bindVertexArray(null); if (part) gl.disable(gl.SCISSOR_TEST);
   }
-  const rope = (m, line, half, glow, uCol, how, on, uTail = 0) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on], uTail }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
+  const rope = (m, line, half, glow, uCol, how, on) => { gl.bindVertexArray(m.vao); for (const g of glow ? [glow, 0] : [0]) { P.ribbon.use({ ...line, uW: [half, g], uCol, uDraw: [how, on] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, m.count); count(3 * m.count); } };
   const ropeMesh = (r) => { const m = mesh(gl, r.data, null, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.FLOAT, false, 16, 32], [2, 3, gl.FLOAT, false, 16, 64]]); m.count = r.n * 2; return m; };
 
   // ---- the clock: a frame is drawn only when something moves or changed
@@ -260,6 +260,7 @@ export async function makeLand(o) {
       if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } fly.soon = 1 - (fly.late || 0); life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, ms);
     },
     flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.soon = 0; fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, ms * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
+    get driven() { return road.draw.x; },                                                                                                // how far is the yellow road drawn? 0 to 1
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb, via) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb
       const to = vb ? onPlan(vb) : fly.vb, n = vb ? view(f, to, via && onPlan(via)) : at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = to ? groundAt(to[0], to[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];

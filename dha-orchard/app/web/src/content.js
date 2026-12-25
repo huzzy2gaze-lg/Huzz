@@ -10,7 +10,7 @@ export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223
 // outlookFrom: when the price moves, the outlook targets stay where the team set them (from the October 2026 price),
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
-  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Near the main entrance.", more: "Next to the Margalla Orchards Walk commercial area.", place: "Near the main entrance, next to the Margalla Orchards Walk commercial area.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
+  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Near the main entrance.", more: "Next to the Margalla Orchards Walk commercial area.", lead: "The first block that FGEHA plans to hand over. Near the main entrance, next to the Margalla Orchards Walk commercial area.", place: "Near the main entrance, next to the Margalla Orchards Walk commercial area.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
   B: { plots: 763, sizes: "1 Kanal", line: "In the middle of the plan. Possession after Block A.", place: "In the middle of the plan.", price: [3.75, 4.55], size: "1 Kanal" },
   C: { plots: 466, sizes: "1 Kanal", line: "Near the middle of the plan, between Blocks A and E. Possession after Block A.", place: "Near the middle of the plan, between Blocks A and E.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
   D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
@@ -50,7 +50,7 @@ export const HOME_FAQ = FAQ.slice(0, 7);
 export const STEPS_BRIEF = ["We help you choose a plot.", "Five checks of the plot and the seller.", "You pay the first part of the price and get a signed receipt.", "The No Demand Certificate: nothing is owed on the plot.", "You and the seller go to FGEHA. You pay the rest.", "FGEHA gives it to you, in your name."];
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
-  ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
+  ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", [["Allotment letter", "the original, in the seller's name"], ["The seller's CNIC", "the same person as on the letter"], ["Plot number", "on the official plan, same block and size"], ["Dues", "what is still unpaid on this plot"], ["Court cases", "no case about this plot"]]],
   ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt.", "The token agreement must say:", ["who holds the money, with the CNIC number", "when you get it back", "what happens if the NDC is not approved"]],
   ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. FGEHA must approve it."],
   ["Transfer", "You and the seller go to FGEHA in Islamabad and give your fingerprints. You pay the rest of the price. We go with you."],

@@ -112,6 +112,7 @@
 .tag::before{content:"";position:absolute;left:-.75px;bottom:0;width:1.5px;height:var(--st,44px);background:linear-gradient(0deg,var(--mist),rgba(234,241,238,.55))}
 .tag::after{content:"";position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:var(--mist)}
 .tag.under span{bottom:auto;top:var(--st)}.tag.under::before{bottom:auto;top:0}
+.tag.way::before{display:none}.tag.way::after{left:-13px;top:-13px;width:26px;height:26px;border-radius:0;transform:rotate(var(--turn));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='M23.5 13 5.5 4.6 9.6 13 5.5 21.4z' fill='%23F0C96A' stroke='%2306252A' stroke-opacity='.7' stroke-width='3' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E")}.tag.way.on{transition-delay:1.35s}.live .tag.way.on{transition-delay:0s} /* the far end of the yellow road: an arrow. It comes when the line is there */
 .tag.hov{--stem:64px;z-index:2}.tag.hov span{background:#fff;color:var(--abyss)}.tag.hov span small{color:var(--slate)}
 .tag.blk span{font:400 24px/1 var(--disp);padding:6px 10px 5px;min-width:36px;text-align:center}
 .tag.blk.hot{--stem:58px}.tag.blk.hot span{background:var(--rose);color:#fff}
@@ -351,7 +352,7 @@
 /* who does what */
 /* the real gate over the whole width; under it four parties in four columns: name and role, what it does, and the official papers that show it. The rows of all four have one height */
 .whohead{display:flex;align-items:end;justify-content:space-between;gap:20px clamp(30px,6vw,110px)}.hm .plain{font-weight:600;font-size:18px;line-height:1.42;max-width:27em;padding-bottom:.4em;text-wrap:balance}
-.gatepic{margin:clamp(20px,3.2vh,38px) 0 0}.gatepic > div{height:clamp(250px,38vh,560px);overflow:hidden;background:#8a94a0}.gatepic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 56%}
+.gatepic{margin:clamp(20px,3.2vh,38px) 0 0}.gatepic > div{height:clamp(200px,29vh,520px);overflow:hidden;background:#8a94a0}.gatepic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 60%} /* a low band: the heading, the four parties and their proofs stand on one screen */
 .gatepic figcaption{padding:10px var(--m) 0;color:var(--slate);font-size:16px;line-height:1.4}
 .gatepic.play img{animation:a-near 1.8s var(--out) both}
 .who4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:clamp(26px,3.2vw,60px);margin-top:clamp(20px,3vh,36px)}
@@ -420,7 +421,7 @@
 .st5 .art{grid-area:1 / 3 / 5 / 4;align-self:center;width:192px;margin:-6px -8px}
 .st5 b{font:400 clamp(25px,2vw,30px)/1.2 var(--disp);grid-area:2 / 2}
 .st5 > li > div{color:var(--slate);font-size:18px;grid-area:3 / 2;margin-top:2px;padding-right:20px;text-wrap:pretty}
-.chk{margin-top:6px}.ticks{list-style:none;padding:0;margin:4px 0 0}.ticks li{position:relative;padding:1px 0 1px 27px}
+.chk{margin-top:6px}.ticks{list-style:none;padding:0;margin:4px 0 0}.ticks li{position:relative;padding:1px 0 1px 27px}.st5 .ticks b,.ticks b{display:inline;font:inherit;font-weight:600;letter-spacing:0;color:inherit}
 .ticks li::before{content:"";position:absolute;left:5px;top:.3em;width:7px;height:13px;border:solid var(--gold-ink);border-width:0 2.5px 2.5px 0;rotate:42deg}
 .ticks li:nth-child(1){--d:.35s}.ticks li:nth-child(2){--d:.65s}.ticks li:nth-child(3){--d:.95s}.ticks li:nth-child(4){--d:1.25s}.ticks li:nth-child(5){--d:1.55s}
 /* the objects: each tells its step once, when it comes into view (home.js: stories). Without motion the last picture stands */
@@ -444,10 +445,11 @@
 /* <pages-steps */
 /* the steps on the home page: a dark band between two light parts. All six stand in one row on one gold line, so one screen tells the whole way */
 .p-steps{background:var(--abyss);color:#fff}.p-steps + .paper{padding-top:clamp(76px,10.5vh,132px)}
+.abr{color:var(--sage);margin-top:4px;text-wrap:pretty}.abr .link{color:#fff;white-space:nowrap}
 .stephead{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px clamp(36px,6vw,110px);align-items:end}
-.stepend{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr) minmax(0,5fr);gap:24px clamp(28px,4vw,72px);margin-top:clamp(28px,4.6vh,50px);padding-top:clamp(22px,3.4vh,34px);border-top:1px solid rgba(169,196,196,.32)}
+.stepend{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr) minmax(0,4fr);gap:24px clamp(28px,4vw,72px);margin-top:clamp(28px,4.6vh,50px);padding-top:clamp(22px,3.4vh,34px);border-top:1px solid rgba(169,196,196,.32)}
 .stepend h3{font:400 clamp(26px,2.3vw,40px)/1.14 var(--disp);color:#fff;text-wrap:balance;margin-bottom:clamp(16px,2.4vh,24px)}.stepend p{font-weight:600}.stepend .ticks{color:#DCE6E4;margin-top:6px}.stepend .ticks li{padding:3px 0 3px 27px}.stepend .ticks li::before{border-color:var(--gold-hi);top:.42em}
-@media (min-width:1200px){.stepend{grid-template-columns:minmax(0,1fr) auto auto;column-gap:clamp(40px,6vw,110px)}}
+@media (min-width:1200px){.stepend{grid-template-columns:minmax(240px,1fr) auto auto;column-gap:clamp(32px,min(6vw,(100vw - 1090px)*.25),110px)}}
 @media (min-width:761px) and (max-width:1020px){.stepend{grid-template-columns:1fr 1fr}.stepend > div:first-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:20px}.stepend h3{margin:0}.stepend .btn{flex:none}}
 .p-steps .lead,.p-steps .st5 > li > div{color:#DCE6E4}.p-steps .st5 > li{border-top-color:rgba(169,196,196,.32)}.p-steps .st5 > li::before{color:var(--gold-hi)}.p-steps .st5 > li::after{background:var(--gold)}
 .p-steps .art::before{content:"";position:absolute;inset:-4% -2% -8%;background:radial-gradient(closest-side,rgba(58,124,132,.42),rgba(40,98,106,.2) 55%,rgba(6,37,42,0))} /* a soft light on the dark ground: the objects stand in it, and their shadows show */
@@ -463,7 +465,7 @@
 @media (min-width:1200px){
   .p-steps .st5{grid-template-columns:repeat(6,minmax(0,1fr))}.p-steps .st5 > li:last-child::after{margin-right:0}
 }
-@media (min-width:1240px){.stephead{grid-template-columns:auto auto;justify-content:space-between;column-gap:32px}.hm .stephead h2{font-size:min(3.9vw,68px);white-space:nowrap}.stephead .lead{padding-bottom:.3em}} /* one line: the six steps and the five checks stand on one screen */
+@media (min-width:1240px){.stephead{grid-template-columns:auto auto;justify-content:space-between;column-gap:32px}.hm .stephead h2{font-size:min(3.9vw,68px);white-space:nowrap}.stephead .lead,.stephead .abr{padding-bottom:0}} /* one line: the six steps and the five checks stand on one screen */
 @media (min-width:761px) and (max-width:1199px){.p-steps .st5 > li:nth-child(3n)::after{margin-right:0}.p-steps .st5 > li:nth-child(n+4){margin-top:clamp(30px,5vh,56px)}.p-steps .st5 .art{max-width:250px}}
 .p-faq .two{align-items:start}
 /* questions */
@@ -672,11 +674,11 @@
   .hm .tabs3 button{min-height:46px;font-size:17px}
   /* the price card is short, so the whole block and its name stand over it: the number on the left, what it means beside it */
   .pan{grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;gap:0 16px}.pan > *{grid-column:1/-1}.pan .fig{display:contents}
-  .fig b{grid-area:1/1;align-self:center;font-size:min(20vw,84px)}.fig span{grid-area:1/2;align-self:center;font-size:17px}.fig small{font-size:15px;line-height:1.3;margin-top:1px}.pan .plus{grid-area:2/1/3/-1;font-size:15px;line-height:1.35;margin-top:9px}
+  .fig b{grid-area:1/1/3/2;align-self:center;font-size:min(17.5vw,76px)}.fig span{grid-area:1/2;align-self:end;font-size:17px}.fig small{font-size:15px;line-height:1.3;margin-top:1px}.pan .plus{grid-area:2/2;font-size:15px;line-height:1.35;margin-top:1px}.plus .low span{display:none}
   .pan .outl{margin-top:14px}.outl th{width:132px;font-size:16px;padding:0 10px 0 0}.outl td{height:31px}.outl tr:last-child td{height:40px}.outl i{top:5px;bottom:5px;width:calc((100% - 108px)*var(--v))}.outl tr:last-child i{top:9px;bottom:9px}.outl b{font-size:18px;left:calc((100% - 108px)*var(--v) + 8px)}.outl em{left:calc((100% - 108px)*var(--v) + 56px);font-size:15px}
   .outl th small{font-size:15px;display:inline}
-  .pan :is(.say,.poss,.view){font-size:16px;line-height:1.35}.pan .view{margin-top:11px}.pan .poss{margin-top:5px}.pan .say{margin-top:3px}.pan :is(.say,.poss) span{display:none}.pan .row{grid-row:7;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
-  .lowpan .pan .say,.lowpan .pcol .note{display:none}.lowest .pcol h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lowest .pcol{padding-top:3px;gap:7px}.hm.lowest .tabs3 button{min-height:44px}.lowest .pan .outl{margin-top:8px}.lowest .outl td{height:29px}.lowest .outl tr:last-child td{height:38px}.lowest .pan .view{margin-top:4px}.lowest .pan .poss{margin-top:3px}.lowest .pan .row{margin-top:10px} /* the window of a real phone is low (about 660): the land needs the room more than a second title */
+  .pan :is(.say,.poss,.view){font-size:16px;line-height:1.35}.pan .view{margin-top:15px}.pan .poss{margin-top:5px}.pan .say{margin-top:3px}.pan :is(.say,.poss) span{display:none}.pan .row{grid-row:7;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
+  .lowpan .pan .say,.lowpan .pcol .note{display:none}.lowest .pcol h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lowest .pcol{padding-top:3px;gap:7px}.hm.lowest .tabs3 button{min-height:44px}.lowest .pan{padding-top:9px}.lowest .pan .outl{margin-top:9px}.lowest .outl td{height:29px}.lowest .outl tr:last-child td{height:38px}.lowest .pan .view{margin-top:10px}.lowest .pan .poss{margin-top:3px}.lowest .pan .row{margin-top:10px} /* the window of a real phone is low (about 660): the land needs the room more than a second title */
   .pan .row .rose{display:none}.pan .row{gap:9px;flex-wrap:nowrap}.pan .row .btn{flex:1;padding:0 8px;min-height:48px;font-size:16px}.pan .airp{gap:8px}@media (max-width:379px){.pan .airp svg{display:none}}
   .pcol .note{font-size:15px;line-height:1.4}
   /* paper */

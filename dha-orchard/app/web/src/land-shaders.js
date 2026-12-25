@@ -66,8 +66,8 @@ uniform vec4 uLife;                                                             
 uniform vec4 uLamp;                                                               // height under which the last sun is gone; the night comes: 0..1, or -1; how dark the day pictures get; how much cloud
 struct Look { vec2 uv; float in_; float w; };                                     // where a point lies in a still
 Look find(mat4 M, vec4 p, float hold) {
-  vec4 c = M * p; float w = max(c.w, 1e-3); vec2 n = c.xy / w, e = 1. - abs(n);
-  float lo = mix(0., -.05, hold), way = smoothstep(0., .02, uMist.a), far = mix(p.w < .5 ? 1. : smoothstep(5., 16., w), uLife.x * min(1., 3. * uLamp.z), way); // between two stills: far land and sky get a wide soft edge to the sides, so that the air of both meets without a line. On the way to the plan only at night: beside the picture there is no light
+  vec4 c = M * p; float w = max(c.w, 1e-3), go = smoothstep(.01, .14, uMist.a); vec2 n = c.xy / w, e = 1. - abs(n); hold *= 1. - go;   // go: the flight to the plan begins
+  float lo = mix(0., -.05, hold), way = smoothstep(0., .02, uMist.a), far = mix(p.w < .5 ? 1. : smoothstep(5., 16., w), max(uLife.x * min(1., 3. * uLamp.z), go), way); // between two stills: far land and sky get a wide soft edge to the sides, so that the air of both meets without a line. On the way to the plan: at once at night (beside the picture there is no light), by day while the camera begins to turn
   return Look(vec2(.5 + .5 * n.x, .5 - .5 * n.y), c.w > .02 ? smoothstep(lo, mix(.1, 0., hold), e.y) * smoothstep(lo, mix(mix(.1, .55, far), 0., hold), e.x) : 0., w);
 }
 // what the model of light and air misses at this place, as a soft difference of colours: it makes the base and the still meet without a
@@ -410,9 +410,9 @@ void main() {
   gl_Position = c.w < N ? vec4(2., 2., 2., 1.) : vec4((s + n * side * h * m) / (.5 * uView.xy), uZ.x + uZ.y / z, 1.);
 }`;
 export const ribbonFS = VERSION + PRECISION + `
-in vec3 vL; out vec4 o; uniform vec3 uView, uCol, uEdge; uniform vec2 uW, uDraw; uniform float uTail;  // draw: how far, strength; tail: the far end fades out; edge: next to the words the line fades out between these two x (css px), how much
+in vec3 vL; out vec4 o; uniform vec3 uView, uCol, uEdge; uniform vec2 uW, uDraw;  // draw: how far, strength; edge: next to the words the line fades out between these two x (css px), how much
 void main() {
   float d = abs(vL.x), a = uW.y > 0. ? exp(-d * d / (uW.y * uW.y * .16)) * .26 : clamp((uW.x - d) * uView.z + .5, 0., 1.);
-  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z * mix(1., smoothstep(uEdge.x, uEdge.y, gl_FragCoord.x / uView.z), uEdge.z) * mix(1., 1. - smoothstep(.78, .985, vL.y), uTail);
+  float on = uDraw.x >= 1. ? 1. : smoothstep(uDraw.x, uDraw.x - .012, vL.y); a *= on * uDraw.y * vL.z * mix(1., smoothstep(uEdge.x, uEdge.y, gl_FragCoord.x / uView.z), uEdge.z);
   o = vec4(uCol * a, a);
 }`;

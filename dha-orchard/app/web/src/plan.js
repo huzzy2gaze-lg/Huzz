@@ -167,6 +167,15 @@ export function makePlan(layer, o) {
     if (b === chosen) return; chosen = b; for (const e of veil.children) { e.classList.remove("on"); setTimeout(() => e.remove(), 340); } for (const s of sheets) { s.el.querySelector(".ring").innerHTML = ringHTML(); for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("me", e.dataset.bl === b); }
     if (b) { const c = shade(b); lay(c, c.width, c.height, SHADE[0], SHADE[1], SHADE[2] / c.width); veil.append(c); void c.offsetWidth; c.classList.add("on"); }
   }
+  const buttons = () => [".looks", ".mini", ".zoom", phone() ? "" : ".xblocks"].map((s) => s && layer.querySelector(s)).filter((e) => e && e.offsetWidth).map((e) => [e.offsetLeft - 7, e.offsetTop - 7, e.offsetLeft + e.offsetWidth + 7, e.offsetTop + e.offsetHeight + 7]);
+  const onBlock = (b, x, y) => { let c = false; for (const r of RIMS[b]) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
+  // beside the block in focus: the letter of another block that would lie under a button or a bar moves a little on its own block. No room there: it stays away
+  function seat(b, [x, y], at, k, r) {
+    const [t, f] = bars(), all = buttons(), X = (x - at[0]) * k, Y = (y - at[1]) * k, m = r + 4, ok = (p, q) => p > m && p < ww - m && q > t + m && q < wh - f - m && !all.some((e) => p > e[0] - r && p < e[2] + r && q > e[1] - r && q < e[3] + r);
+    if (ok(X, Y)) return [x, y];
+    for (let d = 6; d < 110; d += 6) for (let a = 0; a < 16; a++) { const p = X + d * Math.cos((a * Math.PI) / 8), q = Y + d * Math.sin((a * Math.PI) / 8), u = p / k + at[0], v = q / k + at[1], e = m / k; if (ok(p, q) && [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].every(([i, j]) => onBlock(b, u + i, v + j))) return [u, v]; }
+    return [];
+  }
   function sheet(at, bare) { // bare: only the outline of the block. A sheet reaches a little over the edges of the window, so a small movement shows no empty strip
     const k = ww / at[2], far = bare || isFar(at), M = bare ? 0.6 : far ? 0 : phone() ? 0.2 : 0.11, v = [at[0] - at[2] * M, at[1] - at[3] * M, at[2] * (1 + 2 * M), at[3] * (1 + 2 * M)], w = ww * (1 + 2 * M), h = wh * (1 + 2 * M);
     const need = look === "paper" && !bare && k * min(3, devicePixelRatio || 1) > 1.05 ? parts(v) : [], el = div("sheet");
@@ -178,7 +187,7 @@ export function makePlan(layer, o) {
         const at = ptsStr(p.pts); line += `M${at}Z`; s += `<polygon class="p${p.num == null ? " unread" : ""}" data-p="${p.id}" points="${at}"/>`; if (p.num != null) lab += number(p, false);
       }
       if (look === "land") for (const q of NAMES.names) if (q[1] > x0 && q[1] < x1 && q[2] > y0 && q[2] < y1) lab += named(q, k);
-    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const [x, y] = G.geo.blocks[b].label, z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
+    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, own = G.geo.blocks[b].label, [x, y] = chosen && b !== chosen ? seat(b, own, at, k, r * k) : own; if (x == null) continue; const n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
     el.style.cssText = `width:${w}px;height:${h}px;opacity:0`;
     el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
     for (const q of sheets) { const g = q.el.firstElementChild; g.removeAttribute("role"); g.setAttribute("aria-hidden", "true"); q.el.classList.add("old"); }
@@ -208,8 +217,8 @@ export function makePlan(layer, o) {
   // the whole block with its border and its name: as large as it can be without a part of the border under a button. On a tall window its numbers are too small to read there
   function fullView(b) {
     const [t, f] = bars(), [x0, y0, x1, y1] = boxOf(b), bw = x1 - x0, bh = y1 - y0, most = min(ww / (bw * 1.07), (wh - t - f) / (bh * 1.07)), steps = [0, -0.5, 0.5, -1, 1];
-    const boxes = [".looks", ".mini", ".zoom", phone() ? "" : ".xblocks"].map((s) => s && layer.querySelector(s)).filter((e) => e && e.offsetWidth).map((e) => [e.offsetLeft - 7, e.offsetTop - 7, e.offsetLeft + e.offsetWidth + 7, e.offsetTop + e.offsetHeight + 7]);
-    for (let s = 1; s > 0.7; s -= 0.03) { const k = most * s, sx = max(0, (ww - bw * k) / 2 - 10), sy = max(0, (wh - t - f - bh * k) / 2 - 10);
+    const boxes = buttons();
+    for (let s = 1; s > 0.6; s -= 0.03) { const k = most * s, sx = max(0, (ww - bw * k) / 2 - 10), sy = max(0, (wh - t - f - bh * k) / 2 - 10);
       for (const [i, j] of steps.flatMap((i) => steps.map((j) => [i, j])).sort((p, q) => hypot(...p) - hypot(...q))) { const X = ww / 2 + i * sx - (bw / 2 + x0) * k, Y = t + (wh - t - f) / 2 + j * sy - (bh / 2 + y0) * k;
         if (RIMS[b].every((r) => { for (let n = 0; n < r.length; n += 2) { const x = X + r[n] * k, y = Y + r[n + 1] * k; if (boxes.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) return false; } return true; })) return [-X / k, -Y / k, ww / k, wh / k]; } }
     return around((x0 + x1) / 2, (y0 + y1) / 2, most, t, f);

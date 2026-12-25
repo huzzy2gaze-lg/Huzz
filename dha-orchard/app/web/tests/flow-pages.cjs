@@ -46,7 +46,7 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
     for (const k of 'abc') {
       await p.at('/block-' + k); bad.push(...(await p.evaluate(() => {
         const R = (e) => e.getBoundingClientRect(), L = R(document.querySelector('.land')), names = [...document.querySelectorAll('.land .nm b')].filter((e) => e.offsetParent), out = [], hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
-        const words = [...document.querySelectorAll('.spotsay > *')].map(R); if (names.length < 5) out.push('names ' + names.length);
+        const words = [...document.querySelectorAll('.spotsay > *')].map(R); if (names.length < 5) out.push('names ' + names.length); if (!names.some((e) => e.closest('.farend') && /Red Zone/.test(e.textContent))) out.push('the far end of the road has no name');
         names.forEach((e, i) => { const r = R(e), d = R(e.parentElement); if (r.left < 4 || r.right > innerWidth - 4 || r.top < L.top + 4 || d.top > L.bottom - 8) out.push(e.textContent + ' is cut'); if (words.some((q) => hit(r, q))) out.push(e.textContent + ' lies on the words'); for (const f of names.slice(i + 1)) if (hit(r, R(f))) out.push(e.textContent + ' lies on ' + f.textContent); });
         const lines = [...document.querySelectorAll('.land svg')].filter((e) => getComputedStyle(e).display !== 'none'); if (lines.length !== 1 || lines[0].querySelectorAll('path').length !== 4) out.push('lines'); return out;
       })).map((t) => k + ': ' + t));

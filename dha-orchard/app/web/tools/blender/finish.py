@@ -2,7 +2,7 @@
 """Turns a render of land_scene.py into a finished picture: sky and thin cloud, air between the camera and the hills,
 light of the street lamps, bloom, tone curve (AgX from Blender's own colour files).
   python3 finish.py <land dir> <in.exr> <out.png|jpg|webp> --view hero-w --state gold [--ev 0.0] [--q 90] [--w 1600] [--moon hero-w-dim.exr]
---strip 0/4: one part of a view all around (a large one needs too much memory in one piece); lay the parts side by side.
+--strip 0/4: one part of a view all around (a large one needs too much memory in one piece); lay the parts side by side. --upper 46: only so many degrees from the top (a new sky for a finished picture).
 --moon: a second render of the same view in even light. A night gets the shape of the land from it (state values "moon", "mixed").
 The sky comes from land_scene.py sky (sky-<state>.exr, a full panorama), so the picture and the live scene have one sky."""
 import sys, os, json, math
@@ -36,7 +36,12 @@ def sky(d, clouds=True):
     c = lut(az, el); hz = (lut(az, np.full_like(el, .026)) + lut(az, np.full_like(el, .060))) * .5; s = sundir(); cs = np.clip(d @ s, -1, 1)
     k = np.clip((-np.degrees(el) - 42) / 34, 0, 1)                                 # straight below the camera all directions of the compass meet: there the air has one colour, or a false beam of light starts at that point
     if k.max() > 0: A = np.linspace(-np.pi, np.pi, 720, endpoint=False, dtype=np.float32)[None]; mid = np.median((lut(A, np.full_like(A, .026)) + lut(A, np.full_like(A, .060))) * .5, axis=(0, 1)); hz = hz + (mid - hz) * (k * k * (3 - 2 * k))[..., None]
-    if clouds and ST.get('cirrus', 1):                                             # thin high cloud, streaked by the wind, lit from below when the sun is low
+    if clouds and (ROUND or opt('fine')):                                          # the views from the air show the sky from near: fine white threads of ice cloud, bent by the wind
+        up = np.maximum(d[..., 1], .02); px, py = d[..., 0] / (up + .14), d[..., 2] / (up + .14); a = 1.12; x, y = px * math.cos(a) + py * math.sin(a), -px * math.sin(a) + py * math.cos(a)
+        y = y + (fbm(x * .22 + 5, y * .20, 51, 3) - .5) * 1.9; hook = fbm(x * .9 + 2, y * .9, 57, 3) - .5; big = np.clip((fbm(x * .30 + 3, y * .55 + 9, 35, 3) - .455) / .22, 0, 1); big = big * big * (3 - 2 * big)
+        band = np.clip((fbm(x * .42 + hook * .7, y * 2.1 + hook * .9, 61, 5) - .40) / .36, 0, 1) ** 1.4; thread = fbm(x * .9 + hook * 1.1, y * 13., 71, 5); den = band * (.12 + 1.6 * np.clip((thread - .30) / .45, 0, 1)) * big * np.clip((d[..., 1] - .02) / .13, 0, 1)
+        lit = hz * .30 + np.float32((1.0, .93, .86)) * hz.mean(-1, keepdims=True) * (1.22 + .6 * np.clip(cs, 0, 1)[..., None] ** 3); c = c + (lit - c) * (np.clip(den, 0, 1.2) * .52)[..., None]
+    elif clouds and ST.get('cirrus', 1):                                           # thin high cloud, streaked by the wind, lit from below when the sun is low
         up = np.maximum(d[..., 1], .02); px, py = d[..., 0] / (up + .10), d[..., 2] / (up + .10); a = .55; x, y = px * math.cos(a) + py * math.sin(a), -px * math.sin(a) + py * math.cos(a)
         wx, wy = fbm(x * .5, y * .5, 5, 3) - .5, fbm(x * .5 + 7, y * .5, 9, 3) - .5; n = fbm(x * .34 + wx * 1.6, y * 1.35 + wy * 1.8, 21, 6); big = fbm(x * .16 + 3, y * .22 + 9, 33, 3)
         den = np.clip((n - .50) / .30, 0, 1) ** 1.3 * np.clip((big - .36) / .26, 0, 1); den *= np.clip((d[..., 1] - .015) / .10, 0, 1) * ST.get('cirrus', 1)
@@ -49,20 +54,21 @@ if PANO:
     d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1).astype(np.float32); rgb = np.zeros((h, w, 3), np.float32); pos = rgb
 else:
     ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = rgb if opt('ortho') else np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
-rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0); wf, lap, cols, ROUND = w, 0, None, None if opt('ortho') or PANO else V['views'][opt('view', 'hero-w')].get('round')
+rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0); wf, lap, cols, part, ROUND = w, 0, None, 1, None if opt('ortho') or PANO else V['views'][opt('view', 'hero-w')].get('round')
 if ROUND:                                                                          # all around the land ends at a different distance in every direction (6 km in the south): from there the plain goes on at the height (ze) and in the colour (ce) of that edge
     row = np.argmax(al[..., 0] > .98, 0); near_ = np.clip(row[None] + np.arange(2, 2 + max(6, h // 90))[:, None], 0, h - 1); at = lambda q: np.take_along_axis(q, near_.reshape(near_.shape + (1,) * (q.ndim - 2)) if q.ndim > 2 else near_, 0)
     ring = lambda q, s: cv2.GaussianBlur(np.concatenate([q, q, q]).astype(np.float32).reshape(3 * w, -1), (0, 0), sigmaX=.01, sigmaY=s)[w:2 * w].reshape(w, -1)      # smooth along the horizon, over the left and right edge of the picture
     ze = ring(np.percentile(at(pos[..., 2]), 25, axis=0), w / 90)[:, 0]; ce = ring(np.median(at(rgb) / np.maximum(at(al), 1e-3), 0), w / 60)
     if opt('strip'): i_, n_ = map(int, opt('strip').split('/')); lap = w // 32; cols = np.arange(i_ * w // n_ - lap, (i_ + 1) * w // n_ + lap); rgb, al, pos = (q[:, cols % wf] for q in (rgb, al, pos)); ze, ce, w = ze[cols % wf], ce[cols % wf], len(cols); ch = None
+    if opt('upper'): n_ = round(h * float(opt('upper')) / (ROUND[1] - ROUND[0])); rgb, al, pos = rgb[:n_], al[:n_], pos[:n_]; part, h = n_ / h, n_
 def towns(x, z):                                                                 # how much town is at a place of the land (x north, z east, in scene units): 0 open land, 1 dense town. From the share of the ground under roofs, about 90 m around
     B_ = np.load(LAND + '/buildings.npz'); P, S_ = B_['pts'].astype(np.float64), B_['start'].astype(int); n_ = np.arange(len(P)) + 1; n_[S_[1:] - 1] = S_[:-1]; area = np.abs(np.add.reduceat(P[:, 0] * P[n_, 1] - P[n_, 0] * P[:, 1], S_[:-1])) / 2
     c_ = B_['c']; k = 30 / M; lo = c_.min(0) - 10 * k; g_ = np.ceil((c_.max(0) + 10 * k - lo) / k).astype(int); D_ = np.histogram2d(c_[:, 0], c_[:, 1], g_, [[lo[0], lo[0] + g_[0] * k], [lo[1], lo[1] + g_[1] * k]], weights=area)[0].astype(np.float32) / k ** 2
     a_ = cv2.remap(cv2.GaussianBlur(D_, (0, 0), 3), ((z - lo[1]) / k - .5).astype(np.float32), ((x - lo[0]) / k - .5).astype(np.float32), cv2.INTER_LINEAR, borderValue=0)
     a_ = np.clip((a_ - .05) / .12, 0, 1); return a_ * a_ * (3 - 2 * a_)
 def calm(q, on, out, town, s):                                                     # the towns around the scheme, calmer: from far away pale roofs beside black shadows look like gravel. Shadows only inside a town, and in the open land only the pale roofs: the woods keep their deep tones and the fields their light. Inside the scheme (out = 0) nothing changes. s: about 30 m, in dots
-    kh, kd, warm = ST.get('calm', V['calm']); l_ = np.maximum(q @ np.float32([.2126, .7152, .0722]), 1e-5); on = on.astype(np.float32); r_ = l_ / np.exp(blur(np.log(l_) * on, s) / np.maximum(blur(on, s), 1e-3)); pale = np.clip(1 - (q.max(-1) - q.min(-1)) / np.maximum(q.max(-1), 1e-5) / .42, 0, 1) * np.clip((r_ - .9) / .8, 0, 1) * out * on
-    return q * (1 + (np.where(r_ > 1, r_ ** ((kh - 1) * (town + (1 - town) * (.2 + .6 * pale))), r_ ** ((kd - 1) * town)) - 1) * out * on)[..., None] * (1 + (np.float32(warm) - 1) * pale[..., None])
+    kh, kd, warm, *tint = V.get('calm_ortho', V['calm']) if opt('ortho') else ST.get('calm', V['calm']); l_ = np.maximum(q @ np.float32([.2126, .7152, .0722]), 1e-5); on = on.astype(np.float32); r_ = l_ / np.exp(blur(np.log(l_) * on, s) / np.maximum(blur(on, s), 1e-3)); pale = np.clip(1 - (q.max(-1) - q.min(-1)) / np.maximum(q.max(-1), 1e-5) / .42, 0, 1) * np.clip((r_ - .9) / .8, 0, 1) * out * on
+    return q * (1 + (np.where(r_ > 1, r_ ** ((kh - 1) * (town + (1 - town) * (.2 + .6 * pale))), r_ ** ((kd - 1) * town)) - 1) * out * on)[..., None] * (1 + (np.float32(warm) - 1) * pale[..., None]) * (1 + (np.float32(tint[0] if tint else (1, 1, 1)) - 1) * (np.clip((q[..., 2] / np.maximum(q[..., 0], 1e-5) - .40) / .35, 0, 1) * town * out * on)[..., None])
 if opt('ortho'):
     full = rgb; dist = None
     if opt('view') in V['ortho'] and V.get('calm'):                                # the grounds of the search flight get the same calm towns as the views (the pieces of the numbered plan do not: plan_land.py makes their surroundings darker)
@@ -71,7 +77,7 @@ if opt('ortho'):
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
     v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float)
-    b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; b[:2] = (b[:2] if cols is None else [cols[0] / wf, (cols[-1] + 1) / wf]); X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
+    b = [float(t) for t in opt('border', f'0,1,{1 - part},1').split(',')]; b[:2] = (b[:2] if cols is None else [cols[0] / wf, (cols[-1] + 1) / wf]); X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
     if ROUND: a_, e_ = ((X - .5) * 2 * np.pi).astype(np.float32), np.radians(ROUND[1] - Y * (ROUND[1] - ROUND[0])).astype(np.float32); d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1)      # a view all around (land_scene.py)
     else:
         q = np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)

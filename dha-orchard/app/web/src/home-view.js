@@ -96,12 +96,12 @@ function where(m) {
 // ---------------------------------------------------------------- 4 the prices of A, B and C: one card, the camera flies from block to block
 export function pricePanel(b, m) {
   const o = outlook(b), x = BLOCKS[b], gain = Math.round((o.y28 / o.mid - 1) * 100), max = 8.4;
-  const range = o.today[1] > o.today[0] ? `${f2(o.today[0])} to ${f2(o.today[1])}` : "";
+  const range = o.today[1] > o.today[0] ? `${f2(o.today[0])}\u00a0to\u00a0${f2(o.today[1])}` : "";
   const bar = (label, v, cls, extra = "") => `<tr class="${cls}" style="--v:${(v / max).toFixed(4)}"><th scope="row">${label}</th><td><i></i><b>${f2(v)}</b>${extra}</td></tr>`;
   return `<div class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
       <h3 class="sr">Block ${b}</h3>
       <p class="fig"><b>${f2(o.mid)}</b><span>crore for 1 Kanal<small>Asking price,${range ? ` middle of ${range},` : ""} ${o.asOf}</small></span></p>
-      <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus transfer fee, taxes and unpaid charges</a></p>
+      <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus <span>transfer </span>fees, taxes and <span>unpaid </span>charges</a></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
       <p class="view">Outlook: our team's view, not a promise.</p>
       <p class="poss"><b>Possession:</b> ${b === "A" ? "July 2027, FGEHA's target" : `after Block A<span>. FGEHA's target for Block A is July 2027</span>`}.</p>
@@ -238,12 +238,12 @@ function dates(m) {
       ${work()}</div>
     </div></section>`;
 }
-const ticks = (list) => `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>`;
+const ticks = (list) => `<ul class="ticks">${list.map((q) => `<li>${Array.isArray(q) ? `<b>${q[0]}:</b> ${q[1]}` : q}</li>`).join("")}</ul>`; // a point is one text, or [name, what must be true]
 export const stepList = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t, d, say, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<div class="chk"><p>${say}</p>${ticks(list)}</div>` : ""}</div>${pics[i] || ""}</li>`).join("")}</ol>`;
 const stepsBrief = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t], i) => `<li><b>${t}</b><div><p>${STEPS_BRIEF[i]}</p></div>${pics[i] || ""}</li>`).join("")}</ol>`; // the home page: one sentence for each step
 function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="dark"><div class="wrap">
-      <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><p class="lead">Six steps. We do them with you.</p></div>
+      <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><div><p class="lead">Six steps. We do them with you.</p><p class="abr">Do you live abroad? <a class="link" href="#questions" data-open="abroad">You can start by video</a></p></div></div>
       ${stepsBrief()}
       <div class="stepend" id="checks"><div><h3>Do not pay before we check the papers.</h3><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
         <div><p>Our five checks:</p>${ticks(STEPS[1][3])}</div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}<p class="to"><a class="link" href="#questions" data-open="token">Who holds my token money?</a></p></div></div>
@@ -252,7 +252,7 @@ function steps() {
 function questions(m) {
   return `<section class="paper p-faq" id="questions" data-tone="ink"><div class="wrap two">
       <div class="say2 stick"><h2>What buyers ask us.</h2><div class="other"><p>Do you have a different question?</p><a class="btn line" href="${wa(m, "I have a question about plots in DHA Margalla Orchard: ")}" target="_blank" rel="noopener">Ask us on WhatsApp</a></div></div>
-      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : /token money/.test(q) ? ' id="token"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a, (t) => wa(m, t))}</details>`).join("")}</div>
+      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : /token money/.test(q) ? ' id="token"' : /abroad/.test(q) ? ' id="abroad"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a, (t) => wa(m, t))}</details>`).join("")}</div>
     </div></section>`;
 }
 

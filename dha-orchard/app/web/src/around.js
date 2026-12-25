@@ -6,7 +6,7 @@ import { EYES, RIMS } from "./around-data.js";
 const { PI, sin, cos, tan, atan, atan2, hypot, min, max, abs, exp, round, floor } = Math, RAD = PI / 180;
 const clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const NAMES = { "Main gate": [-3.862, 0.04, -3.898], "COMSATS University": [-4.35, 0.05, -4.95], "Park Road": [0.6, 0.03, -5.97], "Rawal Lake": [14.5, 0.08, -13.3], "Margalla Hills": [50, 4.3, -7] };
-const START = { A: [14, -13], B: [28, -12], C: [42, -12] };                      // the first look: degrees from north to the east, and up. The block itself is in front, the hills behind it
+const START = { A: [25, -13], B: [28, -12], C: [42, -12] };                      // the first look: degrees from north to the east, and up. The block itself is in front, the hills behind it
 const SUN = { A: 251, B: 19, C: 1 };                                                 // where the clouds start: the block lies in the sun for some seconds, then a cloud comes
 const OWN = { A: [-3, -1.26], B: [0.55, 2.3], C: [-0.35, 0.15] };               // the name of the block itself stands here, inside its line (north, east)
 const PARTS = 4, RIM = 8, WIDE = 8192, FINEST = 50;                                 // the sharp picture comes in four parts; each has a rim of 8 dots from its neighbours. FINEST: so many points of the screen for one degree, no more: the picture has 23 dots, on a fine screen 34
@@ -68,11 +68,11 @@ void main() {
   if (h > 0.) { vec4 b = k < .5 ? cat(t0, s, gx * z, gy * z) : k < 1.5 ? cat(t1, s, gx * z, gy * z) : k < 2.5 ? cat(t2, s, gx * z, gy * z) : cat(t3, s, gx * z, gy * z); a = mix(a, b, h); }
   vec2 p = uEye.xz + d.xz * (uEye.y / max(-d.y, .02)), m = (p - uRim.xy) * uRim.z; float land = smoothstep(.02, .03, -d.y), far = length(p - uEye.xz); // p: the point of the ground
   float n = texture(tNoise, (p - uWind.xy) / 7.3).r * .66 + texture(tNoise, (p.yx - uWind.yx * 1.1) / 3.1 + .37).r * .34, sh = smoothstep(.50, .68, n) * (1. - smoothstep(3., 9., far)) * uWind.z * land;
-  a.rgb *= mix(vec3(1.), vec3(.50, .60, .72), sh);                               // the shade of the clouds goes over the land. Far away it would be thin lines
-  float s_ = (texture(tRim, m).r * 255. - 128.) / 127. * ${EDGE}., e = max(fwidth(s_), 1e-4), w = max(${LINE}. * .5, .75 * e); // metres from the border of the block, + is inside. The line lies on the ground: it gets thinner far away
-  a.rgb *= mix(vec3(1.), vec3(.74, .77, .80), smoothstep(-1., -${EDGE}. * .8, s_) * land * (1. - smoothstep(2.5, 7., far))); // the land around the block is a little darker
+  a.rgb *= mix(vec3(1.), vec3(.57, .64, .72), sh);                               // the shade of the clouds goes over the land. Far away it would be thin lines
+  float s_ = (texture(tRim, m).r * 255. - 128.) / 127. * ${EDGE}., e = max(fwidth(s_), 1e-4), w = max(${LINE}. * .5, 1.3 * e); // metres from the border of the block, + is inside. The line lies on the ground: it gets thinner far away, but not less than 2.6 points
+  a.rgb *= mix(vec3(1.), vec3(.78, .79, .79), smoothstep(-1., -${EDGE}. * .8, s_) * land * (1. - smoothstep(1.2, 4.5, far))); // the land around the block is a little darker
   a.rgb = mix(a.rgb, vec3(.93, .47, .59), smoothstep(${EDGE}., 0., abs(s_)) * step(0., s_) * .20 * land * (1. - smoothstep(1., 2.4, far)));
-  a.rgb = mix(a.rgb, vec3(.957, .56, .665), (1. - smoothstep(w - .5 * e, w + .5 * e, abs(s_))) * land * (1. - smoothstep(1.7, 3., far)) * .96);
+  a.rgb = mix(a.rgb, vec3(.957, .56, .665), (1. - smoothstep(w - .5 * e, w + .5 * e, abs(s_))) * land * (1. - smoothstep(2.5, 3.6, far)) * .96);
   o = vec4(a.rgb, 1.);
 }`;
 
@@ -146,7 +146,7 @@ export function openAround({ block = "A", book = (b) => "/#book-" + b.toLowerCas
     if (!first && !calm) { const [x, , z] = EYES[S.block].at, [X, , Z] = EYES[b].at; S.vy = S.vp = 0; S.aim = [((atan2(Z - z, X - x) / RAD - S.yaw + 900) % 360) - 180, -7 - S.pitch]; S.zoom = max(tightest(), S.fov * 0.64); wake(); } // from block to block: first the look goes there
     try { [low] = await Promise.all([bitmap(F.low, stop.signal), wait(first || calm ? 0 : 430)]); } catch { clearTimeout(slow); if (!S.dead && my === turn) { say("The picture does not load. Please try again.", first ? 1e6 : 4200); if (!first) { S.zoom = min(rest(), widest()); wake(); } } return; }
     clearTimeout(slow); if (!first) { dark(0); await wait(calm ? 0 : 260); } if (my !== turn || S.dead) return low.close && low.close(); dark(""); if (!first) hint.classList.remove("on");                              // then down to dark, and up again above the other block
-    [0, 1, 2, 3].forEach((i) => S.tex[i] && drop(i)); if (S.low) gl.deleteTexture(S.low); S.low = put(0, low, true); S.block = b; S.wind = calm ? 0 : SUN[b] || 0; dress(b); [S.yaw, S.pitch] = (first && look) || START[b] || [-20, -13]; if (el.clientWidth / el.clientHeight < 0.62) S.pitch -= 7; /* a tall phone: more land, less sky */ S.zoom = min(rest(), widest()); S.fov = min(S.zoom * (calm ? 1 : 1.16), widest()); if (calm) S.fov = S.zoom; S.auto = !calm && !used; S.dirty = true; el.classList.add("in", "on"); wake();
+    [0, 1, 2, 3].forEach((i) => S.tex[i] && drop(i)); if (S.low) gl.deleteTexture(S.low); S.low = put(0, low, true); S.block = b; S.wind = calm ? 0 : SUN[b] || 0; dress(b); [S.yaw, S.pitch] = (first && look) || START[b] || [-20, -13]; if (el.clientWidth / el.clientHeight < 0.62) { S.pitch -= 7; if (!(first && look)) S.yaw -= 8; } /* a tall phone: more land, less sky. The view is narrow and turns to the right by itself, so it starts more to the left: the name of the block stays longer */ S.zoom = min(rest(), widest()); S.fov = min(S.zoom * (calm ? 1 : 1.16), widest()); if (calm) S.fov = S.zoom; S.auto = !calm && !used; S.dirty = true; el.classList.add("in", "on"); wake();
     if (first && !used) { say(matchMedia("(pointer:coarse)").matches ? "Swipe to look around" : "Drag to look around", 4200); } const bad = [0, 0, 0, 0];
     while (my === turn && !S.dead) {
       const todo = [0, 1, 2, 3].filter((i) => !S.on[i] && bad[i] < 2 && away(i) < (thrifty ? 53 : 75) + S.fov / 2).sort((a, c) => away(a) - away(c)), i = todo[0]; if (i === undefined) { if (bad.every((n) => n > 1)) return; await wait(300); continue; }
