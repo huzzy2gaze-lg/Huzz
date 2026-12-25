@@ -1,10 +1,16 @@
 // The living light of the first screen: the clouds move, the evening waits for its pictures, the lamps come on, the button, the rest when the
-// camera leaves, sleep, and the memory that is given back. At its first moment the living picture must be the still picture (poses.cjs tests the still).
+// camera leaves, sleep, and the memory that is given back. At its first moment the living picture must be the still picture (tools/land/first.cjs takes it).
 const L = require("./lib.cjs"), LIGHT = ["lit", "dim", "low", "dusk", "late"];
 (async () => {
   let bad = 0; const say = (ok, text) => { if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", text); };
-  const t = await L.open(640, 400, "set=w&p=0", { quiet: true }), { p } = t, wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;
-  await p.evaluate(() => { window.pix = async () => { const k = await copy(); return k.getContext("2d").getImageData(0, 0, k.width, k.height).data; }; window.until = async (f, ms = 60000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw Error("waited too long for " + f); await new Promise((r) => setTimeout(r, 40)); } return performance.now() - t; }; });
+  const wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`, tools = (p) => p.evaluate(() => { window.pix = async () => { const k = await copy(); return k.getContext("2d").getImageData(0, 0, k.width, k.height).data; }; window.until = async (f, ms = 60000) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw Error("waited too long for " + f); await new Promise((r) => setTimeout(r, 40)); } return performance.now() - t; }; });
+  // the still picture is the first moment of the living light: nobody sees the change from one to the other. For a time the still picture of the phones was a mix of two towns
+  await Promise.all([["w", 640, 400], ["p", 300, 640]].map(async ([set, w, h]) => {
+    const q = await L.open(w, h, `set=${set}&p=0`, { quiet: true, step: 0.05 }); await tools(q.p);
+    const d = await q.run(`await settle(["hero-${set}", "base-core", "base-near", "sky"]); ${wait(500)} const a = await pix(); land.live(true); await until(() => land.stats().living === 1, 90000); land.light(0); const b = await pix(); let n = 0, sum = 0, far = 0; for (let i = (a.length >> 3) * 4; i < a.length; i += 4) { const e = (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2])) / 3; n++; sum += e; if (e > 24) far++; } return [sum / n, (100 * far) / n];`);
+    say(d[0] < 5 && d[1] < 2, `${set}: the still picture is the first moment of the living light: the land differs by ${d[0].toFixed(1)} of 255, ${d[1].toFixed(1)}% of it clearly`); await q.b.close();
+  }));
+  const t = await L.open(640, 400, "set=w&p=0", { quiet: true }), { p } = t; await tools(p);
   await t.run(`await settle(["hero-w", "base-core", "base-near", "sky"]);`);
   // off: nothing moves
   let r = await t.run(`${wait(1200)} const a = land.stats().frames; ${wait(700)} return [land.stats().frames - a, land.sky, land.stats().loaded.filter((n) => /^light/.test(n)).length];`);
