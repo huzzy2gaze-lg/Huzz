@@ -1,8 +1,9 @@
 // The small cars of the first picture (src/land.js): they drive on Park Road, on the main boulevard and on the two large roads beside the scheme.
-// Each car is a short soft stroke along its road. By day it has its colour. In the dark it has its lights: warm white ones with a pale pool on the road before it, red ones behind.
+// Each car is a short soft stroke along its road. By day it has its colour, darker where a cloud takes the sun away. In the dark it has its lights: warm white ones with a pale pool on the road before it, red ones behind.
 // The lines come from the open map and from our plan (tools/blender/drive.py), always in the direction of the traffic. The cars drive with the wind of the living light (src/land-life.js), so they rest when it rests.
 import { program } from "./land-gl.js";
 import { smooth } from "./land-path.js";
+import { SUNAT } from "./land-shaders.js";
 import ROADS from "./drive.json";
 
 const SPEED = 0.062, GAP = { park: 0.34, avenue: 0.5, east: 0.52, south: 0.36 };  // 1 = 337 m: 21 metres in a second; one car on so much road
@@ -10,11 +11,13 @@ const PAINT = [[0.96, 0.96, 0.94], [0.96, 0.96, 0.94], [0.96, 0.96, 0.94], [0.82
 const HEAD = [1, 0.95, 0.85], TAIL = [0.95, 0.22, 0.12], POOL = [1, 0.9, 0.7];      // the head lights are whiter than the golden street lamps, so the eye finds them
 const BODY = [0.0085, 0.0044], LAMP = [0.0165, 0.0062], BACK = [0.0105, 0.0052], GLOW = [0.056, 0.024], END = 0.25; // half length and half width: a car, its lights in front and behind, the pool of light. END: at the end of its road a car goes away softly
 const VS = `#version 300 es
-precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec3 aD; uniform mat4 uVP; uniform vec2 uZ; uniform vec4 uPx; out vec4 vC; flat out vec4 vL; // aP: place and half width; aD: the way it drives (x, z) and its half length; uPx: dots of the screen for one unit at distance 1, the smallest half width, half the screen in dots
+precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec3 aD; uniform mat4 uVP; uniform vec2 uZ; uniform vec4 uPx; out vec4 vC; flat out vec4 vL;
+precision highp sampler2D; uniform sampler2D tCloud; uniform vec4 uWind, uLamp, uLife; ${SUNAT((at) => `textureLod(tCloud, ${at}, 1.)`)} // aP: place and half width; aD: the way it drives (x, z) and its half length; uPx: dots of the screen for one unit at distance 1, the smallest half width, half the screen in dots
 void main() {
   vec4 p = uVP * vec4(aP.xyz, 1.), q = uVP * vec4(aP.xyz + vec3(aD.x, 0., aD.y) * .01, 1.); float r = aP.w * uPx.x / p.w, k = max(r, uPx.y), z = max(p.w * .995 - .006, .02);
   vec2 d = (q.xy / q.w - p.xy / p.w) * uPx.zw * 100.; float m = length(d); vL = vec4(max(k, aD.z * m), k, m > 0. ? d / m : vec2(1., 0.)); // the stroke on the screen: half length, half width, direction
-  vC = aC * mix(1., r / k, .55); gl_PointSize = 2. * vL.x + .6 * k + 1.; gl_Position = p.w < .05 ? vec4(2., 2., 2., 1.) : vec4(p.xy / p.w, uZ.x + uZ.y / z, 1.); // far away a car gets paler, not smaller than a dot: so it does not flicker
+  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, aP.y) * mix(sunAt(aP.xz), 1., .4 * uLife.z); vec3 sun = mix(vec3(1., .93, .84), vec3(.97, .83, .66), uLife.z), shade = mix(vec3(.50, .56, .61), vec3(.13, .22, .40), uLife.y); // the light that lies on the land there, as white walls have it in the pictures
+  vC = vec4(aC.rgb * (max(aC.r, aC.g) > aC.a + .001 ? vec3(1.) : mix(shade, sun, s)), aC.a) * mix(1., r / k, .55); gl_PointSize = 2. * vL.x + .6 * k + 1.; gl_Position = p.w < .05 ? vec4(2., 2., 2., 1.) : vec4(p.xy / p.w, uZ.x + uZ.y / z, 1.); // far away a car gets paler, not smaller than a dot: so it does not flicker
 }`;
 const FS = `#version 300 es
 precision highp float; in vec4 vC; flat in vec4 vL; out vec4 o;

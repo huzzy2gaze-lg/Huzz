@@ -89,6 +89,14 @@ vec2 turnOver(float t, float a, float b) { float c = .5 + clamp(.15 * log2((a + 
 `;
 
 
+// how much sun comes through the clouds to a place on the land, for the land itself and for the cars on it (src/land-cars.js). look: how the shader reads the picture of the clouds
+export const SUNAT = (look) => `float sunAt(vec2 p) {
+  vec2 q = p - uWind.xy; float n = ${look("q / 23.")}.r * .72 + ${look("vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006")}.g * .28;
+  float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
+  n = 1. - smoothstep(.485 - .10 * far, .60 + .12 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
+}
+`;
+
 // ---- the living light of the first picture (src/land-life.js): five pictures from one camera, mixed for every dot
 const LIFE = `
 uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from (day) and to (dusk); the land in the sun, from (high) and to (low), and while the lamps are on tU0 is the night; clouds: four soft noises that repeat
@@ -98,11 +106,7 @@ uniform vec4 uCloud;                                                            
 uniform vec2 uSide;                                                               // where that glow is (north, east): in the west in the evening, in the east in the morning
 #define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
 vec3 beside(vec2 uv) { vec2 u = max(abs(uv - .5) - .5, 0.); float l = 4.5 + 3. * smoothstep(0., .3, u.x + u.y); uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, l).rgb, textureLod(tU0, uv, l).rgb, uLamp.y) : textureLod(tS1, uv, l).rgb; } // evening and night beside the picture: the soft colours of its edge, softer with the distance, or they show as stripes
-float sunAt(vec2 p) {                                                             // sunlight that comes through the clouds above this place
-  vec2 q = p - uWind.xy; float n = texture(tCloud, q / 23.).r * .72 + texture(tCloud, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006).g * .28;
-  float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
-  n = 1. - smoothstep(.485 - .10 * far, .60 + .12 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
-}
+${SUNAT((at) => `texture(tCloud, ${at})`)}
 // the street lamps come on as a line of light: first the main boulevard, from the gate to its end. From there the light goes out to both sides, street
 // by street: every piece of a street has its own switch, a little earlier or later than its neighbour. The first windows of the town light up at the same time
 const vec2 AVENUE[8] = vec2[8](vec2(-3.86, -3.9), vec2(-1.86, -.5), vec2(-1.41, .17), vec2(-.96, .63), vec2(.39, 1.41), vec2(2.19, 1.61), vec2(3.09, 1.85), vec2(4.15, 2.8));
@@ -291,15 +295,21 @@ export const houseFS = VERSION + "#define HOUSE\n" + PRECISION + PICTURES + LIFE
 // ---- the sky: one triangle behind everything
 export const skyVS = VERSION + PRECISION + "out vec2 vQ; void main() { vQ = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); gl_Position = vec4(vQ, 1., 1.); }";
 const HEAVEN = `
+float dot9;                                                                       // how large one dot of the screen is in the net of the stars
 float streaks(vec3 d) {                                                           // thin high cloud, pulled long by the wind: the same shapes as in the pictures (tools/blender/finish.py, sky)
   vec2 q = d.xz / (max(d.y, .02) + .10) - uWind.zw, p = vec2(q.x * .8525 + q.y * .5227, q.y * .8525 - q.x * .5227);
   vec4 w = texture(tCloud, p * .5 / 8.); float n = texture(tCloud, vec2(p.x * .34 + (w.r - .5) * 1.3, p.y * 1.35 + (w.g - .5) * 1.5) / 8. + .37).b, big = texture(tCloud, vec2(p.x * .16, p.y * .22) / 8. + .13).a;
   return pow(clamp((n - .47) / .34, 0., 1.), 1.3) * clamp((big - .36) / .24, 0., 1.) * clamp((d.y - .02) / .10, 0., 1.);
 }
+float stars(vec3 d) {                                                             // a few faint stars, only in the full night: more of them high up, none in the haze over the hills
+  vec2 p = d.xz / (1. + d.y) * 46., c = floor(p); vec3 h = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9)))) * 43758.5453);
+  float r = length(p - c - .15 - .7 * h.xy) / dot9, b = max(h.z - .76, 0.) / .24; return .9 * b * sqrt(b) * exp(-r * r) * smoothstep(.06, .17, d.y);
+}
 vec3 heaven(vec2 uv, vec3 d) {
-  vec3 a = mix(texture(tS0, uv).rgb, texture(tS1, uv).rgb, uLife.y), u = texture(tU0, uv).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, texture(tU1, uv).rgb, uLife.z), uLife.w);
+  float s = 4.5 * smoothstep(.058, .082, d.y);                                    // high over the hills the sky is read from a soft level: the small picture files have flat squares there, and a dark sky shows them as bars
+  vec3 a = mix(textureLod(tS0, uv, s).rgb, textureLod(tS1, uv, s).rgb, uLife.y), u = textureLod(tU0, uv, s).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, textureLod(tU1, uv, s).rgb, uLife.z), uLife.w);
   if (uCloud.w > 0.) a = toShow(glow(toLight(a), asin(clamp(d.y, -1., 1.)), normalize(d.xz), 1., 1.));
-  float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), uSide), 0.), 3.)); return toShow(mix(l, sun, n));
+  float n = streaks(d) * .66; if (uLamp.z > .7) a = mix(a, vec3(.87, .92, 1.), stars(d) * smoothstep(.7, 1., uLamp.z) * max(1. - 4. * n, 0.)); if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), uSide), 0.), 3.)); return toShow(mix(l, sun, n));
 }
 `;
 export const skyFS = VERSION + PRECISION + PICTURES + LIFE + HEAVEN + `
@@ -311,7 +321,7 @@ float open(sampler2D D, vec2 uv) {                                              
 }
 vec2 above(sampler2D D, vec2 uv, float hold) { return uv - vec2(0., 5. * (1. - hold) / float(textureSize(D, 0).y)); } // 5 dots over the land of the still its sky is surely open: this colour goes down to the live land, or a light line shows on the horizon
 void main() {
-  vec3 d = normalize(uDir * vec3(vQ, 1.)); vec4 a = vec4(0.), b = a; Look ka = Look(vec2(.5), 0., 0.), kb = ka; bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.);
+  vec3 d = normalize(uDir * vec3(vQ, 1.)); dot9 = max(length(dFdx(d.xz / (1. + d.y))) * 46., 1e-5); vec4 a = vec4(0.), b = a; Look ka = Look(vec2(.5), 0., 0.), kb = ka; bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.);
   vec2 on = uMist.a > 0. ? min(uMix.yz * 4., 1.) : uMix.yz;                       // on the way to the plan the sky of the still stays longer than its land: else a white line shows on the hills
   if (uMix.y > 0.) { ka = find(uMA, vec4(d, 0.), uKA.y); vec2 q = above(dA, ka.uv, uKA.y); a = vec4(texture(tA, q).rgb, ka.in_ * on.x * mix(open(dA, q), 1., uKA.y)); if (uLife.x > 0.) a.rgb = mix(a.rgb, heaven(q, d), uLife.x); }
   if (uMix.z > 0.) { kb = find(uMB, vec4(d, 0.), uKB.y); vec2 q = above(dB, kb.uv, uKB.y); b = vec4(texture(tB, q).rgb, kb.in_ * on.y * mix(open(dB, q), 1., uKB.y)); if (dusk) { nb = b; b.a = 0.; } }
@@ -326,7 +336,7 @@ void main() {
     c += g * r;
   }
   if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);
-  o = vec4(c, 0.);                                                                // alpha 0 = sky, only read by diffFS
+  o = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 0.); // half a step of noise: no lines in a smooth sky. alpha 0 = sky, only read by diffFS
 #ifdef SHOW
   o.rgb = vec3(a.a * ((1. - t) + t * (1. - b.a)), b.a * (t + (1. - t) * (1. - a.a)), r);
 #endif

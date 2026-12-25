@@ -8,6 +8,7 @@
 #       3. the first moment of the living light: node ../land/first.cjs <p|w|x> -> shot-hero-<v>.webp, ridge.py      4. python3 to_web.py <work>/out ../../public/home both      5. python3 plan_land.py cut <land> <work>/map
 B=$(cd "$(dirname "$0")" && pwd); L=$(realpath "$1"); D=$(realpath -m "$2"); shift 2; mkdir -p "$D/exr" "$D/log" "$D/out/light"; cd "$D" || exit 1; V=${VIEWS:+--views $(realpath "$VIEWS")}
 want() { [ $# -eq 1 ] && return 0; local n=$1 q; shift; for q in "$@"; do case "$n" in *$q*) return 0;; esac; done; return 1; }
+room() { while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done; }      # not more than two finishing steps at a time: each needs up to 3 GB
 say() { echo "$(date -u +%T) $*" >> log/all.log; }
 render() { # name view state width samples [more]
   local n=$1 v=$2 s=$3 w=$4 q=$5; shift 5; [ -s "exr/$n.exr" ] && return 0
@@ -15,30 +16,30 @@ render() { # name view state width samples [more]
 }
 finish() { local n=$1 v=$2 s=$3 o=$4; shift 4; [ -s "exr/$n.exr" ] && { [ "$o" -nt "exr/$n.exr" ] || python3 "$B/finish.py" "$L" "exr/$n.exr" "$o" $V --view "$v" --state "$s" "$@" >> "log/$n.log" 2>&1; }; }
 NAMES=("$@"); few() { [ -n "$WIDE" ] && echo $(($1 * 7 / 10)) || echo $1; }; FRAMES=$([ -n "$WIDE" ] && echo w || echo "w p")      # WIDE has 1.8 times the dots, so each dot needs fewer samples
-shot() { want "$1" "${NAMES[@]}" || return 0; [ -n "$WIDE" ] && [ "${1: -1}" = p ] && return 0; render "$1" "$1" "$2" "${WIDE:-$3}" "$(few $4)" $5; finish "$1" "$1" "$2" "out/shot-$1.png" & }
-# name, light, width (a tall view is .46 of it), samples; --near: the small things close to the camera
+shot() { want "$1" "${NAMES[@]}" || return 0; [ -n "$WIDE" ] && [ "${1: -1}" = p ] && return 0; render "$1" "$1" "$2" "${WIDE:-$3}" "$(few $4)" $5; room; finish "$1" "$1" "$2" "out/shot-$1.png" & }
+# name, light, width (a tall view is .46 of it), samples; --near: the small things close to the camera; --thin: thin lamp posts
 shot plan-w  aft    2592 24
 shot where-w front  2592 16
 shot gate-w  gold   3456 18 --near
 shot A-w     gold   2592 16
 shot B-w     gold   2592 16
-shot C-w     gold   2592 16
+shot C-w     gold   2592 16 --thin
 shot plan-p  frontp 2348 14
 shot where-p front  2348 14
 shot gate-p  gold   2348 18 --near
 shot A-p     gold   2348 14
 shot B-p     gold   2348 14
-shot C-p     gold   2348 14
+shot C-p     gold   2348 14 --thin
 # the living light of the first picture: six lights from one camera. "early" is the first sun, from the east. The night gets the shape of the land from the soft daylight ("dim")
 for v in $FRAMES; do want hero-$v "${NAMES[@]}" || continue; [ $v = w ] && z="${WIDE:-2592}" || z="960"; x=$([ $v = p ] && echo --px)
-  for s in lit dim low dusk early; do render hero-$v-$s hero-$v $s $z $(few 14) $x; finish hero-$v-$s hero-$v $s out/light/$v-$s.png & done
+  for s in lit dim low dusk early; do render hero-$v-$s hero-$v $s $z $(few 14) $x; room; finish hero-$v-$s hero-$v $s out/light/$v-$s.png & done
   render hero-$v-late hero-$v late $z $(few 20) $x; wait; finish hero-$v-late hero-$v late out/light/$v-late.png --moon exr/hero-$v-dim.exr
 done
 for v in $FRAMES; do want night-$v "${NAMES[@]}" || continue; z=$([ $v = w ] && echo ${WIDE:-2592} || echo 2348)
   render night-$v night-$v night $z $(few 20); render night-$v-dim night-$v dim $z $(few 16); finish night-$v night-$v night out/shot-night-$v.png --moon exr/night-$v-dim.exr
 done
 [ -n "$WIDE" ] && { wait; say "done"; exit 0; }
-for v in w p; do want both-$v "${NAMES[@]}" && { render both-$v both-$v both $([ $v = w ] && echo 3072 12 || echo 2348 14); finish both-$v both-$v both out/both-$v.png & }; done
+for v in w p; do want both-$v "${NAMES[@]}" && { render both-$v both-$v both $([ $v = w ] && echo 3072 12 || echo 2348 14); room; finish both-$v both-$v both out/both-$v.png & }; done
 # the pieces of the numbered map, straight from above. A run renders only what is not there yet; it stops by itself when the memory gets short, so it starts again
 if want map "${NAMES[@]}"; then mkdir -p map/exr; python3 "$B/plan_land.py" list "$L" map > log/map.log 2>&1
   for i in 1 2 3 4; do [ "$(ls map/exr | grep -vc part)" -ge "$(python3 -c 'import json; print(len(json.load(open("map/pieces.json"))))')" ] && break; python3 "$B/land_scene.py" plan "$L" map/exr --pieces map/pieces.json --state plan --spp 8 --threads 4 >> log/map.log 2>&1; done; say "map: $(ls map/exr | grep -vc part) pieces"
@@ -58,7 +59,7 @@ P
 tall() { python3 -c "import json; V = json.load(open('$B/views.json')); $1"; }
 # the ground for the moments between two pictures
 for v in core near; do want base-$v "${NAMES[@]}" || continue; w=$([ $v = core ] && echo 4096 || echo 3072)
-  big base-$v $v gold $w $(tall "a, b, c, d = V['ortho']['$v']; print(round($w * (d - c) / (b - a)))") 10; finish base-$v $v gold out/base-$v.png --ortho 1 &
+  big base-$v $v gold $w $(tall "a, b, c, d = V['ortho']['$v']; print(round($w * (d - c) / (b - a)))") 10; room; finish base-$v $v gold out/base-$v.png --ortho 1 &
 done
 # all around from the air above a block (src/around.js). The finish works in four strips, or it needs too much memory
 for v in A B C; do want round-$v "${NAMES[@]}" || continue

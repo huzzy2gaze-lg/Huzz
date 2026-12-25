@@ -10,6 +10,7 @@ PUB = os.path.dirname(os.path.abspath(__file__)) + '/../../public'
 _l = np.linspace(0, 1, 4096); LUT = np.round(np.where(_l <= .0031308, _l * 12.92, 1.055 * _l ** (1 / 2.4) - .055) * 255).astype(np.uint8)
 def enc8(l): return LUT[(np.clip(l, 0, 1) * 4095).astype(np.uint16)]              # linear -> sRGB
 def C(*l): return np.float32(l)
+LUM = C(.2126, .7152, .0722)
 
 class Scheme:
     def __init__(s, land):
@@ -23,6 +24,9 @@ class Scheme:
     def noise(s, xs, zs, size, seed):                                              # soft random pattern, mean 0, spread 1; size in metres. xs, zs: places in metres
         if seed not in s.tex: t = np.random.default_rng(seed).normal(0, 1, (512, 512)).astype(np.float32); s.tex[seed] = np.pad(t, 4, mode='wrap')
         a = np.float32((xs / size) % 512 + 4); b = np.float32((zs / size) % 512 + 4); X, Z = np.meshgrid(a, b); return cv2.remap(s.tex[seed], X, Z, cv2.INTER_CUBIC) * 1.35
+    def own(s, c, id_, xm, zm, soil=1.):                                           # every plot has its own tone: calm green, some lighter, some darker, and open earth on some of them. c: colour (linear), id_: number of the plot + 1 (0: no plot), xm, zm: places in metres
+        e = np.concatenate([[0], s.earth * .8]).astype(np.float32)[id_]; e = (e * np.clip((sum(s.noise(xm, zm, m_, 100 + int(m_ * 10)) * a_ for m_, a_ in ((7, .55), (19, .5), (2.6, .25))) + 1.5 * e - .55) / .7, 0, 1))[..., None]
+        a = (c * .86 + (c @ LUM)[..., None] * .14) * np.concatenate([[1], s.dark]).astype(np.float32)[id_][..., None]; return np.where(id_[..., None] > 0, a * (1 - e) + C(.226, .196, .132) * soil * e, c).astype(np.float32)
     def far(s, x, z): return nd.map_coordinates(s.dsch, [(z * U + PH / 2) / 4 + 700, (x * U + PW / 2) / 4 + 700], order=1, mode='nearest') * M   # metres to the scheme
     def paint(s, xa, xb, za, zb, w, air=None):                                     # scene units; -> picture (sRGB, 8 bit), how much of it is scheme (0..1). air: (x, z, radius) for a view all around from near: asphalt some years old, with worn lanes
         st = (xb - xa) / w; h = round((zb - za) / st); mpx = st * M; xs, zs = (xa + (np.arange(w) + .5) * st), (za + (np.arange(h) + .5) * st)
@@ -56,13 +60,11 @@ class Scheme:
         if len(see):                                                               # every plot a little different: dry grass to green grass, and patches in it
             t = np.concatenate([[0], s.tone[see]])[id_] + big * .10 + n(((5, .10), (2.2, .07))); t = np.clip(t, 0, 1)[..., None]; v = np.concatenate([[1], s.val[see]])[id_][..., None]
             pk = id_ > 0; c[pk] = ((C(.204, .200, .096) * (1 - t) + C(.078, .134, .038) * t) * v * (1 + fine * 1.15)[..., None])[pk]
-            if air:                                                                # near the camera: calmer green, more difference between two plots, and open earth on some of them
-                e = np.concatenate([[0], s.earth[see] * .8])[id_]; e = e * np.clip((n(((7, .55), (19, .5), (2.6, .25))) + 1.5 * e - .55) / .7, 0, 1); q = pk; far_ = np.clip((np.hypot(*np.meshgrid(np.float32(xs - air[0]), np.float32(zs - air[1]))) / np.float32(air[2]) - .70) / .26, 0, 1)
-                lum = (c @ C(.2126, .7152, .0722))[..., None]; w1 = np.concatenate([[1], s.dark[see]])[id_][..., None]; a_ = (c * .86 + lum * .14) * w1; a_ = a_ * (1 - e[..., None]) + (C(.226, .196, .132) * (1 + fine * 1.3 + .06 * big)[..., None]) * e[..., None]; c[q] = (a_ * (1 - far_[..., None]) + c * far_[..., None])[q]; del a_, lum, w1, e, far_
+            all_ = np.concatenate([[0], see + 1])[id_]; own = s.own(c, all_, xm, zm, (1 + fine * 1.3 + .06 * big)[..., None]); c[pk] = own[pk]; del own
             _, lab = cv2.distanceTransformWithLabels((~pk).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); near = np.zeros(lab.max() + 1, np.int32); near[lab[pk]] = id_[pk]; full = np.where((us == 2) | pk, near[lab], -1)   # the narrow strip between two plots belongs to the nearest plot
-            gap = (us == 2) & ~pk; t2 = np.concatenate([[0], s.tone[see]])[near[lab]][..., None]; c[gap] = ((C(.204, .200, .096) * (1 - t2) + C(.078, .134, .038) * t2) * (1 + fine * 1.15)[..., None])[gap]
+            gap = (us == 2) & ~pk; t2 = np.concatenate([[0], s.tone[see]])[near[lab]][..., None]; g2 = (C(.204, .200, .096) * (1 - t2) + C(.078, .134, .038) * t2) * (1 + fine * 1.15)[..., None]; c[gap] = ((g2 * .86 + (g2 @ LUM)[..., None] * .14) * np.concatenate([[1], s.dark[see]])[near[lab]][..., None])[gap]; del g2
             lo, hi = cv2.erode(full.astype(np.float32), np.ones((3, 3))), cv2.dilate(full.astype(np.float32), np.ones((3, 3))); line = ((hi != lo) & (full >= 0)).astype(np.uint8); r_ = max(1, round(.62 / mpx)); line = cv2.dilate(line, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r_, r_)))   # one thin pale line, in the middle of the strip
-            k = (cv2.GaussianBlur(line.astype(np.float32), (0, 0), .8) * .78)[..., None]; c = c * (1 - k) + C(.40, .375, .30) * k
+            k = (cv2.GaussianBlur(line.astype(np.float32), (0, 0), .8) * (.78 if air else .62))[..., None]; c = c * (1 - k) + C(.40, .375, .30) * k
         return enc8(c), np.clip((ins - .35) / .4, 0, 1).astype(np.float32)
     def paint_large(s, xa, xb, za, zb, w, air=None, rows=1100, lap=48):           # the same picture in strips: a large one needs much less memory
         st = (xb - xa) / w; h = round((zb - za) / st); out, al = np.empty((h, w, 3), np.uint8), np.empty((h, w), np.float32)

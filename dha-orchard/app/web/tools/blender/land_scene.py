@@ -5,6 +5,7 @@ Reads the files of land_data.py. Blender units are metres: X = north, Y = west (
   python3 land_scene.py build  <land dir>                          -> <land dir>/land.blend (one time, about 2 minutes)
   python3 land_scene.py render <land dir> <out.exr> --view hero-w --state gold --w 960 --spp 24 [--ortho core]
   ... render ... --near      adds the small things close to the camera (near.py): used for gate-w and gate-p
+  ... render ... --thin      thin lamp posts with two arms, for a camera that is near a road: used for C-w and C-p (--near has them, too)
   the views round-A, round-B, round-C (part "around" of views.json) are pictures all around: the middle looks north, west is on the left. "round": how far down and up (degrees); "sharp": the ground is painted sharp this far around the camera (scene units)
   python3 land_scene.py plan   <land dir> <out dir> --pieces list.json --state plan --spp 8    -> the ground for the plot search, piece by piece (plan_land.py makes the list)
 The picture has a transparent sky; finish.py adds air, sky, lamps and the tone curve. Views stand in views.json."""
@@ -311,6 +312,8 @@ def sharp(n_, r_, mp, out, air=None):                                           
     soft = n('ShaderNodeSeparateColor', None, mode='HSV', i_0=t.outputs[0]).outputs[1]      # asphalt, kerbs and paths are grey (little colour): they are smooth, only grass and earth are rough
     dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=n.ramp(soft, .22, .40, .05, .55), i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if low > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
     z = -.006 * M + .05; me = mesh('sharp', [(xa * M, -zb * M, z), (xb * M, -zb * M, z), (xb * M, -za * M, z), (xa * M, -za * M, z)], [0, 4], [0, 1, 2, 3], m); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.float32([0, 0, 1, 0, 1, 1, 0, 1])); obj('sharp', me); return f
+def thin():                                                                       # from near a lamp post is thin and has two arms (the thick ones are for a view from far away)
+    q = bpy.data.collections['posts'].objects[0]; q.data = boxes('post-thin', [(-.011, .011, -.011, .011, 0, .985), (-.005, .005, -.16, .16, .972, .982), (-.018, .018, .10, .17, .966, .982), (-.018, .018, -.17, -.10, .966, .982)], q.data.materials[0])
 def shoot(name, out):
     if SKY: c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); rx, ry = W, W // 2      # the middle of the picture looks north (+X), west is on the left
     elif name in V['ortho']:                                                        # the ground from straight above, with light and shadows, for the live scene
@@ -319,7 +322,7 @@ def shoot(name, out):
         v = V['views'][name]; p, (lo, hi), g = v['pos'], v['round'], v.get('sharp', 0); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; c.latitude_min, c.latitude_max, c.longitude_min, c.longitude_max = h(lo), h(hi), -math.pi, math.pi
         co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .15, os.path.dirname(out) or '.', (p[0], p[2], g))
         import life; life.add(globals(), LAND, v)                                # cars and people on the roads (one view for each start)
-        q = bpy.data.collections['posts'].objects[0]; q.data = boxes('post-thin', [(-.011, .011, -.011, .011, 0, .985), (-.005, .005, -.16, .16, .972, .982), (-.018, .018, .10, .17, .966, .982), (-.018, .018, -.17, -.10, .966, .982)], q.data.materials[0])      # from near a lamp post is thin and has two arms (the thick ones are for a view from far away)
+        thin()
     else:
         v = V['views'][name]; p, q = np.array(v['pos'], float), np.array(v['look'], float); C_ = lambda a: Vector((a[0] * M, -a[2] * M, a[1] * M)); co.location = C_(p); co.rotation_euler = (C_(q) - C_(p)).to_track_quat('-Z', 'Y').to_euler()
         c.type = 'PERSP'; c.sensor_fit = 'VERTICAL'; c.angle = 2 * math.atan(v['ty']); c.clip_start, c.clip_end = 1, 90000; tall = v['ty'] > v['tx']; rx, ry = (round(W * .46), round(W * .46 * v['ty'] / v['tx'])) if tall and '--px' not in sys.argv else (W, round(W * v['ty'] / v['tx']))
@@ -327,7 +330,7 @@ def shoot(name, out):
     if b: x0, x1, y0, y1 = map(float, b.split(',')); sc.render.use_border = True; sc.render.use_crop_to_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x0, x1, y0, y1
     sc.render.filepath = out; t = time.time(); bpy.ops.render.render(write_still=True); say('done', out, rx, ry, cy.samples, 'spp', round(time.time() - t), 's')
 def plan():                                                                       # pieces of the land from straight above. sharp: the ground of the scheme is painted new, 0.2 m a dot (plan_paint.py)
-    world(V['states'][opt('state', 'plan')]); c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.clip_start, c.clip_end = 10, 20000; co.rotation_euler = (0, 0, 0); os.makedirs(OUT, exist_ok=True)
+    thin(); world(V['states'][opt('state', 'plan')]); c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.clip_start, c.clip_end = 10, 20000; co.rotation_euler = (0, 0, 0); os.makedirs(OUT, exist_ok=True)
     for q in json.load(open(opt('pieces'))):
         out = f"{OUT}/{q['n']}.exr"; xa, xb, za, zb = q['r']
         if os.path.exists(out): continue
@@ -338,5 +341,6 @@ if MODE == 'plan': vl.use_pass_position = False; plan(); sys.exit()
 for s_ in opt('state', 'gold').split(','):
     world(V['states'][s_])
     for v_ in (['sky'] if SKY else opt('view', 'hero-w').split(',')):
+        if '--thin' in sys.argv or '--near' in sys.argv: thin()
         if '--near' in sys.argv: import near; near.add(globals(), LAND, V['views'][v_])           # small things close to the camera (near.py). It changes the open scene: one view for each start
         shoot(v_, OUT.replace('{view}', v_).replace('{state}', s_))

@@ -18,6 +18,7 @@ from rasterio.transform import Affine
 from rasterio.warp import reproject, Resampling
 from scipy import ndimage as nd
 from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from plan_paint import Scheme
 Image.MAX_IMAGE_PIXELS = None
 GEO, OV, OUT = sys.argv[1:4]; ONLY = [a[2:] for a in sys.argv[4:] if a.startswith('--')]
 os.makedirs(OUT, exist_ok=True); T0 = time.time()
@@ -122,6 +123,7 @@ def parcels(k, xa, za, st, w, h):                                              #
     if k in ('core', 'near'): return big(lot), big(rim), np.zeros((h, w), np.float32)
     p_ = np.clip(.05 + .16 * f_(60) + .15 * f_(210) + .10 * f_(700), .01, .55) * flat; return big(lot), big(rim), big((rs.random(p_.shape) < p_ * (1. if k == 'mid' else .8)).astype(np.float32) * (.72 if k == 'mid' else .42))
 LUTN = 4096; _l = np.linspace(0, 1, LUTN); LUT = np.round(np.where(_l <= .0031308, _l * 12.92, 1.055 * _l ** (1 / 2.4) - .055) * 255).astype(np.uint8)       # linear -> sRGB
+DEC = (lambda q: np.where(q <= .04045, q / 12.92, ((q + .055) / 1.055) ** 2.4))(np.arange(256) / 255.).astype(np.float32)      # 8 bit -> linear
 def enc8(l): return LUT[(np.clip(l, 0, 1) * (LUTN - 1)).astype(np.uint16)]
 def G8(*l): return tuple(int(enc8(np.float32(v))) for v in l)                    # a reflectance as an 8 bit colour
 ASPH, ASPH2, DIRT, KERB = G8(.050, .051, .054), G8(.078, .077, .076), G8(.225, .190, .140), G8(.42, .405, .37)
@@ -187,7 +189,11 @@ if want('paint'):
                 cc = (np.array((.204, .200, .096)) * (1 - t_) + np.array((.078, .134, .038)) * t_) * v; pp = P(q2(p))
                 cv2.fillPoly(pl, [pp], G8(*cc), cv2.LINE_8, SH); cv2.fillPoly(pm_, [pp], 255, cv2.LINE_8, SH)
             for b_, num, p in PLOTS: cv2.polylines(ed, [P(q2(p))], True, 255, 1, cv2.LINE_AA, SH)
-            nn = np.clip(1 + n1 * 1.5 + n2 * .10, .55, 1.5)[..., None]; pk = pm_ > 0; si[pk] = np.clip(pl * nn ** .45, 0, 255).astype(np.uint8)[pk]; k_ = (ed.astype(np.float32) / 255 * .80)[..., None]; si = (si * (1 - k_) + np.float32(G8(.43, .41, .36)) * k_).astype(np.uint8)
+            ids = np.zeros((h, w), np.int32); TO = Scheme(OUT); xm, zm = (xa + (np.arange(w) + .5) * st + 40) * M, (za + (np.arange(h) + .5) * st + 40) * M
+            for j_, (b_, num, p) in enumerate(PLOTS): cv2.fillPoly(ids, [P(q2(p))], j_ + 1, cv2.LINE_8, SH)
+            nn = np.clip(1 + n1 * 1.5 + n2 * .10, .55, 1.5)[..., None]; pk = pm_ > 0; si[pk] = np.clip(pl * nn ** .45, 0, 255).astype(np.uint8)[pk]
+            for a_ in range(0, h, 1024): z_ = slice(a_, a_ + 1024); i_ = ids[z_]; si[z_] = np.where(i_[..., None] > 0, enc8(TO.own(DEC[si[z_]], i_, xm, zm[z_])), si[z_])        # each plot has its own tone, as in the numbered plan and in the views from the air
+            del ids; k_ = (ed.astype(np.float32) / 255 * .45)[..., None]; si = (si * (1 - k_) + np.float32(G8(.43, .41, .36)) * k_).astype(np.uint8)
             k_ = np.clip((ins - .35) / .4, 0, 1)[..., None]; img = (img * (1 - k_) + si * k_).astype(np.uint8)
             for off in (-13.2, 13.2):                                                                                           # the two carriageways from the gate to Park Road
                 p = GATE + np.outer((-26, 47), GDIR) / M + off * GNRM / M

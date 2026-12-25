@@ -153,7 +153,7 @@ export async function makeLand(o) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
-    if (cars && n.i === 0 && life.x > 0 && free > 0) count(cars.draw({ uVP: n.vp, uZ: line.uZ, uPx: [H / 2 / n.ty, 0.8 * S.dpr, W / 2, H / 2] }, n.eye.pos, life.drive, life.x * free * (1 - smooth(0, 0.2, n.t))));
+    if (cars && n.i === 0 && life.x > 0 && free > 0) count(cars.draw({ ...life.values(), uVP: n.vp, uZ: line.uZ, uPx: [H / 2 / n.ty, 0.8 * S.dpr, W / 2, H / 2] }, n.eye.pos, life.drive, life.x * free * (1 - smooth(0, 0.2, n.t))));
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
@@ -298,7 +298,7 @@ export async function makeLand(o) {
     tiles = readHeights(h, J.terrain[f1], J.hq); const t = terrainMesh(tiles); houses = readHouses(b, J.houses[f2], J.hq); box = boxMesh();
     homes = mesh(gl, box.verts, box.index, [[0, 4, gl.BYTE, false, 4, 0]], { data: houses.data, layout: [[1, 3, gl.FLOAT, false, 24, 0], [2, 2, gl.SHORT, true, 24, 12], [3, 4, gl.UNSIGNED_SHORT, true, 24, 16]] });
     ground = mesh(gl, t.verts, t.index, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.BYTE, true, 16, 12]]);
-    cars = makeCars({ gl, groundAt }); trash.push(() => cars.dispose()); if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
+    if (o.cars !== false) { cars = makeCars({ gl, groundAt }); trash.push(() => cars.dispose()); } if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
     if (!S.w) land.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); else setPoses();
     if (o.geo) setGeo(o.geo); for (const k in P) P[k].ready(); cancelAnimationFrame(raf); raf = 0; draw(); if (gl.isContextLost()) throw new Error("graphics context lost");
   } catch (e) { land.dispose(); throw e; }
