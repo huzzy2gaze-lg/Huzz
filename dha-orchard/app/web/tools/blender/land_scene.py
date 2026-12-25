@@ -271,10 +271,18 @@ cy.max_bounces = 4; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmissi
 for m_ in bpy.data.materials: m_.cycles.emission_sampling = 'NONE'              # the light of the street lamps is a picture on every surface (night()): without this line Cycles counts every tree and house as a lamp (4 GB more memory)
 sc.render.film_transparent = not SKY; sc.render.use_persistent_data = True; sc.render.threads_mode = 'FIXED'; sc.render.threads = int(opt('threads', 4))
 sc.view_settings.view_transform = 'Standard'; im = sc.render.image_settings; im.media_type = 'MULTI_LAYER_IMAGE'; im.file_format = 'OPEN_EXR_MULTILAYER'; im.color_depth = '32'; im.exr_codec = 'ZIP'; vl.use_pass_position = not SKY
+def windows(q):                                                                     # [part of the windows with light, strength, a warm colour, a pale one]: from far away a town at night is calm and warm, and no two windows are equally bright
+    m = bpy.data.materials.get('building'); t = m and m.node_tree
+    if not t: return
+    one = lambda type_, ok: next(n for n in t.nodes if n.type == type_ and ok(n)); num = lambda n, op, v: n.operation == op and not n.inputs[1].is_linked and abs(n.inputs[1].default_value - v) < 1e-3
+    cut, mul = one('MATH', lambda n: num(n, 'GREATER_THAN', .80)), one('MATH', lambda n: num(n, 'MULTIPLY', WINGAIN)); hue = one('MIX', lambda n: abs(n.inputs[6].default_value[1] - .52) < 1e-3); part, gain, a, b = q; cell = cut.inputs[0].links[0].from_socket
+    cut.inputs[1].default_value = 1 - part; r = t.nodes.new('ShaderNodeMapRange'); t.links.new(cell, r.inputs[0]); [setattr(i, 'default_value', v) for i, v in zip(r.inputs[1:5], (1 - part, 1., gain * .3, gain * 1.7))]; t.links.new(r.outputs[0], mul.inputs[1])
+    x = t.nodes.new('ShaderNodeMath'); x.operation = 'MULTIPLY'; t.links.new(cell, x.inputs[0]); x.inputs[1].default_value = 371.7; y = t.nodes.new('ShaderNodeMath'); y.operation = 'FRACT'; t.links.new(x.outputs[0], y.inputs[0]); t.links.new(y.outputs[0], hue.inputs[0]); hue.inputs[6].default_value, hue.inputs[7].default_value = (*a, 1), (*b, 1)
 def world(st):
     w = bpy.data.worlds.new('sky'); sc.world = w; n = N(w); sk = n('ShaderNodeTexSky', None, sky_type='MULTIPLE_SCATTERING', sun_disc=not SKY, sun_size=h(st.get('size', .9)), sun_elevation=h(st['el']), altitude=500., air_density=st.get('air', 1.), aerosol_density=st.get('dust', 1.2), ozone_density=1.)
     sk.sun_rotation = h(90 + (st['az'] - 357.3)); sk.sun_intensity = st.get('sun', 1.)                          # rotation 0 = sun toward +Y (west here is +Y, north is +X)
     n('ShaderNodeOutputWorld', None, i_0=n('ShaderNodeBackground', i_0=n.mix(1., sk.outputs[0], (*st.get('tint', (1, 1, 1)), 1), 'MULTIPLY'), i_1=st.get('sky', 1.))); vl['night'] = float(st.get('night', 0))
+    if st.get('windows'): windows(st['windows'])
     old = bpy.data.objects.get('clouds'); old and bpy.data.objects.remove(old)
     if st.get('clouds') and not SKY:                                                # soft cloud shade on the city, an opening over the scheme: a sheet high above that only shadow rays see
         HC = 5000.; R = 60000.; a, e = h(st['az'] - 357.3), h(max(st['el'], 1)); sx, sy = math.cos(a) * HC / math.tan(e), -math.sin(a) * HC / math.tan(e); q = np.load(LAND + '/scheme.npz')['dsch']; ph, pw = q.shape; import cv2; cv2.imwrite(LAND + '/dsch.png', np.clip(q / 6 * 255, 0, 255).astype(np.uint8))
@@ -291,13 +299,13 @@ def world(st):
         wm = st.get('warm', (1., 1., 1.)); col = n.mix(isun, (1, 1, 1, 1), n('ShaderNodeCombineColor', i_0=n.math('MULTIPLY', t, wm[0]), i_1=n.math('MULTIPLY', t, wm[1]), i_2=n.math('MULTIPLY', t, wm[2]))); n('ShaderNodeOutputMaterial', None, i_0=n('ShaderNodeBsdfTransparent', i_0=col))
         ob = obj('clouds', mesh('clouds', [(sx - R, sy - R, HC), (sx + R, sy - R, HC), (sx + R, sy + R, HC), (sx - R, sy + R, HC)], [0, 4], [0, 1, 2, 3], m)); ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = ob.visible_volume_scatter = False
 SCH = None
-def sharp(n_, r_, mp, out):                                                      # the ground of the scheme (r_: from, to north; from, to east), painted new by plan_paint.py, mp metres a dot. Without r_: takes the old one away
+def sharp(n_, r_, mp, out, air=None):                                                      # the ground of the scheme (r_: from, to north; from, to east), painted new by plan_paint.py, mp metres a dot. Without r_: takes the old one away
     global SCH; import cv2; from plan_paint import Scheme; old = bpy.data.objects.get('sharp')
     if old: me = old.data; m = me.materials[0]; bpy.data.objects.remove(old); bpy.data.meshes.remove(me); bpy.data.materials.remove(m); [bpy.data.images.remove(i) for i in list(bpy.data.images) if i.name.startswith('sharp')]
     if not r_: return
     xa, xb, za, zb = r_; f = f"{out}/sharp-{n_}.png"; age = os.path.getmtime
     if os.path.exists(f) and age(f) > max(map(age, (LAND + '/scheme.npz', HERE + '/plan_paint.py', opt('views', HERE + '/views.json')))): low = cv2.imread(f, -1)[..., 3].min() / 255      # another part of the same large picture has painted it
-    else: SCH = SCH or Scheme(LAND); a, al = SCH.paint(xa, xb, za, zb, int((xb - xa) * M / mp)); low = al.min(); cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+    else: SCH = SCH or Scheme(LAND); a, al = (SCH.paint_large if air else SCH.paint)(xa, xb, za, zb, int((xb - xa) * M / mp), air); low = al.min(); cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
     m, n = mat('sharp'); im_ = img(f); im_.name = 'sharp'; im_.alpha_mode = 'CHANNEL_PACKED'; t = n('ShaderNodeTexImage', None, image=im_, i_0=n('ShaderNodeUVMap'), interpolation='Cubic', extension='EXTEND'); pos = n('ShaderNodeNewGeometry')
     g = [n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=s, i_Detail=2.) for s in (4.2, .55, .09)]; h_ = n.math('ADD', n.math('MULTIPLY', g[0], .16), n.math('ADD', n.math('MULTIPLY', g[1], .30), n.math('MULTIPLY', g[2], 1.2)))
     dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=.55, i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if low > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
@@ -308,7 +316,8 @@ def shoot(name, out):
         xa, xb, za, zb = V['ortho'][name]; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = (xb - xa) * M; co.location = ((xa + xb) / 2 * M, -(za + zb) / 2 * M, 12000); co.rotation_euler = (0, 0, 0); c.clip_start, c.clip_end = 10, 20000; rx, ry = W, round(W * (zb - za) / (xb - xa))
     elif 'round' in V['views'].get(name, {}):                                       # all around from one point in the air (the page shows it on the inside of a ball: src/around.js)
         v = V['views'][name]; p, (lo, hi), g = v['pos'], v['round'], v.get('sharp', 0); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; c.latitude_min, c.latitude_max, c.longitude_min, c.longitude_max = h(lo), h(hi), -math.pi, math.pi
-        co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .15, os.path.dirname(out) or '.')
+        co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .15, os.path.dirname(out) or '.', (p[0], p[2], g))
+        import life; life.add(globals(), LAND, v)                                # cars and people on the roads (one view for each start)
         q = bpy.data.collections['posts'].objects[0]; q.data = boxes('post-thin', [(-.011, .011, -.011, .011, 0, .985), (-.005, .005, -.16, .16, .972, .982), (-.018, .018, .10, .17, .966, .982), (-.018, .018, -.17, -.10, .966, .982)], q.data.materials[0])      # from near a lamp post is thin and has two arms (the thick ones are for a view from far away)
     else:
         v = V['views'][name]; p, q = np.array(v['pos'], float), np.array(v['look'], float); C_ = lambda a: Vector((a[0] * M, -a[2] * M, a[1] * M)); co.location = C_(p); co.rotation_euler = (C_(q) - C_(p)).to_track_quat('-Z', 'Y').to_euler()

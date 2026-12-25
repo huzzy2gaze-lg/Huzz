@@ -15,7 +15,10 @@ let bad = 0; const ok = (v, t, x = '') => { console.log(v ? '  ok  ' : '  BAD ',
     await p.goto(URL0 + '#plan', { waitUntil: 'load' }); await p.waitForSelector('.xmaplayer.in ' + '.planmap svg', { timeout: 60000 }); await p.waitForTimeout(700);
     ok(await p.$eval(svg, (s) => s.classList.contains('far')), `${name}: the whole plan opens`);
     const blk = await free('.xmaplayer .bcard.hit'); ok(blk, `${name}: a block can be tapped`); if (blk) { await tap(blk[0], blk[1]); await p.waitForTimeout(1600); }
-    for (let i = 0; i < 4 && await p.$eval(svg, (s) => s.classList.contains('far')); i++) { await p.click('.xmaplayer [data-z="in"]'); await p.waitForTimeout(600); }
+    if (name === 'phone') { // an upright window: the whole block first, with its border and its name and free of the buttons. The next tap goes to the numbers of that place
+      const all = await p.evaluate(() => { const s = document.querySelector('.xmaplayer .sheet:not(.old)'), q = s.querySelector('.ring path:not(.under)'), M = q.getScreenCTM(), L = q.getTotalLength(), me = s.querySelector('.bl.me'), hid = []; for (let i = 0; i < 160; i++) { const t = q.getPointAtLength((L * i) / 160).matrixTransform(M), e = document.elementFromPoint(t.x, t.y); if (!e || !e.closest('.planmap')) hid.push([Math.round(t.x), Math.round(t.y)]); } const r = me && me.querySelector('.btag').getBoundingClientRect(); return { hid: hid.length, name: me && me.querySelector('.btext').textContent, help: document.querySelector('.xblocks p').textContent, at: r && [r.left + r.width / 2, r.top + r.height / 2] }; });
+      ok(!all.hid && /^Block [A-H]$/.test(all.name) && /plot numbers/.test(all.help), 'phone: a tap on a block shows all of it, with its border and its name', JSON.stringify(all)); if (all.at) { await tap(...all.at); await p.waitForTimeout(1500); }
+    }
     ok(!(await p.$eval(svg, (s) => s.classList.contains('far'))), `${name}: the plot numbers show`);
     const plot = await free('.xmaplayer polygon.p[data-p]:not(.unread)'); ok(plot, `${name}: a plot can be tapped`); await tap(plot[0], plot[1]);
     await p.waitForSelector('.plotcard h3', { timeout: 8000 }); ok((await p.textContent('.plotcard h3')).includes(plot[2]), `${name}: the card shows the tapped plot`, plot[2]);

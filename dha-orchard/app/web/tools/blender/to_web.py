@@ -39,7 +39,8 @@ def one(src, out, f, name, w, q):
         if a.shape[1] > full: a = cv2.resize(a, (full, round(a.shape[0] * full / a.shape[1])), interpolation=cv2.INTER_AREA)
         p = a.shape[1] // 4; a = np.concatenate([a[:, -8:], a, a[:, :8]], 1)[:, k * p:(k + 1) * p + 16]
     if w and a.shape[1] < w: raise SystemExit(f'{f} is too small: {a.shape[1]} dots, it needs {w}')
-    if w and a.shape[1] > w: a = cv2.resize(a, (w, round(a.shape[0] * w / a.shape[1])), interpolation=cv2.INTER_AREA)
+    if w and a.shape[1] > w:                                                     # a little smaller: a sharp filter; much smaller: the mean of the dots
+        z = (w, round(a.shape[0] * w / a.shape[1])); a = np.asarray(Image.fromarray(a).resize(z, Image.LANCZOS)) if a.shape[1] < 1.5 * w else cv2.resize(a, z, interpolation=cv2.INTER_AREA)
     Image.fromarray(a[..., ::-1]).save(o, 'WEBP', quality=q, method=6); return f'{name} {a.shape[1]} x {a.shape[0]}, {os.path.getsize(o) // 1024} KB'
 
 if __name__ == '__main__':

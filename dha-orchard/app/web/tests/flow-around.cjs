@@ -8,14 +8,14 @@ const ok = (c, t, more = '') => { console.log(c ? '  ok  ' : '  BAD ', t, more);
   const b = await chromium.launch(), phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
   const code = await fetch(ROOT + '/block-a.html').then((r) => r.text()).then((t) => (/data-code="([^"]+)"/.exec(t) || [])[1]); ok(!!code, 'the block page names the code of the view', code);
   const open = async (w, h, o = {}) => {
-    const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', ...o }), p = await c.newPage(); p.errs = []; p.got = [];
+    const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', ...o }), p = await c.newPage(); p.setDefaultTimeout(90000); p.errs = []; p.got = [];
     p.on('pageerror', (e) => p.errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/403|supabase/i.test(m.text())) p.errs.push(m.text().slice(0, 160)); }); p.on('request', (r) => { if (/\/round-/.test(r.url())) p.got.push(r.url().replace(/.*\/|\?.*/g, '')); });
     if (o.noGL) await p.addInitScript(() => { delete window.WebGL2RenderingContext; }); return p;
   };
   const done = async (p, t) => { ok(!p.errs.length, t + ': no script errors', JSON.stringify([...new Set(p.errs)])); await p.context().close(); };
   const home = async (p) => { await p.goto(ROOT + '/?demo', { waitUntil: 'load' }); await p.waitForSelector('.hm .heroend', { state: 'attached' }); await p.waitForTimeout(2600); };
   const still = async (p) => { for (let y = -1, n = 0; n < 3; ) { const z = await p.evaluate(() => scrollY); n = z === y ? n + 1 : 0; y = z; await p.waitForTimeout(150); } }; // until the page stands
-  const toPrice = async (p, k) => { await p.evaluate((k) => document.querySelector(`[data-tab3="${k}"]`).click(), k); await p.waitForFunction((k) => { const v = document.querySelector('.pan.on'); return v && v.id === 'pr-' + k; }, k, { polling: 100 }); await still(p); await p.waitForTimeout(400); };
+  const toPrice = async (p, k) => { await p.evaluate((k) => document.querySelector(`[data-tab3="${k}"]`).click(), k); await p.waitForFunction((k) => { const v = document.querySelector('.pan.on'), y = document.querySelector('.pin').getBoundingClientRect().top; return v && v.id === 'pr-' + k && Math.abs(y) < 2; }, k, { polling: 100, timeout: 60000 }); await still(p); await p.waitForTimeout(400); }; // the panel is right and the page has arrived (without a graphics card the way there starts late)
   // the state of the open view: openAround() gives the open one back
   const st = (p) => p.evaluate((c) => import(c).then((m) => { const v = document.querySelector('.air:not(.out)') && m.openAround(), s = v && v.state; return s && { block: s.block, yaw: s.yaw, pitch: s.pitch, fov: s.fov, on: [...s.on], have: [...s.have], auto: s.auto, wind: s.wind }; }), code);
   const ready = async (p, k) => { await p.waitForFunction((k) => { const e = document.querySelector('.air.on'); return e && e.getAttribute('aria-label').endsWith('Block ' + k); }, k, { timeout: 25000, polling: 100 }).then(() => 1, () => 0); };

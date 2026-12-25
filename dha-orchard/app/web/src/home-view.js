@@ -83,13 +83,13 @@ function where(m) {
       <table class="dist"><caption>By road from the main gate</caption><tbody>${DISTANCES.map(([p, d]) => `<tr><th scope="row">${p}</th><td>${d}</td></tr>`).join("")}</tbody></table>
       <p class="note">The shortest way on OpenStreetMap roads, in whole kilometres.</p></div>
     <div class="numwrap"><div class="col" id="numbers"><div class="numhead"><h2>Every plot has a number.</h2>
-      <p class="lead"><span>The approved plan has 4,781 residential plots. It comes from FGEHA, the federal housing authority that owns the scheme.</span> <span>Type a number to see that plot on the land.</span></p></div>
+      <p class="lead"><span class="src">The approved plan has 4,781 residential plots. It comes from FGEHA, the federal housing authority that owns the scheme.</span> <span>Type a number to see that plot on the land.</span></p></div>
       <div class="numbar">
       <form class="find" id="homeFind" novalidate><label><span>Block</span><select id="hf_b">${ALL.map((b) => `<option>${b}</option>`).join("")}</select></label><label><span>Plot number</span><input id="hf_n" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="120"></label><button class="btn gold" type="submit">Find</button><p class="ferr" id="hf_err" role="alert" hidden></p></form>
       <p class="sale">Not every plot is for sale. <a class="link" href="${wa(m, "Which plots are for sale now in DHA Margalla Orchard?")}" target="_blank" rel="noopener">Ask us which ones are for&nbsp;sale&nbsp;now</a></p>
       <button type="button" class="link" data-mapopen="all">Open the whole plan</button>
-      <dl class="facts"><div><dt>Land</dt><dd>8,432 kanals</dd></div><div><dt>Development</dt><dd>50% done</dd></div><div><dt>Block A possession</dt><dd>July 2027, target</dd></div></dl>
-      <p class="note">FGEHA, October 2026.</p></div></div></div>
+      <dl class="facts"><div class="num"><dt>Residential plots</dt><dd>4,781</dd></div><div class="size"><dt>Land</dt><dd>8,432 kanals</dd></div><div><dt>Development</dt><dd>50% done</dd></div><div><dt>Block A possession</dt><dd>July 2027, target</dd></div></dl>
+      <p class="note">FGEHA<span class="src">, the federal housing authority</span>, October 2026.</p></div></div></div>
   </section>`;
 }
 
@@ -103,7 +103,8 @@ export function pricePanel(b, m) {
       <p class="fig"><b>${f2(o.mid)}</b><span>crore for 1 Kanal<small>${range ? `Middle price. Asking prices ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
       <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus transfer fee, taxes and unpaid charges</a></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
-      <p class="say">${esc(x.line)}<span>${x.more ? " " + esc(x.more) : ""} About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</span></p>
+      <p class="poss"><b>Possession:</b> ${b === "A" ? "July 2027, FGEHA's target" : `after Block A<span>. FGEHA's target for Block A is July 2027</span>`}.</p>
+      <p class="say">${esc(x.place)}<span> About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</span></p>
       <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button><button type="button" class="btn line airp" data-around="${b}">Look around</button></div>
     </div>`;
 }
@@ -162,10 +163,11 @@ function enclave() {
   return `<section class="paper p-enc" data-tone="dark"><div class="enc">
       <div class="encside"><div class="lane"><div class="bothsay"><h2>4 km away, Margalla Enclave costs ${f2(ENCLAVE[2][1])} crore.</h2>
         <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p></div></div>
-      <div class="say2"><p>In Blocks A, B and C, the middle asking price for 1 Kanal is ${f2(orch)} crore. The average of ${LISTINGS_1K} listings in the whole scheme is lower, about ${TODAY_1K} crore.</p>
-        <p>This gap is the reason for our outlook. We expect the average to reach about 85% of today's Enclave price by July 2027, and the same price by the end of 2028.</p>
-        <p>Blocks A, B and C cost more than the average today. So our outlook for them is higher too: ${f2(Math.min(...far))} to ${f2(Math.max(...far))} crore in December 2028. The difference between the three blocks is our own estimate.</p>
+      <div class="say2"><p class="think">We think that the average price in the Orchard can reach today's Enclave price by the end of&nbsp;2028.</p>
         <p class="fall"><b>Prices can also fall.</b> Past prices do not tell you future prices.</p>
+        <details class="how"><summary>How we made our outlook</summary>
+          <table><caption>One 1 Kanal plot, in crore</caption><tbody><tr><th scope="row">Margalla Enclave<small>DHA's price, September 2026</small></th><td>${f2(ENCLAVE[2][1])}</td></tr><tr><th scope="row">Orchard, Blocks A, B and C<small>middle asking price</small></th><td>${f2(orch)}</td></tr><tr><th scope="row">Orchard, all blocks<small>average of ${LISTINGS_1K} listings, November 2026</small></th><td>about ${TODAY_1K}</td></tr></tbody></table>
+          <ul class="dots"><li><b>July 2027:</b> we expect the average at about 85% of today's Enclave price.</li><li><b>End of 2028:</b> we expect the average at the same price.</li><li>Blocks A, B and C cost more than the average today. So our outlook for them is higher too: ${f2(Math.min(...far))} to ${f2(Math.max(...far))} crore in December 2028.</li><li>The difference between the three blocks is our own estimate.</li></ul></details>
         </div></div>
       ${bothLands(orch)}
       <figure class="chart" data-chart><figcaption>Price of a 1 Kanal plot</figcaption>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div>
@@ -217,7 +219,7 @@ const SITE = {
 };
 export const shot = (n, sizes) => { const [w, h, s, alt] = SITE[n]; return `<div class="ph ph-${n}"><img src="site/${n}-l.webp${fv()}" srcset="site/${n}-s.webp${fv()} ${s}w, site/${n}-l.webp${fv()} ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`; };
 // one photo from edge to edge: a frame of our own film, in its full size (3840 dots wide)
-const work = () => `<figure class="work"><picture><source media="(max-width: 760px)" srcset="site/work-p.webp${fv()}"><img src="site/work-w.webp${fv()}" srcset="site/work-w.webp${fv()} 1760w, site/work-x.webp${fv()} 2880w" sizes="max(100vw, 128vh)" width="2880" height="1400" loading="lazy" decoding="async" alt="A yellow roller beside the base of a new road and a heap of red earth. Far behind it stand the houses of the town"></picture><figcaption>Our photo from the site, 17\u00a0November 2026.</figcaption></figure>`;
+const work = () => `<figure class="work"><picture><source media="(max-width: 760px)" srcset="site/work-p.webp${fv()}"><img src="site/work-w.webp${fv()}" srcset="site/work-w.webp${fv()} 1760w, site/work-x.webp${fv()} 2640w" sizes="100vw" width="2640" height="940" loading="lazy" decoding="async" alt="A yellow roller on the base of a new road. Behind it stand a dump truck and excavators, and far away the houses of the town"></picture><figcaption>Our photo from the site, 17\u00a0November 2026.</figcaption></figure>`;
 export function timeline(m) { // the buying guide has it too (tools/static-pages.js)
   const t0 = T(MILESTONES[0][0]), t1 = T(MILESTONES[MILESTONES.length - 1][0]), pos = (t) => Math.min(100, Math.max(0, ((t - t0) / (t1 - t0)) * 100));
   const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -237,7 +239,8 @@ function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="dark"><div class="wrap">
       <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><p class="lead">Six steps. We do them with you.</p></div>
       ${stepsBrief()}
-      <div class="stepend"><p><b>Do not pay before we check the papers.</b> <span>The five checks, and what a token agreement must say, are in our buying guide.</span></p><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
+      <div class="stepend"><div><h3>Do not pay before we check the papers.</h3><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
+        <div><p>Our five checks:</p>${ticks(STEPS[1][3])}</div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}</div></div>
     </div></section>`;
 }
 function questions(m) {

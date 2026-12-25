@@ -5,10 +5,10 @@
 import { EYES, RIMS } from "./around-data.js";
 const { PI, sin, cos, tan, atan, atan2, hypot, min, max, abs, exp, round, floor } = Math, RAD = PI / 180;
 const clamp = (v, a, b) => max(a, min(b, v)), lerp = (a, b, t) => a + (b - a) * t, soft = (t) => t * t * (3 - 2 * t), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const NAMES = { "Main gate": [-3.862, 0.04, -3.898], "COMSATS University": [-4.35, 0.05, -4.95], "Park Road": [0.6, 0.03, -5.97], "Rawal Lake": [12.2, 0.02, -12.6], "Margalla Hills": [50, 4.3, -7] };
-const START = { A: [72, -13], B: [28, -12], C: [42, -12] };                      // the first look: degrees from north to the east, and up. The block itself is in front, the hills behind it
-const SUN = { A: 260, B: 19, C: 1 };                                                 // where the clouds start: the block lies in the sun for some seconds, then a cloud comes
-const OWN = { A: [-2.66, -0.42], B: [0.55, 2.3], C: [-0.35, 0.15] };               // the name of the block itself stands here, inside its line (north, east)
+const NAMES = { "Main gate": [-3.862, 0.04, -3.898], "COMSATS University": [-4.35, 0.05, -4.95], "Park Road": [0.6, 0.03, -5.97], "Rawal Lake": [14.5, 0.08, -13.3], "Margalla Hills": [50, 4.3, -7] };
+const START = { A: [118, -13], B: [28, -12], C: [42, -12] };                      // the first look: degrees from north to the east, and up. The block itself is in front, the hills behind it
+const SUN = { A: 137, B: 19, C: 1 };                                                 // where the clouds start: the block lies in the sun for some seconds, then a cloud comes
+const OWN = { A: [-3.31, -0.72], B: [0.55, 2.3], C: [-0.35, 0.15] };               // the name of the block itself stands here, inside its line (north, east)
 const PARTS = 4, RIM = 8, WIDE = 8192, FINEST = 50;                                 // the sharp picture comes in four parts; each has a rim of 8 dots from its neighbours. FINEST: so many points of the screen for one degree, no more: the picture has 23 dots, on a fine screen 34
 const EDGE = 16, LINE = 3;                                                          // metres: how far the light of the border goes, how wide the line on the ground is
 const V = typeof __LAND_V__ === "string" ? "?v=" + __LAND_V__ : "";

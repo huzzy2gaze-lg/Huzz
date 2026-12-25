@@ -100,7 +100,7 @@ function way(a, b) {
 }
 
 // ---------------------------------------------------------------- the plan in its window
-// box: the element for the pictures. Around it, in the same layer: .spot, .mini, .tip. o: onPlot(id | null), onBlock(b), onView(b | null, far)
+// box: the element for the pictures. Around it, in the same layer: .spot, .mini, .tip. o: onPlot(id | null), onBlock(b, point), onView(b | null, far, small): far = the whole plan, small = one block, but its numbers are too small to read
 export function makePlan(layer, o) {
   const box = layer.querySelector(".planmap"), spot = layer.querySelector(".spot"), mini = layer.querySelector(".mini"), tip = layer.querySelector(".tip");
   const UW = 640, UH = (UW * PY) / PX, phone = () => innerWidth <= 760, dots = clamp(devicePixelRatio || 1, 1, 3), div = (c) => { const e = document.createElement("div"); e.className = c; return e; };
@@ -154,7 +154,7 @@ export function makePlan(layer, o) {
   const pickHTML = () => { const p = picked && G.geo.plots[picked]; return p ? `<polygon class="p sel" data-p="${p.id}" points="${ptsStr(p.pts)}"/>${number(p, true)}` : ""; };
   const ringHTML = () => (chosen ? `<path class="under" d="${ring(chosen)}"/><path d="${ring(chosen)}"/>` : "");
   function choose(b) { // the block of the visitor keeps its outline, and the land around it steps back. null: all blocks are the same
-    if (b === chosen) return; chosen = b; for (const e of veil.children) { e.classList.remove("on"); setTimeout(() => e.remove(), 340); } for (const s of sheets) s.el.querySelector(".ring").innerHTML = ringHTML();
+    if (b === chosen) return; chosen = b; for (const e of veil.children) { e.classList.remove("on"); setTimeout(() => e.remove(), 340); } for (const s of sheets) { s.el.querySelector(".ring").innerHTML = ringHTML(); for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("me", e.dataset.bl === b); }
     if (b) { const c = shade(b); lay(c, c.width, c.height, SHADE[0], SHADE[1], SHADE[2] / c.width); veil.append(c); void c.offsetWidth; c.classList.add("on"); }
   }
   function sheet(at, bare) { // bare: only the outline of the block. A sheet reaches a little over the edges of the window, so a small movement shows no empty strip
@@ -168,20 +168,20 @@ export function makePlan(layer, o) {
         const at = ptsStr(p.pts); line += `M${at}Z`; s += `<polygon class="p${p.num == null ? " unread" : ""}" data-p="${p.id}" points="${at}"/>`; if (p.num != null) lab += number(p, false);
       }
       if (look === "land") for (const q of NAMES.names) if (q[1] > x0 && q[1] < x1 && q[2] > y0 && q[2] < y1) lab += named(q, k);
-    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const [x, y] = G.geo.blocks[b].label, z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k; lab += `<circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" x="${x}" y="${y}" font-size="${((17 * z) / k).toFixed(1)}" dominant-baseline="central" text-anchor="middle">${b}</text>`; }
+    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const [x, y] = G.geo.blocks[b].label, z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
     el.style.cssText = `width:${w}px;height:${h}px;opacity:0`;
     el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
     for (const q of sheets) { const g = q.el.firstElementChild; g.removeAttribute("role"); g.setAttribute("aria-hidden", "true"); q.el.classList.add("old"); }
     box.append(el); drawn = performance.now(); const n = { el, at: at.slice(), v, w, h, ww, wh, on: 0, far, bare, ready: within(700, Promise.all(need.map(([f]) => load(url(f))))) }; sheets.push(n); return n;
   }
   const only = (n) => { for (const s of sheets) if (s !== n) s.el.remove(); sheets = [n]; n.on = 1; };
-  const told = { b: undefined, far: undefined };
+  const told = { b: undefined, far: undefined, small: undefined };
   function tell() { // which block is the visitor looking at?
-    if (chosen && (min(view[2], W()) * min(view[3], H())) / (W() * H()) > 0.55) choose(null);                                               // all blocks are in the window again
-    const c = [view[0] + view[2] / 2, view[1] + view[3] / 2], out = isFar(view), far = out && !chosen; let b = picked ? G.geo.plots[picked].block : out ? chosen : null, best = 1e9;
+    if (chosen && view[2] > whole()[2] * 0.9) choose(null);                                                                                // the whole plan is in the window again
+    const c = [view[0] + view[2] / 2, view[1] + view[3] / 2], out = isFar(view), far = out && !chosen, small = out && !!chosen; let b = picked ? G.geo.plots[picked].block : out ? chosen : null, best = 1e9;
     if (!out && !b) for (const k in G.geo.blocks) for (const p of G.geo.blocks[k].plots) { const d = (p.cx - c[0]) ** 2 + (p.cy - c[1]) ** 2; if (d < best) { best = d; b = k; } }
-    if (far) b = null; if (b === told.b && far === told.far) return; told.b = b; told.far = far; layer.classList.toggle("whole", far);
-    mini.querySelectorAll("polygon").forEach((e) => e.classList.toggle("on", e.dataset.m === b)); o.onView && o.onView(b, far);
+    if (far) b = null; if (b === told.b && far === told.far && small === told.small) return; told.b = b; told.far = far; told.small = small; layer.classList.toggle("whole", far);
+    mini.querySelectorAll("polygon").forEach((e) => e.classList.toggle("on", e.dataset.m === b)); o.onView && o.onView(b, far, small);
   }
   // the view rests: a sharp drawing comes in over the moved one
   async function rest() {
@@ -195,9 +195,19 @@ export function makePlan(layer, o) {
   const bars = () => { const b = layer.querySelector(".xbar"), n = layer.querySelector(".xblocks"); return [b ? b.offsetHeight : 0, phone() && n ? n.offsetHeight : 0]; };
   const around = (cx, cy, k, top, foot) => [cx - ww / (2 * k), cy - (top + (wh - top - foot) / 2) / k, ww / k, wh / k];                      // the point (cx, cy) in the middle of the free part of the window
   function whole() { const [t, f] = bars(), k = min(ww / (W() * 1.04), (wh - t - f) / (H() * 1.04)); return around(W() / 2, H() / 2, k, t, f); }
-  // a block: all its plots, unless their numbers would be too small to read; then the part around the point `at`
+  // the whole block with its border and its name: as large as it can be without a part of the border under a button. On a tall window its numbers are too small to read there
+  function fullView(b) {
+    const [t, f] = bars(), [x0, y0, x1, y1] = boxOf(b), bw = x1 - x0, bh = y1 - y0, most = min(ww / (bw * 1.07), (wh - t - f) / (bh * 1.07)), steps = [0, -0.5, 0.5, -1, 1];
+    const boxes = [".looks", ".mini", ".zoom", phone() ? "" : ".xblocks"].map((s) => s && layer.querySelector(s)).filter((e) => e && e.offsetWidth).map((e) => [e.offsetLeft - 7, e.offsetTop - 7, e.offsetLeft + e.offsetWidth + 7, e.offsetTop + e.offsetHeight + 7]);
+    for (let s = 1; s > 0.7; s -= 0.03) { const k = most * s, sx = max(0, (ww - bw * k) / 2 - 10), sy = max(0, (wh - t - f - bh * k) / 2 - 10);
+      for (const [i, j] of steps.flatMap((i) => steps.map((j) => [i, j])).sort((p, q) => hypot(...p) - hypot(...q))) { const X = ww / 2 + i * sx - (bw / 2 + x0) * k, Y = t + (wh - t - f) / 2 + j * sy - (bh / 2 + y0) * k;
+        if (RIMS[b].every((r) => { for (let n = 0; n < r.length; n += 2) { const x = X + r[n] * k, y = Y + r[n + 1] * k; if (boxes.some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) return false; } return true; })) return [-X / k, -Y / k, ww / k, wh / k]; } }
+    return around((x0 + x1) / 2, (y0 + y1) / 2, most, t, f);
+  }
+  // a block: all its plots, unless their numbers would be too small to read; then the part around the point `at`.
+  // Phones and upright tablets show then only a small part of a block, and nobody knows which one: there the whole block comes first, and a tap on it goes to the numbers of that place
   function blockView(b, at) {
-    const [t, f] = bars(), [x0, y0, x1, y1] = extent(b), bw = x1 - x0, bh = y1 - y0, fh = wh - t - f, pad = max(bw, bh) * 0.06, k = max(min(ww / (bw + 2 * pad), fh / (bh + 2 * pad)), (phone() ? 11.5 : 10) / TEXT), ex = ww / (2 * k), ey = fh / (2 * k);
+    if (ww < wh && !(at && chosen === b)) return fullView(b); const [t, f] = bars(), [x0, y0, x1, y1] = extent(b), bw = x1 - x0, bh = y1 - y0, fh = wh - t - f, pad = max(bw, bh) * 0.06, k = max(min(ww / (bw + 2 * pad), fh / (bh + 2 * pad)), (phone() ? 11.5 : 10) / TEXT), ex = ww / (2 * k), ey = fh / (2 * k);
     let [cx, cy] = at || [(x0 + x1) / 2, (y0 + y1) / 2]; cx = bw > 2 * ex ? clamp(cx, x0 + ex, x1 - ex) : (x0 + x1) / 2; cy = bh > 2 * ey ? clamp(cy, y0 + ey, y1 - ey) : (y0 + y1) / 2;
     if (!at) { [cx, cy] = busiest(b, ex, ey); let best = 1e9, q = null; for (const p of G.geo.blocks[b].plots) { const d = (p.cx - cx) ** 2 + (p.cy - cy) ** 2; if (d < best) { best = d; q = p; } } if (q && best > (0.4 * min(ex, ey)) ** 2) [cx, cy] = [q.cx, q.cy]; }     // never an empty middle
     return around(cx, cy, k, t, f);

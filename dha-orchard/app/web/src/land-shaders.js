@@ -95,6 +95,8 @@ uniform vec4 uWind;                                                             
 uniform vec4 uLamp;                                                               // height under which the last sun is gone; the night comes: 0..1, or -1; how dark the day pictures get; how much cloud
 uniform float uLit;                                                               // the lamps come on: 0..1
 uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
+#define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
+vec3 beside(vec2 uv) { uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, 4.5).rgb, textureLod(tU0, uv, 4.5).rgb, uLamp.y) : textureLod(tS1, uv, 4.5).rgb; } // evening and night beside the picture: the soft colours of its edge
 float sunAt(vec2 p) {                                                             // sunlight that comes through the clouds above this place
   vec2 q = p - uWind.xy; float n = texture(tCloud, q / 23.).r * .72 + texture(tCloud, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006).g * .28;
   float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
@@ -221,8 +223,8 @@ void main() {
   if (vH.z > .5) other = 0.;
 #endif
   float sa = 0., sb = 0.; Look ka = Look(vec2(.5), 0., 0.), kb = ka; vec4 a = vec4(0.), b = a; vec3 la = vec3(0.), lb = la;
-  bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.);     // the light and the air of the day do not fit to a night still: it stays as it is
-  if (uMix.y > 0.) { a = take(tA, dA, uMA, uCA, uKA, dark ? vS.x : vS.y, dark ? vF.x : vF.y, other, uLife.x, sa, ka, la); a.a *= uMix.y; }
+  bool dusk = uMix.w > 0. && uMix.w < 1.5, dark = uMix.w > 1.5; vec4 nb = vec4(0.); float keep = dark ? 1. : uLife.x * uLamp.z;     // the light and the air of the day do not fit to a night still: it stays as it is (with them the far hills are black as soon as the camera moves)
+  if (uMix.y > 0.) { a = take(tA, dA, uMA, uCA, uKA, mix(vS.y, vS.x, keep), mix(vF.y, vF.x, keep), other, uLife.x, sa, ka, la); a.a *= uMix.y; }
   if (uMix.z > 0.) { b = take(tB, dB, uMB, uCB, uKB, dusk ? vS.x : vS.z, dusk ? vF.x : vF.z, other, 0., sb, kb, lb); b.a *= uMix.z; if (dusk) { nb = b; b.a = 0.; } }
   vec2 tt = uMix.z > 0. && !dusk ? (uMix.y > 0. ? turnOver(uMix.x, sa, sb) : vec2(1.)) : vec2(0.); float t = tt.x, r = (1. - a.a) * (1. - b.a);
   vec3 c = a.rgb * a.a * ((1. - t) + t * (1. - b.a)) + b.rgb * b.a * (t + (1. - t) * (1. - a.a)) + (lb - la) * (tt.y - tt.x) * a.a * b.a;
@@ -253,7 +255,7 @@ void main() {
     lost *= 1. - min(1., 8. * (wa + wb));                                         // a small place behind a house or a hill: the soft colour of the still fits, not the mist
     if (no * (wa + wb) > .001) e = mix(e, (textureLod(tA, ka.uv, 2.5).rgb * wa + textureLod(tB, kb.uv, 2.5).rgb * wb) / (wa + wb), no * min(1., 8. * (wa + wb)) * (1. - smoothstep(10., 14., D)));
     if (dark) e = dim(e, tA, ka.uv, uMix.y);                                      // beside the night still: its own soft colours
-    if (uLife.x > 0.) e *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT));  // the visitor leaves the first picture in the night: no bright holes
+    if (uLife.x > 0.) e = mix(e * mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT)), beside(ka.uv), NIGHTFALL);  // the visitor leaves the first picture in the night, or comes back to it: no bright holes, no light strip beside the picture
     c += e * r;
   }
   if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);
@@ -270,6 +272,7 @@ void main() {
       vec3 w = toLight(textureLod(tNear, clamp((bp - uRn.xy) * uRn.zw, .06, .94), 5.5).rgb);
       w = toShow(vAir + (w * uGain - vAir) * exp(-BETA * vS.x)) * mix(vec3(1.), vec3(.24, .27, .38), max(min(uMix.w, 1.), uLife.x * uLamp.z) * (1. - all)); air = mix(air, mix(w, (w * .62 + dot(w, GREY) * .38) * vec3(.71, .71, .735), all), uHave.y);
     }
+    if (uLife.x > 0.) air = mix(air, beside(ka.uv), NIGHTFALL);
     float bare = (1. - uHave.x * smoothstep(.5, .33, pow(dot(e1 * e1, e1), .3333))) * (1. - uHave.y * smoothstep(.5, .38, pow(dot(e2 * e2, e2), .3333)));   // no ground picture here (yet): a round edge, not the corner of a picture
     lost = bare * mix(1. - max(ka.in_ * uMix.y * middle(ka.uv), kb.in_ * uMix.z * middle(kb.uv)), lost, uHave.y);   // a visitor who is faster than the pictures: the plain colour begins inside the still, so its edge does not show
     c = mix(mix(c, (c * .62 + dot(c, GREY) * .38) * vec3(.71, .71, .735), all * smoothstep(-.3, .6, length(max(abs(vP.xz) - vec2(4.6, 3.7), 0.)))), air, lost * smoothstep(0., mix(.2, .03, uHave.y), uMist.a));
@@ -316,7 +319,7 @@ void main() {
     if (uSky.z > 0.) g = mix(g, textureLod(tSky, vec2(atan(d.z, d.x) / 6.2831853 + .5, clamp(1. - (e - uSky.x) / uSky.y, .002, .998)), 0.).rgb, uSky.z);
     g = clamp(g + meet(miss(vA, ka, 1., on.x), miss(vB, kb, 1., dusk ? 0. : on.y), smoothstep(.1, .9, uMix.x), 1.5), 0., 1.);
     if (dark) g = dim(g, tA, ka.uv, uMix.y);
-    if (uLife.x > 0.) g *= mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT));
+    if (uLife.x > 0.) g = mix(g * mix(vec3(1.), vec3(.24, .27, .38), uLife.x * uLamp.z * (1. - PLANLIGHT)), heaven(clamp(above(dA, ka.uv, uKA.y), .01, .99), d), NIGHTFALL);
     c += g * r;
   }
   if (dusk) c = mix(c, mix(dim(c, tB, kb.uv, .5 * uMix.z), nb.rgb, nb.a), uMix.w);

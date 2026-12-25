@@ -311,7 +311,7 @@ function sky(v) {
   if (!H) return; const [now, ready] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night;
   H.root.classList.toggle("living", !!now); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
   if (ready) { b.lastChild.textContent = night ? "Day" : "Night"; b.setAttribute("aria-label", night ? "Show the land in the day" : "Show the land at night"); }
-  ask();
+  if (H.toned) tone(...H.toned); ask();                                               // the menu and the headline change in the same moment
 }
 const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 500));
 function turned() { // the phone was turned: the other set of pictures
@@ -508,13 +508,16 @@ function panel(b) {
 }
 
 // ---------------------------------------------------------------- the header and the bar at the bottom of a phone
-function head(y, fk) {
-  const m = H.m, at = y + m.hdr / 2; let t = "ink";
+function tone(y, fk) { // the colour of the menu goes with the picture behind it
+  const m = H.m, at = y + m.hdr / 2; let t = "ink"; H.toned = [y, fk];
   if (at >= m.n0) t = "light"; else if (at >= m.m0) t = "paper"; else if (at >= m.z0) t = "light"; else if (at >= m.l0) t = at < m.e1 ? "dark" : "paper";
   else if (at >= m.filmEnd) t = m.phone && at < m.wins[0][1] ? "ink" : "light"; else if (fk > 0.8) t = "light"; // a phone: first a pale sky, then the land from above
   else if (H.dark && y < 0.4 * m.sv) t = "light";
   if (t !== "paper" && m.texts.some(([a, b]) => a < y + m.hdr + 6 && b > y + 14)) t = "dark";
   if (H.hdr.dataset.tone !== t) H.hdr.dataset.tone = t;
+}
+function head(y, fk) {
+  const m = H.m; tone(y, fk);
   // phones: the header goes away on the way down and comes back on the way up
   const d = y - (H.lastY || 0); if (Math.abs(d) > 6 || y < 80) { const go = m.phone && d > 0 && y > 0.8 * m.sv && y < m.end - 40; if (go !== H.hdr.classList.contains("away")) { H.hdr.classList.toggle("away", go); moved(); } H.lastY = y; } // the names make room for it
   H.bar.classList.toggle("away", !!H.typing || !!H.formIn);
@@ -546,7 +549,7 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.work,.bothpic")];
+  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.stepend,.work,.bothpic")];
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);

@@ -98,7 +98,7 @@ function stand() { // the flight is over: the plan stands still and answers. The
 }
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
 let flying = false, next = null, again = null, part = [0.36, 0.66];                              // part: in this part of the flight the plan comes over the land
-const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; P.choose(b); P.go(P.blockView(b, at)); };
+const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; const v = P.blockView(b, at); P.choose(b); P.go(v); };   // on a phone the first tap on a block shows all of it, the second one its numbers
 async function goPlot(id) { // from the place where the visitor is to a plot
   if (flying) { next = () => goPlot(id); P.pick(id); P.aim(id); return; }
   const my = ++turn; stand(); S.findBlock = G.geo.plots[id].block; S.sitePlot = null; arriving = true; renderLayer(); await keyboardGone(); if (my !== turn || !P) return;
@@ -113,8 +113,8 @@ const handlers = {
     if (k * p.sh < 14 || x < 36 || x > wide - 36 || y < 110 || y > high - foot - 36 || (!phone() && x < 0.047 * wide + 460 && y > high - 330)) P.go(P.plotView(id, foot));
   },
   onBlock: (b, at) => goBlock(b, at),
-  onView(b, far) { // the letters, the search and the small picture say which block this is
-    const l = layerOf(); if (!l) return; l.querySelector(".xblocks p").textContent = far ? "Choose a block, or type a plot number." : "Tap a plot to see its details."; for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
+  onView(b, far, small) { // the letters, the search and the small picture say which block this is
+    const l = layerOf(); if (!l) return; l.querySelector(".xblocks p").textContent = far ? "Choose a block, or type a plot number." : small ? "Tap the land to see the plot numbers." : "Tap a plot to see its details."; for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
     const s = l.querySelector("#qb"); if (b && document.activeElement !== s && !l.querySelector("#q").value) s.value = b;
   },
 };
@@ -136,7 +136,7 @@ export async function openMap(b, pt, plot) {
   document.body.classList.add("mapmode"); // the page fades away and does not scroll
   if (plot) await keyboardGone(); if (my !== turn) return;
   P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
-  const own = plot ? plot.split("-")[0] : b === "all" ? null : b; if (own) { P.choose(own); handlers.onView(own, false); } if (plot) { S.sitePlot = plot; P.pick(plot); }   // the letter of the block, its outline and its line of help are there from the start
+  const own = plot ? plot.split("-")[0] : b === "all" ? null : b; if (own) { P.choose(own); handlers.onView(own, false, !plot && innerWidth < innerHeight); } if (plot) { S.sitePlot = plot; P.pick(plot); }   // the letter of the block, its outline and its line of help are there from the start
   flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); };   // the card and the buttons come while the view settles
   if (byLink() && SQUARE[b]) { // the plan starts at the place of the picture, takes over from it, and moves to its first view
     const first = calm() ? view : pictured(b, win), pics = layer.querySelector(".planmap"), src = /url\("?(.+?)"?\)/.exec(getComputedStyle(document.getElementById("pre")).backgroundImage);

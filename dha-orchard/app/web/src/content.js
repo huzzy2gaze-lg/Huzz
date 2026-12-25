@@ -5,13 +5,14 @@ export const SITE_DEFAULTS = { phone: "+92 331 5223726", whatsapp: "+92 331 5223
 
 // plots, sizes: counted on FGEHA's layout plan (public/plotdata.json, 4,762 plots read; FGEHA gives 4,781). A size stands here when
 // at least one plot in ten has it. With the corner plots, the sum of each size fits FGEHA's totals (3,104 / 900 / 777).
+// place: where the block is, without the date of possession (the price card gives that date in a line of its own).
 // price: market asking price for one plot (crore), on the date asOf (Oct 2026 if not given).
 // outlookFrom: when the price moves, the outlook targets stay where the team set them (from the October 2026 price),
 // so a rise uses up part of the gap. It never raises the 2027 and 2028 targets by itself.
 export const BLOCKS = {
-  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Near the main entrance.", more: "Next to the Margalla Orchards Walk commercial area.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
-  B: { plots: 763, sizes: "1 Kanal", line: "In the middle of the plan. Possession after Block A.", price: [3.75, 4.55], size: "1 Kanal" },
-  C: { plots: 466, sizes: "1 Kanal", line: "Near the middle of the plan, between Blocks A and E. Possession after Block A.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
+  A: { plots: 1039, sizes: "1 Kanal · 14 Marla", line: "The first block for possession, target July 2027. Near the main entrance.", more: "Next to the Margalla Orchards Walk commercial area.", place: "Near the main entrance, next to the Margalla Orchards Walk commercial area.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 3.825, size: "1 Kanal" },
+  B: { plots: 763, sizes: "1 Kanal", line: "In the middle of the plan. Possession after Block A.", place: "In the middle of the plan.", price: [3.75, 4.55], size: "1 Kanal" },
+  C: { plots: 466, sizes: "1 Kanal", line: "Near the middle of the plan, between Blocks A and E. Possession after Block A.", place: "Near the middle of the plan, between Blocks A and E.", price: [4.3, 4.3], asOf: "Nov 2026", outlookFrom: 4.175, size: "1 Kanal" },
   D: { plots: 421, sizes: "1 Kanal", line: "At the centre of the scheme, with 1 Kanal plots.", price: null },
   E: { plots: 870, sizes: "10 Marla · 1 Kanal", line: "10 Marla plots (32 × 70 ft): the most affordable way into DHA Margalla Orchard.", price: [2.6, 2.8], size: "10 Marla" },
   F: { plots: 473, sizes: "1 Kanal · 14 Marla", line: "1 Kanal and 14 Marla plots. Ask us about plots here.", price: null },
@@ -43,8 +44,8 @@ export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
 export const HOME_FAQ = FAQ.slice(0, 5);
 
-// [name, text, words before the list and the list itself (only where a step has one)]. The buying guide has all of it; the home page has STEPS_BRIEF
-export const STEPS_BRIEF = ["We answer your questions and help you choose a plot.", "We check the plot and the seller, and tell you what we find.", "You agree the price, pay the first part of it and get a signed receipt.", "The No Demand Certificate shows that nothing is owed on the plot.", "You and the seller go to FGEHA in Islamabad. You pay the rest.", "FGEHA gives you the allotment letter in your name."];
+// [name, text, words before the list and the list itself (only where a step has one)]. The buying guide has all of it; the home page has STEPS_BRIEF, and the two lists below the six steps
+export const STEPS_BRIEF = ["We help you choose a plot.", "Five checks of the plot and the seller.", "You pay the first part of the price and get a signed receipt.", "The No Demand Certificate: nothing is owed on the plot.", "You and the seller go to FGEHA. You pay the rest.", "FGEHA gives it to you, in your name."];
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
   ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
