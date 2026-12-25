@@ -3,6 +3,11 @@
 // 2. The bar on phones goes away where the same buttons stand on the page.
 // 3. The picture of the block grows to the full screen when the visitor opens the plan (index.html, "toplan"), and the files of the plan load in a quiet moment.
 // 4. "Look around from the air" (src/around.js): its code and pictures load only when the visitor wants it. The address /block-a#around opens it at once. Back closes it.
+// 5. The ad (utm_source ...) or the website that brought the visitor stays for the booking on the home page: adSource in src/site.js reads it.
+try {
+  const q = new URLSearchParams(location.search), ad = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid", "gclid"].filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`.slice(0, 60)).join("&"), ref = document.referrer ? new URL(document.referrer) : null;
+  if (ad) sessionStorage.setItem("wh_src", ad); else if (ref && ref.origin !== location.origin && !sessionStorage.getItem("wh_src")) sessionStorage.setItem("wh_src", "referrer=" + ref.hostname);
+} catch {}
 const air = document.querySelector("[data-around]");
 if (air && !window.WebGL2RenderingContext) document.documentElement.classList.add("noair");
 else if (air) {

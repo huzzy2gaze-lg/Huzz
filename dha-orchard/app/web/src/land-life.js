@@ -49,7 +49,7 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
     pics[k] = { state: "loading" }; const lim = limited();
     try {
       const b = await picture(url(`${file(`light-${k}-${set}`)}.webp`), { signal: lim.signal, limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: () => calm(1500) }); await calm(900); if (dead || !pics[k]) return b.close();
-      Object.assign(pics[k], texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }), { state: "ready" }); b.close(); wake();
+      Object.assign(pics[k], texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }), { state: "ready" }); b.close(); if (have("lit", "dim")) sky(); wake();          // the clouds are ready before the first frame that needs them
     } catch { tries[k] = (tries[k] || 0) + 1; pics[k] = { state: "missing" }; if (tries[k] < 5) setTimeout(() => { if (!dead && pics[k] && pics[k].state === "missing") { delete pics[k]; asked = false; wake(); } }, 2000 * 2 ** tries[k]); } finally { lim.done(); }
   }
   const job = (list) => { const next = () => want && !tired && !dead && list.find((n) => !pics[n]); return next() ? () => { const k = next(); return k ? load(k) : Promise.resolve(); } : null; };

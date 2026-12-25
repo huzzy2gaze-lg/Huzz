@@ -8,13 +8,15 @@ import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML, WAY, WAY2 } from "./plan.js";
 import { head, foot, waHref, ICON } from "./home-view.js";
 import SQUARE from "./block-views.json";
-import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
+import { setHome, keepPlace, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
 export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "checks", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
 const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
 export const isPlace = (h) => SITE_PAGES.includes(h) || /^(plan-[a-h]-\d{1,4}|book-[a-h])$/.test(h); // #plan-b-310 opens the plan at that plot (the link of the button "Share"). #book-a opens the form, and the form knows the block (the links of the block pages)
+// the address after "#". People and programs write more after it (#plan-b?utm_source=...) or capital letters (#plan-B-310): the place still counts. Other texts stay as they are (the addresses of the sales system)
+export const hashNow = () => { let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) {} const p = h.split(/[?&]/)[0].toLowerCase(); return isPlace(p) ? p : h; };
 export const sectionOf = (h) => OLD[h] || (/^book-/.test(h) ? "book" : h) || "home";
 export const sitePageFor = (h) => (["account", "signin"].includes(h) ? h : "home");
 export const isHome = () => S.sitePage === "home";
@@ -28,7 +30,7 @@ export function siteModel() {
   const acc = S.account || {}, m = { company: company(), now: Date.now(), team: !!S.me };
   for (const k of ["phone", "phone2", "whatsapp", "email", "address", "hours", "meet_link", "credits"]) m[k] = set(k);
   m.account = S.me ? `<button type="button" data-act="toApp">Sales system</button>` : S.user ? `<a href="#account">My account</a>` : S.mode && S.mode !== "public" ? `<a href="#signin">Sign in to save plots</a>` : "";
-  m.form = { sent: S.siteSent || null, canSubmit: !(S.api && S.api.canSubmit === false), whatsappLink: S.mode === "public" && S.siteSent ? S.api.lastLink || "" : "", offerAccount: !S.user && S.mode !== "public",
+  m.form = { sent: S.siteSent || null, canSubmit: !(S.api && S.api.canSubmit === false), whatsappLink: S.mode === "public" && S.siteSent ? S.api.lastLink || "" : "", offerAccount: !S.user && !!S.mode && S.mode !== "public",
     blocks: [...S.siteBlocks].sort(), plot: plotNo(), ans: S.bookAns || {}, time: S.bookTime || "", more: !!S.bookMore, busy: !!S.bookBusy, help: S.bookHelp || null, name: acc.full_name, phone: acc.phone, wa: acc.whatsapp, email: acc.email };
   return m;
 }
@@ -121,16 +123,16 @@ const handlers = {
 // a link to the plan: the picture of the block fills the screen (index.html). Which part of the plan does the window show? The same crop as "background-size: cover"
 const byLink = () => document.documentElement.classList.contains("toplan"), uncover = () => document.documentElement.classList.remove("toplan");
 const pictured = (b, [w, h]) => { const q = SQUARE[b], k = Math.max(w, h) / q[2]; return [q[0] + (q[2] - w / k) / 2, q[1] + (q[2] - h / k) / 2, w / k, h / k]; };
-// block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot
-export async function openMap(b, pt, plot) {
-  if (S.mapOpen) { const l = layerOf(); if (l && l.dataset.closing) again = [b, pt, plot]; return; }   // a tap while the camera is on its way back: it counts, right after
+// block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot. back: the element that gets the focus when the plan closes (without it: the one that has it now)
+export async function openMap(b, pt, plot, back) {
+  if (S.mapOpen) { const l = layerOf(); if (l && l.dataset.closing) again = [b, pt, plot, back]; return; }   // a tap while the camera is on its way back: it counts, right after
   if (!G.geo) { // still loading: it opens as soon as it is there
     if (S.bootErr) return toast(S.bootErr, "err");
-    waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); return toast("The plan is loading. It opens in a moment.");
+    waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); asked = performance.now(); uncover(); return toast("The plan is loading. It opens in a moment.");
   }
   const site = document.querySelector("[data-home]"); if (!site || (b !== "all" && !G.geo.blocks[b])) return;
-  const my = ++turn, byButton = document.activeElement, at = pt ? landPoint(pt) : null; from = [innerWidth, scrollY]; before = byButton;
-  if (!/^#plan/.test(location.hash)) { history.pushState({ plan: 1 }, ""); pushed = true; }
+  const my = ++turn, at = pt ? landPoint(pt) : null; from = [innerWidth, scrollY]; before = back || document.activeElement;
+  if (!/^#plan/.test(location.hash)) { keepPlace(); history.pushState({ plan: 1 }, ""); pushed = true; }
   S.mapOpen = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; arriving = !!plot; shown = "";
   const t = document.createElement("div"); t.innerHTML = layerHTML(plot ? plot.split("-")[0] : b === "all" ? "A" : b); const layer = t.firstElementChild; site.append(layer); if (plot) layer.querySelector("#q").value = plot.split("-")[1] || "";
   document.body.classList.add("mapmode"); // the page fades away and does not scroll
@@ -176,7 +178,7 @@ export async function closeMap() {
   if (again) { const q = again; again = null; openMap(...q); }
 }
 // a link in the plan ("Book a call about this plot") leaves it at once
-export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); return step; }
+export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); hooks.render(); return step; }
 if (typeof window !== "undefined") {
   addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
   addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-goblock],[data-show]"); if (!t || !P || !layerOf().contains(t)) return; if (t.dataset.goblock) return goBlock(t.dataset.goblock);
@@ -192,7 +194,7 @@ if (typeof window !== "undefined") {
     }
   });
 }
-setHome({ openMap, leaveMap: () => S.mapOpen && leaveMap(), pick: (b) => { S.siteBlocks.add(b); S.siteSent = false; hooks.render(); } });
+setHome({ openMap, toast, leaveMap: () => { waiting = null; return S.mapOpen && leaveMap(); }, pick: (b) => { S.siteBlocks.add(b); S.siteSent = false; hooks.render(); } });
 
 // ---------------------------------------------------------------- the small pages: sign in, account
 export function sitePage() {
@@ -230,26 +232,32 @@ function account() {
 }
 
 // the address in the browser -> the place on the page
-let waiting = null;
+let waiting = null, asked = 0; // a wish to see the plan before its file is there. asked: the time of the tap (0: a link)
 export function toSection(h) {
   const id = sectionOf(h), b = (/^book-([a-h])$/.exec(h) || [])[1]; if (b && !S.siteBlocks.has(b.toUpperCase())) { S.siteBlocks.add(b.toUpperCase()); S.siteSent = false; hooks.render(); }
   if (/^plan/.test(id)) {
-    if (!G.geo) { waiting = h; return; }
+    if (!G.geo) { waiting = h; asked = 0; return; }
     const link = id.slice(5).toUpperCase(), plot = S._openPlot || (/-\d/.test(link) ? link : null); S._openPlot = null; // a saved plot, or the plot of the link
     openMap((plot || link).split("-")[0] || "all", null, plot && G.geo.plots[plot] ? plot : null); return;
   }
   uncover();
   goTo(id, false);
 }
-export function planReady() { if (waiting) { const h = waiting; waiting = null; toSection(h); } }
+export function planReady() { // the visitor who went on and types in the form, or who tapped long ago, does not get the plan over the page by surprise
+  const h = waiting, late = asked && performance.now() - asked > 15000, busy = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); waiting = null; if (h && !late && !busy) toSection(h); else uncover();
+}
+export function planFailed() { if (!waiting) return; waiting = null; toast(S.bootErr, "err"); }
 
-// the ad that brought the visitor (utm_source, utm_campaign ...), kept for the booking
+// the ad (utm_source, utm_campaign ...) or the website that brought the visitor, kept for the booking. The light pages keep it in the same way (tools/pages/page.js)
+let from1 = "";
 export function adSource() {
   try {
     const ref = document.referrer ? new URL(document.referrer) : null, own = !!ref && ref.origin === location.origin;
-    const q = new URLSearchParams(location.search || (own ? ref.search : "")); // from /block-a?utm_source=... : the page before had the marks of the ad
+    const q = new URLSearchParams(location.search || location.hash.split("?")[1] || (own ? ref.search : "")); // from /block-a?utm_source=... : the page before had the marks of the ad
     const found = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid", "gclid"].filter((k) => q.get(k)).map((k) => `${k}=${q.get(k)}`.slice(0, 60)).join("&");
-    if (found) sessionStorage.setItem("wh_src", found);
-    return sessionStorage.getItem("wh_src") || (own ? "page=" + ref.pathname : ref ? "referrer=" + ref.hostname : "direct");
+    let kept = from1; try { kept = sessionStorage.getItem("wh_src") || kept; } catch (e) {}
+    from1 = found || kept || (ref && !own ? "referrer=" + ref.hostname : "");
+    if (from1 && from1 !== kept) try { sessionStorage.setItem("wh_src", from1); } catch (e) {}
+    return from1 || (own ? "page=" + ref.pathname : "direct");
   } catch (e) { return ""; }
 }

@@ -9,7 +9,7 @@ export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const geo = (a, b, t) => exp(lerp(log(a), log(b), t));
-const turn = (a, b) => { const d = (b - a) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }; // the short way round
+export const turn = (a, b) => { const d = (b - a) % (2 * PI); return d > PI ? d - 2 * PI : d < -PI ? d + 2 * PI : d; }; // the short way round
 
 // the still covers the stage like CSS object-fit: cover. Returns the half tangent of the height of the stage
 export const coverTan = (v, w, h) => h / (2 * max(w / (2 * v.tx), h / (2 * v.ty)));

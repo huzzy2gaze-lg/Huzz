@@ -14,7 +14,7 @@ const EDGE = 16, LINE = 3;                                                      
 const V = typeof __LAND_V__ === "string" ? "?v=" + __LAND_V__ : "";
 
 const CSS = `
-.air{position:fixed;inset:0;z-index:900;overflow:hidden;background:#06252A;color:#fff;opacity:0;transition:opacity .34s ease;touch-action:none;user-select:none;-webkit-user-select:none;font:400 17px/1.4 var(--body,"Instrument Sans",system-ui,sans-serif);--t:Gloock,"Gloock R",Georgia,serif;--g:max(20px,4.6vw)}
+.air{position:fixed;inset:0;z-index:900;overflow:hidden;background:#06252A;color:#fff;opacity:0;transition:opacity .34s ease;touch-action:none;user-select:none;-webkit-user-select:none;font:400 17px/1.4 var(--body,"Instrument Sans",system-ui,sans-serif);--t:Gloock,"Gloock R",Georgia,serif;--g:max(20px,4.6vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
 .air:focus{outline:none}.air.in{opacity:1}.air.out{opacity:0;transition-duration:.22s;pointer-events:none}.air *{box-sizing:border-box}
 .air canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline:none;opacity:0;transition:opacity .4s ease}.air.on canvas{opacity:1}.air canvas:active{cursor:grabbing}
 .air-tags{position:absolute;inset:0;overflow:hidden;pointer-events:none;transition:opacity .4s ease}
@@ -37,7 +37,7 @@ const CSS = `
 .air :focus-visible{outline:3px solid #F0C96A;outline-offset:2px}.air:not(.keys) canvas{outline:none}.air canvas:focus-visible{outline-offset:-5px;opacity:1}.air button:active,.air a:active{transform:scale(.975)}
 @media (hover:hover){.air .air-back:hover{background:rgba(234,241,238,.24)}.air .air-b:not(.rose):hover{background:rgba(40,78,84,.8)}.air .rose:hover{background:#C2546F;border-color:#C2546F}.air-t.go span:hover{background:#284E54}.air .air-turn button:hover,.air .air-tabs button:not([aria-pressed="true"]):hover{background:rgba(234,241,238,.16)}}
 @media (max-width:1020px){.air-map{width:132px;padding:9px 11px}}
-@media (max-width:760px){.air{font-size:16px;--g:14px}.air-top{gap:10px;padding-top:calc(10px + env(safe-area-inset-top,0px))}.air-head{gap:11px;padding:3px 14px 3px 3px}.air .air-back{width:46px;min-height:44px;padding:0;justify-content:center}.air-back span,.air-say .l{display:none}.air-say .s{display:inline}.air-say b{font-size:21px;white-space:nowrap}.air .air-tabs button{min-width:38px;height:40px;font-size:19px}
+@media (max-width:760px){.air{font-size:16px;--g:max(14px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}.air-top{gap:10px;padding-top:calc(10px + env(safe-area-inset-top,0px))}.air-head{gap:11px;padding:3px 14px 3px 3px}.air .air-back{width:46px;min-height:44px;padding:0;justify-content:center}.air-back span,.air-say .l{display:none}.air-say .s{display:inline}.air-say b{font-size:21px;white-space:nowrap}.air .air-tabs button{min-width:38px;height:40px;font-size:19px}
 .air-map{top:calc(68px + env(safe-area-inset-top,0px));width:104px;padding:7px 9px}.air-note{display:block;grid-column:1/-1;margin:1px 2px 0;font-size:13px;line-height:1.25;color:#D8E4E2;white-space:nowrap}.air-low{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:9px;padding:56px 12px calc(12px + env(safe-area-inset-bottom,0px))}.air .air-b{padding:0 6px;min-height:50px}.air-b .l{display:none}.air-b .s{display:inline}.air-turn{grid-column:1/-1;grid-row:1;justify-self:end}.air .air-turn button{width:46px;height:46px}.air-t{font-size:14px}.air-t.b span{font-size:20px}}
 @media (max-width:350px){.air-say b{font-size:17px}.air-note{font-size:12.5px}.air .air-tabs button{min-width:34px}.air .air-b{font-size:15px}}
 @media (max-width:760px) and (max-height:520px){.air-map{display:none}.air-low{padding-top:30px}}
@@ -139,15 +139,22 @@ export function openAround({ block = "A", book = (b) => "/#book-" + b.toLowerCas
     gl.texParameteri(T, gl.TEXTURE_WRAP_S, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (sharp) gl.texParameterf(T, sharp.TEXTURE_MAX_ANISOTROPY_EXT, min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); b.close && b.close(); return t;
   };
   const away = (i) => abs(((((i + 0.5) / PARTS) * 360 - 180 - S.yaw + 540) % 360) - 180), drop = (i) => { gl.deleteTexture(S.tex[i]); S.tex[i] = null; S.on[i] = S.have[i] = 0; };
-  let turn = 0;
+  let turn = 0, going = false; // going: a change to another block is under way
+  const dark = (v) => { canvas.style.opacity = tagbox.style.opacity = v; };
   async function show(b) {
-    const my = ++turn, F = files(b, fine), first = !S.block; if (b === S.block) return; let low;
-    const slow = first ? 0 : setTimeout(() => say("One moment, the picture loads.", 1e6), 1100), dark = (v) => { canvas.style.opacity = tagbox.style.opacity = v; };
+    if (b === S.block && !going) return; const my = ++turn, F = files(b, fine), first = !S.block; let low;
+    if (b === S.block) { going = false; dark(""); hint.classList.remove("on"); S.aim = null; S.zoom = min(rest(), widest()); wake(); return sharpen(my, F); } // back to the block that is still on the screen, before the other one is there
+    going = true;
+    const slow = setTimeout(() => my === turn && say("One moment, the picture loads.", 1e6), first ? 260 : 1100);
     if (!first && !calm) { const [x, , z] = EYES[S.block].at, [X, , Z] = EYES[b].at; S.vy = S.vp = 0; S.aim = [((atan2(Z - z, X - x) / RAD - S.yaw + 900) % 360) - 180, -7 - S.pitch]; S.zoom = max(tightest(), S.fov * 0.64); wake(); } // from block to block: first the look goes there
-    try { [low] = await Promise.all([bitmap(F.low, stop.signal), wait(first || calm ? 0 : 430)]); } catch { clearTimeout(slow); if (!S.dead && my === turn) { say("The picture does not load. Please try again.", first ? 1e6 : 4200); if (!first) { S.zoom = min(rest(), widest()); wake(); } } return; }
-    clearTimeout(slow); if (!first) { dark(0); await wait(calm ? 0 : 260); } if (my !== turn || S.dead) return low.close && low.close(); dark(""); if (!first) hint.classList.remove("on");                              // then down to dark, and up again above the other block
+    try { [low] = await Promise.all([bitmap(F.low, stop.signal), wait(first || calm ? 0 : 430)]); } catch { clearTimeout(slow); if (!S.dead && my === turn) { going = false; if (first) { clearTimeout(late); el.classList.add("in"); } say("The picture does not load. Please try again.", first ? 1e6 : 4200); if (!first) { dark(""); S.zoom = min(rest(), widest()); wake(); return sharpen(my, files(S.block, fine)); } } return; }
+    clearTimeout(slow); if (!first && my === turn && !S.dead) { dark(0); await wait(calm ? 0 : 260); } if (my !== turn || S.dead) return low.close && low.close(); going = false; dark(""); hint.classList.remove("on");                              // "One moment" and "does not load" end here. Then down to dark, and up again above the other block
     [0, 1, 2, 3].forEach((i) => S.tex[i] && drop(i)); if (S.low) gl.deleteTexture(S.low); S.low = put(0, low, true); S.block = b; S.wind = calm ? 0 : SUN[b] || 0; dress(b); [S.yaw, S.pitch] = (first && look) || START[b] || [-20, -13]; if (el.clientWidth / el.clientHeight < 0.62) { S.pitch -= 7; if (!(first && look)) S.yaw -= 8; } /* a tall phone: more land, less sky. The view is narrow and turns to the right by itself, so it starts more to the left: the name of the block stays longer */ S.zoom = min(rest(), widest()); S.fov = min(S.zoom * (calm ? 1 : 1.16), widest()); if (calm) S.fov = S.zoom; S.auto = !calm && !used; S.dirty = true; el.classList.add("in", "on"); wake();
-    if (first && !used) { say(matchMedia("(pointer:coarse)").matches ? "Swipe to look around" : "Drag to look around", 4200); } const bad = [0, 0, 0, 0];
+    if (first && !used) { say(matchMedia("(pointer:coarse)").matches ? "Swipe to look around" : "Drag to look around", 4200); }
+    return sharpen(my, F);
+  }
+  async function sharpen(my, F) { // the sharp parts of the block on the screen
+    const bad = [0, 0, 0, 0];
     while (my === turn && !S.dead) {
       const todo = [0, 1, 2, 3].filter((i) => !S.on[i] && bad[i] < 2 && away(i) < (thrifty ? 53 : 75) + S.fov / 2).sort((a, c) => away(a) - away(c)), i = todo[0]; if (i === undefined) { if (bad.every((n) => n > 1)) return; await wait(300); continue; }
       try { const m = await bitmap(F.parts[i], stop.signal); if (my !== turn || S.dead || m.height > limit) return void (m.close && m.close()); S.w = (m.width - 2 * RIM) * PARTS; S.tex[i] = put(1 + i, m, false); S.on[i] = 1; const all = [0, 1, 2, 3].filter((k) => S.on[k]).sort((a, c) => away(c) - away(a)); if (all.length > 3) drop(all[0]); wake(); /* never more than three in the memory */ } catch { bad[i]++; /* the small picture stays there */ }

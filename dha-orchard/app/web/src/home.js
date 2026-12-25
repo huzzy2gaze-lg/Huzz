@@ -5,7 +5,7 @@
 // "reduce motion") the same views are still pictures, and the page works the same.
 import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
-import { G } from "./core.js";
+import { S, G } from "./core.js";
 import { planAhead } from "./plan.js";
 import { calmRim, points, soften } from "./rims.js";
 import "./home.css";
@@ -580,9 +580,12 @@ function click(e) {
   if (a && SECTIONS.includes(a.hash.slice(1)) && !e.metaKey && !e.ctrlKey) {
     e.preventDefault(); if (a.dataset.open) document.getElementById(a.dataset.open).open = true; // "What are these?" next to a price opens its answer
     if (a.classList.contains("rose") && H.s.block && H.m.phone && api.pick) api.pick(H.s.block); // the bar on a phone: the call is about the block on the screen
-    const was = api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan; its step in the history is used again
-    if (location.hash !== a.hash) history[was ? "replaceState" : "pushState"](null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
-    return goTo(a.dataset.open || a.hash.slice(1), true); // straight to the answer, not to the first question
+    const id = a.dataset.open || a.hash.slice(1), leave = () => { // straight to the answer, not to the first question
+      const was = api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan; its step in the history is used again
+      if (location.hash === a.hash) return; if (!was) keepPlace(); history[was ? "replaceState" : "pushState"](null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
+    };
+    if (S.mapOpen && !reduce()) return dip(() => { leave(); goTo(id, true, true); });
+    leave(); return goTo(id, true);
   }
   // a tap or a click on a block of the land opens its numbered plan
   if (!L || !H.live || H.s.covered || !onLand(e) || !(H.s.zone === 1 || H.s.act === "hero")) return;
@@ -592,14 +595,14 @@ function click(e) {
 let around = null;
 const aroundCode = () => import("./around.js");
 async function lookAround(b) {
-  if (around) return; around = {}; let view = null; const sorry = () => { around = null; api.toast("The view does not open in this browser."); };
-  const popped = () => view && view.close("back"), then = (to) => { if (/^#plan/.test(to)) api.openMap(to.slice(-1).toUpperCase(), null); else location.hash = to; };
-  const code = await aroundCode().catch(() => null); if (!code || !H) return sorry();
+  if (around) return; around = {}; let view = null; const sorry = (t) => { around = null; api.toast(t, "err"); };
+  const popped = () => view && view.close("back"), then = (to) => { if (/^#plan/.test(to)) api.openMap(to.slice(-1).toUpperCase(), null); else { keepPlace(); if (location.hash !== to) return (location.hash = to); api.pick(to.slice(-1).toUpperCase()); goTo("book", true); } }; // the address is there already: nothing would happen by itself
+  const code = await aroundCode().catch(() => null); if (!code) return sorry("The view did not load. Check your internet connection, then reload the page."); if (!H) return (around = null);
   view = code.openAround({ block: b, book: (k) => "#book-" + k.toLowerCase(), plan: (k) => "#plan-" + k.toLowerCase(), onClose(how, to) {
     around = null; removeEventListener("popstate", popped); stageAsleep(false); if (how === "back") return;
     if (to) addEventListener("popstate", () => then(to), { once: true }); history.back();
   } });
-  if (!view) return sorry(); around = view; history.pushState({ around: 1 }, ""); addEventListener("popstate", popped); stageAsleep(true);
+  if (!view) return sorry("The view does not open in this browser."); around = view; history.pushState({ around: 1 }, ""); addEventListener("popstate", popped); stageAsleep(true);
 }
 const aroundAhead = (e) => { const t = e.target.closest && e.target.closest("[data-around]"); if (t && !around && !t._ahead) { t._ahead = true; aroundCode().then((m) => m.ahead(t.dataset.around || H.s.block || "A")).catch(() => {}); } }; // the pointer is on the button: the first small picture loads already
 function keys(e) {
@@ -623,11 +626,11 @@ function find(go) {
   const b = H.root.querySelector("#hf_b").value, i = H.root.querySelector("#hf_n"), er = H.root.querySelector("#hf_err"), n = parseInt(i.value.replace(/\D/g, ""), 10);
   const say = (t) => { er.textContent = t; er.hidden = !t; i.setAttribute("aria-invalid", t ? "true" : "false"); if (t) i.focus(); };
   if (!go) return say2(er, i);
-  if (!G.geo) return say("The plan is loading. Try again in a moment.");
+  if (!G.geo) return say(S.bootErr || "The plan is loading. Try again in a moment.");
   if (!n) return say("Type a plot number.");
   if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
   say(""); if (document.activeElement) document.activeElement.blur();
-  api.openMap(b, null, b + "-" + n);
+  api.openMap(b, null, b + "-" + n, H.root.querySelector("#homeFind button"));    // after the plan the keys go on from this button
 }
 let soon = 0;
 const say2 = (er, i) => { er.hidden = true; i.setAttribute("aria-invalid", "false"); clearTimeout(soon); soon = setTimeout(() => { if (H) planAhead(H.root.querySelector("#hf_b").value + "-" + parseInt(i.value.replace(/\D/g, ""), 10), canFly() && landSheet); }, 350); }; // the land of this plot loads while the visitor goes to the button
@@ -652,22 +655,30 @@ function targetOf(id) {
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
   const e = H.root.querySelector("#" + id), h = e && !m.phone && e.querySelector("h2"); if (e && (id === "checks" || e.tagName === "DETAILS")) return top(e) - m.hdr - (m.phone ? 12 : 26); return e ? Math.max(0, h ? Math.min(top(e) - 24, top(h) - m.hdr - 28) : top(e)) : 0; // the heading stands free under the menu
 }
-// near: glide. Far: a short dip to dark and the page is there (nobody wants to watch ten screens fly past)
-export function goTo(id, byClick) {
+// the place that the visitor leaves goes into this step of the browser history: Back then comes to the same place, not to the start of the section (src/main.js, hashchange)
+export const keepPlace = () => { try { history.replaceState({ ...history.state, y: Math.round(scrollY), w: innerWidth }, ""); } catch {} };
+// a short dip to dark: the page changes while nothing is to be seen
+function dip(change) {
+  const v = document.createElement("div"); v.className = "dip"; document.body.append(v); void v.offsetWidth; v.classList.add("on");
+  setTimeout(() => { change(); tick();
+    const t = performance.now(), up = () => { // the land of the new place must be there, but nobody waits longer than a second
+      if (L && H && H.live && !H.s.covered && !L.has(H.s.p) && performance.now() - t < 900) return setTimeout(up, 60);
+      requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.remove("on"); setTimeout(() => v.remove(), 420); }));
+    }; up(); }, 170);
+}
+// near: glide. Far: a short dip to dark and the page is there (nobody wants to watch ten screens fly past). dark: the screen is dark already
+export function goTo(id, byClick, dark) {
   if (!H) return;
   if (H.dirty || !H.m) { H.dirty = false; measure(); }
   const to = clamp(targetOf(id), 0, document.documentElement.scrollHeight - innerHeight), far = Math.abs(to - scrollY) > 1.6 * innerHeight, sec = H.root.querySelector("#" + id);
   const done = () => { if (id === "book" && byClick && fine()) { const n = H.root.querySelector("#bk_name"); if (n) return n.focus({ preventScroll: true }); } if (byClick && sec) { sec.tabIndex = -1; sec.focus({ preventScroll: true }); } };
   gl++;
   if (!byClick) { scrollTo({ top: to, behavior: "instant" }); ask(); return; }
+  const jump = () => { scrollTo({ top: to, behavior: "instant" }); done(); };
+  if (dark) return jump();
   if (!far) { glide(to); setTimeout(done, reduce() ? 0 : 900); return; }
-  if (reduce()) { scrollTo({ top: to, behavior: "instant" }); return done(); }
-  const v = document.createElement("div"); v.className = "dip"; document.body.append(v); void v.offsetWidth; v.classList.add("on");
-  setTimeout(() => { scrollTo({ top: to, behavior: "instant" }); tick(); done();
-    const t = performance.now(), up = () => { // the land of the new place must be there, but nobody waits longer than a second
-      if (L && H && H.live && !H.s.covered && !L.has(H.s.p) && performance.now() - t < 900) return setTimeout(up, 60);
-      requestAnimationFrame(() => requestAnimationFrame(() => { v.classList.remove("on"); setTimeout(() => v.remove(), 420); }));
-    }; up(); }, 170);
+  if (reduce()) return jump();
+  dip(jump);
 }
 
 // ---------------------------------------------------------------- the numbered plan: the camera flies down to it
@@ -688,6 +699,7 @@ export function homePlace(y) {
 }
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
   if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));
+  if (L && (L.flown || flight)) L.flyBack([0, 0, 1, 1], 0); // a link in the plan left it: there was no flight back, so the camera stands at once above the page's own land again
   H.s = {}; H.dirty = true; ask();
 }
 export const stageAsleep = (v) => { if (L && H) { if (v) L.sleep(true); else { H.s = { ...H.s, act: null, covered: undefined }; tick(); } } }; // awake again: the names, the lines and the outline of this place too

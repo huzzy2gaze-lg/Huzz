@@ -2,14 +2,14 @@
 import "./base.css";
 import { S, G, hooks, $, esc, num, iso, isAdmin, can, toast, notice, totals, nameOf, dealsFor, dstr } from "./core.js";
 import { buildGeo } from "./geo.js";
-import { createApi, TABLES } from "./api/index.js";
+import { createApi, bookPlain, TABLES } from "./api/index.js";
 import { go, focusPlot, blinkPlot, fromHash, attachMap, resetLift, setHash } from "./map.js";
 import { logo } from "./brand/logo.js";
 
-import { renderHome, unmountHome, geoReady } from "./home.js";
+import { renderHome, unmountHome, geoReady, keepPlace } from "./home.js";
 import { waHref } from "./home-view.js";
 import { bookSummary } from "./book-options.js";
-import { sitePage, siteModel, isPlace, sitePageFor, sectionOf, isHome, toSection, planReady, closeMap, renderLayer, leaveMap, findPlot, adSource, plotNo } from "./site.js";
+import { sitePage, siteModel, isPlace, hashNow, sitePageFor, sectionOf, isHome, toSection, planReady, planFailed, closeMap, renderLayer, leaveMap, findPlot, adSource, plotNo } from "./site.js";
 import { planPicture } from "./plan.js";
 
 let T = null; // the sales system: loaded when a team member signs in
@@ -132,7 +132,7 @@ function refresh(tables) {
 }
 const DEPS = { deals: ["deals", "plot_demand"], members: ["members", "people"] };
 
-// a quick visitor can send the form before the connection is there: the form waits for it (at most 25 seconds)
+// a quick visitor can send the form before the connection is there: the form waits for it. On the live website it waits 3 seconds, then the request goes without it (src/api/index.js)
 let apiReady; const connected = new Promise((res) => { apiReady = res; });
 // the request does not arrive, or the network is slow: the visitor can send the same details on WhatsApp, so no one is lost
 function bookHelp(text, a, at) {
@@ -175,7 +175,7 @@ async function startSession() {
 
 // the website for the public and clients; the sales system for the team
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1));
+  const h = hashNow();
   if (h === "signin" && S.user) {
     // after sign-in: the team goes to the sales system, a client to their account
     if (S.me) { S.area = "app"; setHash(""); fromHash(); return; }
@@ -306,13 +306,14 @@ function setTab(t) {
 }
 window.addEventListener("hashchange", () => {
   if (S._hashLock) { S._hashLock = false; return; }
-  const h = location.hash.slice(1);
+  const h = hashNow();
   if (isPlace(h) || !S.me) {
     const here = S.area === "site" && isHome();
     if (S.mapOpen) leaveMap(); // a link from the plan (for example "Book a call") leaves it
     S.area = "site"; S.sitePage = isPlace(h) ? sitePageFor(h) : "home"; S.ui = {};
     render();
-    if (isHome()) { if (h || !here) toSection(isPlace(h) || !here ? h : "home"); } else window.scrollTo(0, 0); // Back to an address without a section: the browser keeps the place itself
+    const was = history.state || {}; if (!isHome()) window.scrollTo(0, 0); else if (here && !/^plan/.test(sectionOf(h)) && was.y != null && was.w === innerWidth) window.scrollTo({ top: was.y, behavior: "instant" }); // Back: to the same place, not to the start of its section (keepPlace in src/home.js). A link to the plan opens the plan again
+    else if (h || !here) toSection(isPlace(h) ? h : "home"); // an address without a section and without a kept place: the browser keeps the place itself
     return;
   }
   S.area = "app"; fromHash();
@@ -498,7 +499,7 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     case "emailForm": {
-      try { await S.api.signInEmail(val("si_email")); S.ui.linkSent = true; render(); } catch (e) { toast(e.message, "err"); }
+      try { if (!S.api) throw new Error("The connection did not load. Reload the page and try again."); await S.api.signInEmail(val("si_email")); S.ui.linkSent = true; render(); } catch (e) { toast(e.message, "err"); }
       return;
     }
     case "accountForm": {
@@ -517,9 +518,8 @@ document.addEventListener("submit", async (e) => {
       S.bookBusy = true; S.bookHelp = null; render();
       const slow = setTimeout(() => bookHelp("The connection is slow. You can also send your details on WhatsApp.", a, at), 9000);
       try {
-        if (!S.api) await Promise.race([connected, new Promise((res) => setTimeout(res, 25000))]);
-        if (!S.api) throw new Error("fetch");
-        await S.api.rpc("book_call", a);
+        if (!S.api) await Promise.race([connected, new Promise((res) => setTimeout(res, bookPlain ? 3000 : 25000))]);
+        if (S.api) await S.api.rpc("book_call", a); else if (bookPlain) await bookPlain(a); else throw new Error("fetch");
         S.siteSent = { name: a.p_name, phone: a.p_phone, time: S.bookTime, blocks: a.p_blocks };
         S.bookMore = false; S.bookAns = {}; S.bookHelp = null; S.bookBusy = false;
         clearDraft("bk_name", "bk_phone", "bk_wa", "bk_email", "bk_msg");
@@ -614,20 +614,28 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 
 // ---------------------------------------------------------------- start
 (async function boot() {
-  { const h = decodeURIComponent(location.hash.slice(1)); if (isPlace(h)) S.sitePage = sitePageFor(h); else if (h) document.documentElement.classList.add("app"); }
+  const at = hashNow(), known = isPlace(at); if (known) S.sitePage = sitePageFor(at); // an unknown address shows the home page. A person who is signed in goes to the sales system: index.html hides the home page for them
   render();
-  if (homeFirst() && location.hash) { const h = location.hash.slice(1); toSection(h); if (!/^plan/.test(sectionOf(h))) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(h); }); S._at = scrollY; }
-  const conn = createApi().then((a) => { S.api = a; S.mode = a.mode; apiReady(); }); conn.catch(() => {}); // the booking form works without the plan
-  const plan = async () => { for (let i = 1; ; i++) try { const r = await fetch("plotdata.json", { priority: "low" }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 1500 * i)); } };
-  try {
-    G.raw = await plan();
+  if (homeFirst() && known) {
+    const plan = /^plan/.test(sectionOf(at)), was = history.state || {}, kept = !plan && was.y != null && was.w === innerWidth; toSection(at);
+    if (kept) scrollTo({ top: was.y, behavior: "instant" }); // Back from a block page, or a new load of the page: the same place, not the start of its section
+    else if (!plan) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(at); }); S._at = scrollY;
+  }
+  addEventListener("pagehide", () => { if (isHome() && S.area === "site" && !S.mapOpen) keepPlace(); });
+  adSource(); // keep the ad that brought the visitor
+  const conn = createApi().then((a) => { S.api = a; S.mode = a.mode; }); conn.catch(() => {}).then(() => apiReady()); // the booking form works without the plan
+  // the plan: after a failure it comes again and again, with longer breaks, and at once when the network is back. After four failures the page says so
+  for (let i = 1; !G.geo; i++) try {
+    const r = await fetch("plotdata.json", { priority: "low" }); if (!r.ok) throw new Error("HTTP " + r.status);
+    G.raw = await r.json();
     G.world = [0, 0, G.raw.w, G.raw.h];
-    G.geo = buildGeo(G.raw, {});
+    G.geo = buildGeo(G.raw, {}); S.bootErr = null;
     geoReady(); planReady();
     if (homeFirst()) setTimeout(planPicture, 2500); // the small picture of the whole plan, in a quiet moment
   } catch (e) {
-    S.bootErr = "The layout plan did not load. Reload the page to try again."; document.documentElement.classList.remove("toplan");
-    adSource(); return render();
+    if (G.geo) { console.error(e); break; }
+    if (i === 4) { S.bootErr = "The layout plan did not load. Check your internet connection and try again."; document.documentElement.classList.remove("toplan"); render(); planFailed(); }
+    await new Promise((f) => { setTimeout(f, Math.min(1500 * i, 15000)); addEventListener("online", f, { once: true }); });
   }
   try {
     await conn;
@@ -640,7 +648,6 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
     S.bootErr = "The app could not start: " + e.message;
     render();
   }
-  adSource(); // keep the ad that brought the visitor
   if (import.meta.env.PROD && (S.mode === "live" || S.mode === "public") && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 

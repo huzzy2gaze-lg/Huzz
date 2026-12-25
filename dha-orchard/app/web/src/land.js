@@ -2,7 +2,7 @@
 // At a pose the canvas shows exactly the picture. Between two poses the camera flies through real 3D and the shader goes
 // from one picture to the next. The page uses only makeLand(); what the functions do stands next to them.
 // The files come from tools/blender/web_data.py (public/land). Tests: tests/land/. Colours and air: src/land-shaders.js.
-import { pose, between, rise, visit, above, MID, eye, matrix, shift, coverTan, spring, tween, bezier, clamp, smooth, lerp } from "./land-path.js";
+import { pose, between, rise, visit, above, MID, eye, matrix, shift, coverTan, spring, tween, bezier, clamp, smooth, lerp, turn } from "./land-path.js";
 import { M, unzip, readHeights, heightAt, terrainMesh, readHouses, boxMesh, planMap, inside, plotEdges, lineBuffer, ribbon, rimOf, soften, blockMask } from "./land-data.js";
 import { points } from "./rims.js";
 import * as SH from "./land-shaders.js";
@@ -58,15 +58,17 @@ export async function makeLand(o) {
   };
   const calm = async (ms) => { const t = performance.now(); while (S.moving && !S.dead && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 60)); }; // big pictures go to the graphics card while the camera rests
   const needed = (s) => abs(s.i - way.x) < 1 || abs(s.i - way.goal) < 1;
-  function room(s) { // not more than 4 stills in the memory of a phone, 7 on a laptop (5 large ones): the one farthest away goes
-    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? (life.held ? 3 : 4) : fine ? 5 : 7)) return;
-    const q = on.sort((a, b) => abs(b.i - way.goal) - abs(a.i - way.goal)).find((q) => q !== s && !needed(q)); if (!q) return; gl.deleteTexture(q.t); q.t = null; q.state = ""; q.on.set(0); for (const a of pool) if (a.of === q) a.of = null;
+  const places = () => (small ? (life.held ? 3 : 4) : fine ? 5 : 7);                // so many stills are in the memory at one time: 4 on a phone (3 beside the pictures of the living light), 7 on a laptop (5 large ones)
+  const wanted = () => { const g = way.goal, i = round(g); return [...new Set([floor(g), ceil(g), i + 1, i - 1, i + 2])].filter((k) => stills[k]).slice(0, places()); }; // best first, and never more than there is place for: one more would push another one out, which would be wanted again, and so on without an end
+  function room(s) { // no place left: first the ones that nobody wants now, then the one farthest away
+    const on = stills.filter((q) => q.state === "ready"), w = wanted(); if (on.length < places()) return;
+    const q = on.sort((a, b) => w.includes(a.i) - w.includes(b.i) || abs(b.i - way.goal) - abs(a.i - way.goal)).find((q) => q !== s && !needed(q)); if (!q) return; gl.deleteTexture(q.t); q.t = null; q.state = ""; q.on.set(0); for (const a of pool) if (a.of === q) a.of = null;
   }
   let jobs = 0;
   function feed() { // what comes next, best first; two at a time
-    if (S.dead || !ground) return; const i = round(way.goal), near = [floor(way.goal), ceil(way.goal), i + 1, i - 1], q = (k) => stills[k] && !stills[k].state && (() => loadStill(stills[k]));
-    if (life.held && way.goal > (small ? 1.6 : 3.4)) life.free();
-    const near0 = way.goal < 0.5, list = [q(near[0]), q(near[1]), q(i + 1), !pics.core && (() => loadBase("core")), near0 && life.first(), near0 && life.first(), J.sky && !pics.sky && (() => loadBase("sky")), !pics.near && (() => loadBase("near")), q(i - 1), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2), near0 && life.rest()].filter(Boolean);
+    if (S.dead || !ground) return; if (life.held && way.goal > (small ? 1.6 : 3.4)) life.free();
+    const i = round(way.goal), w = wanted(), q = (k) => w.includes(k) && !stills[k].state && (() => loadStill(stills[k]));
+    const near0 = way.goal < 0.5, list = [q(floor(way.goal)), q(ceil(way.goal)), q(i + 1), !pics.core && (() => loadBase("core")), near0 && life.first(), near0 && life.first(), J.sky && !pics.sky && (() => loadBase("sky")), !pics.near && (() => loadBase("near")), q(i - 1), J.ortho.far && !pics.far && (() => loadBase("far")), !navigator.connection?.saveData && q(i + 2), near0 && life.rest()].filter(Boolean);
     while (jobs < 2 && list.length) { jobs++; list.shift()().finally(() => { jobs--; feed(); }); }
   }
 
@@ -148,8 +150,9 @@ export async function makeLand(o) {
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
     const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
     const lit = fly.f > 0 ? light() : 0, day = smooth(0.08, 0.46, lit), night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
+    const living = A && A.i === 0 && life.x > 0 && life.values();                  // first of all: the first time it draws the clouds into a picture of its own, and that changes the state of the graphics card
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); if (part) { const a = round(y0 * S.dpr), b = round(y1 * S.dpr); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, W, b - a); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [lerp(0.2, 0.38, day), lerp(0.24, 0.38, day), lerp(0.2, 0.26, day)] : [0.38, 0.38, 0.26]), lit], life: A && A.i === 0 && life.x > 0 && life.values() });
+    scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [lerp(0.2, 0.38, day), lerp(0.24, 0.38, day), lerp(0.2, 0.26, day)] : [0.38, 0.38, 0.26]), lit], life: living });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
@@ -189,7 +192,7 @@ export async function makeLand(o) {
   }
   let rest = 0, ahead = 0, quiet = false, lag = [];                                // quiet: only the living light moves, the camera rests
   function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again). A steady 30 frames in a second is fine: phones do that to save power
-    clearTimeout(rest); if (S.dpr !== S.top && flying) size(S.top); if (!flying || !gap || gap > 1000) return; slow.push(gap); if (slow.length < 12) return;
+    if (flying) { clearTimeout(rest); if (S.dpr !== S.top) size(S.top); } if (!flying || !gap || gap > 1000) return; slow.push(gap); if (slow.length < 12) return;
     const mid = slow.slice().sort((a, b) => a - b)[6], next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); S.ms = mid; slow = [];    // the middle value: one long frame does not count
     if (mid > 40 && next) { S.top = mid > 80 ? 1 : next; size(S.top); } else if (mid > 60 && !next && o.strict) fail(new Error("too slow"));  // even with few dots: the still pictures are better here
   }
@@ -226,6 +229,7 @@ export async function makeLand(o) {
     let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (above_(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
   }
   const onPlan = (vb) => { const m = map || planMap(o.world || [0, 0, 4367, 3575], null), c = m.toScene(vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return [c[0], c[1], (vb[2] / 2) * m.k, (vb[3] / 2) * m.k]; };
+  const turned = (ms, az) => ms * (1 + 0.22 * smooth(0.9, 2, Math.abs(turn(az, -Math.PI / 2))));  // west is up on the plan. When the land must turn a quarter turn or more on the way (phones, the first picture), the flight takes a little longer, so the eye can follow
   function travel(from, to, vb, ms) {
     if (fly.done) { const d = fly.done; fly.done = null; d(); } fly.vb = onPlan(vb); fly.from = from; fly.to = to; fly.f = from; fly.ms = max(1, ms || 1); fly.t = 0;
     return new Promise((ok) => { fly.done = ok; if (reduced || !(ms > 0) || S.asleep || S.dead) { fly.t = 1; fly.f = to; look(); landed(); } wake(); });
@@ -257,9 +261,9 @@ export async function makeLand(o) {
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
     camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
     flyTo(vb, ms = 1200, via) { // via: a wider view on the way, the whole block
-      if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } fly.soon = 1 - (fly.late || 0); life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, ms);
+      if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } fly.soon = 1 - (fly.late || 0); life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, turned(ms, now.c.az));
     },
-    flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.soon = 0; fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, ms * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
+    flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.soon = 0; fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, turned(ms, poses[min(last, round(way.x))].az) * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
     get driven() { return road.draw.x; },                                                                                                // how far is the yellow road drawn? 0 to 1
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb, via) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb

@@ -74,6 +74,8 @@ def building_mat():
     uv = n('ShaderNodeSeparateXYZ', None, i_0=n('ShaderNodeUVMap')).outputs; pos = n('ShaderNodeNewGeometry')
     dirt = n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=.5, i_Detail=4., i_Roughness=.65); col2 = n.mix(1., col, n('ShaderNodeCombineColor', i_0=(v := n.ramp(dirt, .3, .7, .74, 1.16)), i_1=v, i_2=v), 'MULTIPLY')
     fr = lambda x, p: n.math('FRACT', n.math('DIVIDE', x, p)); box = lambda x, a, b: n.math('MULTIPLY', n.math('GREATER_THAN', x, a), n.math('LESS_THAN', x, b))
+    seam = n.math('MAXIMUM', n.math('GREATER_THAN', fr(uv[0], 5.2), .96), n.math('GREATER_THAN', fr(uv[1], 8.4), .97)); old = n.ramp(n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=.05, i_Detail=5., i_Roughness=.7), .32, .68, .74, 1.18)      # a roof: large stains, and on large roofs the seams of the sheets
+    v = n.math('ADD', 1., n.math('MULTIPLY', kind, n.math('SUBTRACT', n.math('MULTIPLY', old, n.math('SUBTRACT', 1., n.math('MULTIPLY', seam, .3))), 1.))); col2 = n.mix(1., col2, n('ShaderNodeCombineColor', i_0=v, i_1=v, i_2=v), 'MULTIPLY')
     win = n.math('MULTIPLY', box(fr(uv[0], 3.1), .30, .74), box(fr(uv[1], 3.25), .30, .76)); win = n.math('MULTIPLY', win, n.math('LESS_THAN', kind, .5))
     cell = n('ShaderNodeTexWhiteNoise', None, noise_dimensions='3D', i_0=n('ShaderNodeCombineXYZ', i_0=n.math('FLOOR', n.math('DIVIDE', uv[0], 3.1)), i_1=n.math('FLOOR', n.math('DIVIDE', uv[1], 3.25)), i_2=n('ShaderNodeAttribute', None, attribute_name='rnd').outputs[2])).outputs[0]
     has = n.math('MULTIPLY', win, n.math('GREATER_THAN', cell, .25)); body = n('ShaderNodeBsdfDiffuse', i_0=col2, i_1=.4)
@@ -113,23 +115,42 @@ def buildings():
     def add(v, f, col, uv, r):                                                   # v: (k,3), f: list of index lists (as an array of equal length)
         nonlocal nv, nl
         vs.append(v); f = np.asarray(f); ls.append((f + nv).ravel()); k = f.shape[1]; st.extend(range(nl + k, nl + k * len(f) + 1, k)); cc.append(np.repeat(col, k, 0)); uu.append(uv.reshape(-1, 2)); rr.append(np.full(f.size, r, np.float32)); nl += f.size; nv += len(v)
+    import shapely; rb = np.random.default_rng(71); grey = np.float32([(.245, .240, .229), (.305, .301, .288), (.200, .195, .183), (.232, .216, .188)]); BOX = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]; WHITE, STEEL, DARK, PANEL = (.50, .50, .48), (.33, .335, .34), (.085, .10, .12), (.012, .020, .048)
+    def topside(p, h, wall, r):                                                  # a large roof: stair rooms, rows of air units, skylights, tanks, ducts, on some of them rows of solar panels. Illustration only
+        pg = shapely.Polygon(p).buffer(0); A = pg.area; e = np.roll(p, -1, 0) - p; d = e[np.hypot(*e.T).argmax()]; d = d / np.hypot(*d); g = np.array([-d[1], d[0]]); q = np.stack([p @ d, p @ g], 1); lo, hi = q.min(0), q.max(0); used = []; ring_ = lambda t, a, b: np.array([t - d * a - g * b, t + d * a - g * b, t + d * a + g * b, t - d * a + g * b])
+        def put(n_, a, b, hh, side, top, row=1, step=0., gap=1.3):               # n_ groups of row boxes (half sizes a, b, height hh), only where they are free of the edge and of each other
+            for _ in range(n_ * 9):
+                if n_ <= 0: break
+                t = d * (u := rb.uniform(lo, hi))[0] + g * u[1]; w_ = (row - 1) * step / 2; f = shapely.Polygon(ring_(t, a + (w_ if step > 0 else 0) + gap, b + (-w_ if step < 0 else 0) + gap))
+                if not pg.contains(f) or any(f.intersects(o) for o in used): continue
+                used.append(f); n_ -= 1
+                for m_ in range(row): bx = ring_(t + (d if step > 0 else g) * (m_ - (row - 1) / 2) * abs(step), a, b); add(np.column_stack([np.vstack([bx, bx]), np.repeat([h, h + hh], 4)]), BOX, np.array([(*side, 1.)] * 4 + [(*top, 1.)]), np.zeros((5, 4, 2)), r)
+        k = A / 1000; put(int(1 + k / 1.6), 2.9, 2.2, 3.1, wall, STEEL); sun = rb.random() < .34
+        if sun: put(int(1 + k / 1.5), rb.uniform(5, 9), .95, .55, DARK, PANEL, int(rb.integers(3, 6)), -2.9)
+        put(int(.4 + k * (.5 if sun else 1.1)), rb.uniform(3.5, 7), .8, .55, WHITE, DARK, int(rb.integers(1, 4)), -5.); put(int(1 + k * 1.3), .85, .55, 1.15, STEEL, WHITE, int(rb.integers(3, 7)), 2.7); put(int(1 + k * .7), .95, .95, 1.7, WHITE if rb.random() < .6 else (.10, .17, .28), WHITE, int(rb.integers(1, 4)), 2.6); put(int(k * .8), rb.uniform(4, 8), .35, .6, STEEL, STEEL)
     for j, i in enumerate(keep):
         p = P[S[i]:S[i + 1]].astype(np.float64) * M; p = np.stack([p[:, 0], -p[:, 1]], 1); k = len(p); z0 = Y[i] * M - 1.5; h = z0 + 1.5 + H[i]; q = np.roll(p, -1, 0); a = np.arange(k); b = (a + 1) % k; r = rng.random()
         # after the mirror (y = -z) the ring turns the other way: wall faces point outwards with this order
         e = np.hypot(*(q - p).T); u0 = np.concatenate([[0], np.cumsum(e)[:-1]]); hh = H[i] + 1.5; wuv = np.stack([np.stack([u0, np.zeros(k)], 1), np.stack([u0, np.full(k, hh)], 1), np.stack([u0 + e, np.full(k, hh)], 1), np.stack([u0 + e, np.zeros(k)], 1)], 1) - [0, 1.5]
+        ruv = np.zeros((k, 2)); area = abs(np.sum(p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1])) / 2; large = near[j] and area > 420
+        if large: d = (q - p)[e.argmax()] / e.max(); ruv = np.stack([p @ d, p @ np.array([-d[1], d[0]])], 1)[::-1] + 4e3
+        if large and area > 700 and rb.random() < .8: rc[j] = grey[rb.integers(4)] * rb.uniform(.8, 1.1)
         w4 = np.array([(*wc[j], 0.)]); r4 = np.array([(*rc[j], 1.)]); lo, hi = np.column_stack([p, np.full(k, z0)]), np.column_stack([p, np.full(k, h)])
         if near[j] and k <= 14:
             c = p.mean(0); rad = np.hypot(*(p - c).T).mean(); s = max(.55, 1 - .38 / max(rad, 1)); pi = c + (p - c) * s; par = h + .85; hi = np.column_stack([p, np.full(k, par)]); wuv[:, 1:3, 1] += .85
             add(np.vstack([lo, hi]), np.stack([a, a + k, b + k, b], 1), np.repeat(w4, k, 0), wuv, r)
             ti, tl = np.column_stack([pi, np.full(k, par)]), np.column_stack([pi, np.full(k, h)]); z = np.zeros((k, 4, 2)); top = w4 * [1.12, 1.12, 1.12, 0] + [0, 0, 0, 1]
-            add(np.vstack([hi, ti]), np.stack([a, a + k, b + k, b], 1), np.repeat(top, k, 0), z, r); add(np.vstack([ti, tl]), np.stack([a, a + k, b + k, b], 1), np.repeat(top, k, 0), z, r); add(tl, [a[::-1]], r4, np.zeros((k, 2)), r)
+            add(np.vstack([hi, ti]), np.stack([a, a + k, b + k, b], 1), np.repeat(top, k, 0), z, r); add(np.vstack([ti, tl]), np.stack([a, a + k, b + k, b], 1), np.repeat(top, k, 0), z, r); add(tl, [a[::-1]], r4, ruv, r)
             for kind, pr in (('stair', .5), ('tank', .55)):
                 if rad > 3.2 and rng.random() < pr:
                     t = c + (p[rng.integers(k)] - c) * rng.uniform(.25, .62); d = q[0] - p[0]; d = d / (np.hypot(*d) + 1e-6); g = np.array([-d[1], d[0]]); s1, s2, hh2 = (1.6, 1.4, 2.5) if kind == 'stair' else (.62, .62, 1.35)
                     bx = np.array([t - d * s1 - g * s2, t + d * s1 - g * s2, t + d * s1 + g * s2, t - d * s1 + g * s2]); f = np.array([(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)])
                     cl = w4 if kind == 'stair' else np.array([(*((.10, .17, .28) if rng.random() < .45 else (.55, .55, .53)), 1.)]); add(np.column_stack([np.vstack([bx, bx]), np.repeat([h, h + hh2], 4)]), f, np.repeat(cl * [1, 1, 1, 0] + [0, 0, 0, 1], 5, 0), np.zeros((5, 4, 2)), r)
         else:
-            add(np.vstack([lo, hi]), np.stack([a, a + k, b + k, b], 1), np.repeat(w4, k, 0), wuv, r); add(hi, [a[::-1]], r4, np.zeros((k, 2)), r)
+            if large: wuv[:, 1:3, 1] += .95; add(hi, [a[::-1]], r4, ruv, r); hi = hi + [0, 0, .95]                                                              # a complex outline: the wall goes on above the roof
+            add(np.vstack([lo, hi]), np.stack([a, a + k, b + k, b], 1), np.repeat(w4, k, 0), wuv, r)
+            if not large: add(hi, [a[::-1]], r4, ruv, r)
+        if large: topside(p, h, wc[j], r)
     me = mesh('buildings', np.vstack(vs), np.array(st), np.concatenate(ls), building_mat()); ca = me.attributes.new('col', 'FLOAT_COLOR', 'CORNER'); ca.data.foreach_set('color', np.vstack(cc).astype(np.float32).ravel())
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.vstack(uu).astype(np.float32).ravel()); me.attributes.new('rnd', 'FLOAT', 'CORNER').data.foreach_set('value', np.concatenate(rr)); obj('buildings', me); say('building mesh', len(st) - 1, 'faces')
 
@@ -155,7 +176,7 @@ def town():                                                                     
         k = int(k); L = math.sqrt(max(r * r - (k * 1.25) ** 2 * .6, 1.)); c = np.array([x * M, -z * M])
         for j in range(k): x0 = c[0] + (j - (k - 1) / 2) * 2.5; P_.append([(x0 - .95, c[1] + L, y_ + .45), (x0 - .95, c[1] - L, y_ + .45), (x0 + .95, c[1] - L, y_ + 1.15), (x0 + .95, c[1] + L, y_ + 1.15)])
     P_ = np.array(P_, np.float32); m, n = mat('solar'); n('ShaderNodeOutputMaterial', None, i_0=n('ShaderNodeBsdfPrincipled', i_Base_Color=(.010, .018, .045, 1), i_Roughness=.22)); obj('town-solar', mesh('town-solar', P_.reshape(-1, 3), np.arange(0, 4 * len(P_) + 1, 4), np.arange(4 * len(P_)), m))
-    t = T['tree']; scatter('town-trees', bpy.data.collections['trees'], np.stack([t[:, 0] * M, -t[:, 1] * M, T['ty'] * M - .15], 1), np.where(t[:, 3] == 6, t[:, 2] * .4, t[:, 2]), t[:, 3].astype(int), rng.uniform(0, 6.28, len(t))); say('town: walls', nw, 'upper floors', len(T['up']), 'solar', len(P_), 'trees', len(t))
+    t = T['tree']; scatter('town-trees', bpy.data.collections['trees'], np.stack([t[:, 0] * M, -t[:, 1] * M, T['ty'] * M - .15], 1), (ks := species(t[:, 3], np.where(t[:, 3] == 6, t[:, 2] * .4, t[:, 2]), 7))[1], ks[0], rng.uniform(0, 6.28, len(t))); say('town: walls', nw, 'upper floors', len(T['up']), 'solar', len(P_), 'trees', len(t))
 def tree_proto(name, kind, seed, m, trunk):                                      # a tree of height 1: a trunk, and a crown of many small leaf patches on several rounded lobes
     rng = np.random.default_rng(seed); V, F, tone, mi = [], [], [], []
     def quad(c, n, s, t, asp=1.):
@@ -170,6 +191,10 @@ def tree_proto(name, kind, seed, m, trunk):                                     
         w = rng.uniform(.30, .46); z0 = rng.uniform(.22, .34); stem(O, np.array([0, 0, z0 + .2]), .022, .013); L = []
         for j in range(rng.integers(6, 10)): t = rng.uniform(0, 2 * math.pi); r = rng.uniform(.25, .75) * w; L.append((np.array([math.cos(t) * r, math.sin(t) * r, rng.uniform(z0 + .1, .82)]), rng.uniform(.13, .22)))
         L.append((np.array([0, 0, .76]), .22)); L.append((np.array([0, 0, .55]), .26))
+    elif kind == 'tall': z0 = .17; stem(O, np.array([0, 0, .86]), .018, .007); L = [(np.array([*rng.normal(0, .026, 2), z]), .078 + .066 * math.sin(math.pi * (z - .10) / .92)) for z in np.linspace(.22, .91, 9)]                     # a narrow, high crown
+    elif kind == 'flat': z0 = .40; stem(O, np.array([0, 0, .62]), .026, .016); L = [(np.array([math.cos(t) * r, math.sin(t) * r, z]), q) for t, r, z, q in zip(rng.uniform(0, 6.28, 12), rng.uniform(.16, .46, 12), rng.uniform(.70, .84, 12), rng.uniform(.10, .15, 12))] + [(np.array([0, 0, .80]), .17)]      # a wide, flat crown on a clear trunk
+    elif kind == 'dome': z0 = .20; stem(O, np.array([0, 0, .5]), .030, .018); L = [(np.array([math.cos(t) * .23, math.sin(t) * .23, rng.uniform(.38, .60)]), rng.uniform(.17, .22)) for t in np.linspace(0, 5.5, 8)] + [(np.array([0, 0, .56]), .31), (np.array([.04, -.03, .78]), .19)]          # dense and round, like a mango tree
+    if kind in ('leaf', 'tall', 'flat', 'dome'):
         for c, r in L:
             if r < .2: stem(np.array([0, 0, z0]), c, .010, .004, 4)
             for _ in range(int(2600 * r * r)):
@@ -207,12 +232,17 @@ def protos(name, items):
     c = bpy.data.collections.new(name)
     for k, me in enumerate(items): c.objects.link(bpy.data.objects.new(f'{name}-{k:02d}', me))       # index = name order; the collection is not in the scene, so it does not show itself
     return c
+def species(kind, size, seed, part=(.11, .15, .12)):                               # some of the leaf trees (0..5) become another kind (9 tall, 10 flat crown, 11 dome), and no two trees of a row have the same height
+    r = np.random.default_rng(seed); k, s, leaf = kind.astype(int).copy(), np.asarray(size, float).copy(), kind < 6; q, f = r.random(len(k)), np.clip(r.lognormal(0, .20, len(k)), .62, 1.5); a = np.cumsum(part)
+    for j, (lo, hi, big) in enumerate(((0, a[0], 1.42), (a[0], a[1], 1.12), (a[1], a[2], 1.06))): m = leaf & (q >= lo) & (q < hi); k[m] = 9 + j; f[m] *= big
+    s[leaf] *= f[leaf]; return k, s
 def trees():
     bark = flat_mat('bark', (.11, .085, .06), .9); g = [leaf_mat('leaf-a', (.052, .088, .022, 1), (.112, .156, .040, 1)), leaf_mat('leaf-b', (.042, .072, .024, 1), (.084, .126, .040, 1)), leaf_mat('leaf-c', (.074, .096, .026, 1), (.152, .164, .050, 1))]
     pine = leaf_mat('leaf-pine', (.020, .040, .015, 1), (.042, .068, .025, 1)); palm = leaf_mat('leaf-palm', (.062, .104, .027, 1), (.112, .152, .044, 1))
-    it = [tree_proto(f't{k}', 'leaf', 20 + k, g[k % 3], bark) for k in range(6)] + [tree_proto('bush', 'bush', 40, g[2], bark), tree_proto('pine', 'pine', 41, pine, bark), tree_proto('palm', 'palm', 42, palm, bark)]
+    it = [tree_proto(f't{k}', 'leaf', 20 + k, g[k % 3], bark) for k in range(6)] + [tree_proto('bush', 'bush', 40, g[2], bark), tree_proto('pine', 'pine', 41, pine, bark), tree_proto('palm', 'palm', 42, palm, bark), tree_proto('tall', 'tall', 43, g[1], bark), tree_proto('flat', 'flat', 44, leaf_mat('leaf-d', (.066, .080, .022, 1), (.138, .140, .042, 1)), bark), tree_proto('dome', 'dome', 45, leaf_mat('leaf-e', (.034, .062, .020, 1), (.070, .110, .034, 1)), bark)]
     C = protos('trees', it); T = np.load(LAND + '/trees.npz'); rng = np.random.default_rng(3); co = np.stack([T['x'] * M, -T['z'] * M, T['y'] * M - .15], 1); hill = (T['x'] > 24) & (T['y'] > .3)
-    scatter('trees', C, co[~hill], T['s'][~hill], T['k'][~hill], rng.uniform(0, 6.28, (~hill).sum())); say('trees', int((~hill).sum()))
+    k_, s_ = species(T['k'], T['s'], 5); gap = T['scheme'] & (T['k'] < 6) & (np.random.default_rng(6).random(len(co)) < .08); s_[gap] = .02                    # small gaps in the rows of the scheme (the point stays: life.py counts them)
+    scatter('trees', C, co[~hill], s_[~hill], k_[~hill], rng.uniform(0, 6.28, (~hill).sum())); say('trees', int((~hill).sum()))
     # the hill forest: groups of trees as one instance
     def group(seed):
         r = np.random.default_rng(seed); vs, fs, tn, off = [], [], [], 0
@@ -235,7 +265,7 @@ def cars():
         for k, me in enumerate(ms):
             c = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', c); f = np.empty(len(me.polygons) * 4, np.int32); me.loops.foreach_get('vertex_index', f); V.append(c.reshape(-1, 3)); F.append(f.reshape(-1, 4) + off); off += len(me.vertices); mi += [k] * len(me.polygons)
         F = np.vstack(F); o = mesh('car', np.vstack(V), np.arange(0, 4 * len(F) + 1, 4), F.ravel(), [body, gl]); o.polygons.foreach_set('material_index', np.array(mi, np.int32)); return o
-    C = protos('cars', [join([a, b]), t]); D = np.load(LAND + '/cars.npz'); c, y = D['c'], D['y']; co = np.stack([c[:, 0] * M, -c[:, 1] * M, y * M + .05], 1); scatter('cars', C, co, np.full(len(c), 1.12), (c[:, 4] < .08).astype(int), -c[:, 2]); say('cars', len(c))
+    C = protos('cars', [join([a, b]), t]); D = np.load(LAND + '/cars.npz'); c, y = D['c'], D['y']; T = np.load(LAND + '/town.npz'); q = T['car'] if 'car' in T else np.zeros((0, 3), np.float32); c, y = np.vstack([c, np.column_stack([q, np.ones((len(q), 2))])]), np.concatenate([y, T['cy'] if len(q) else y[:0]]); co = np.stack([c[:, 0] * M, -c[:, 1] * M, y * M + .05], 1); scatter('cars', C, co, np.full(len(c), 1.12), (c[:, 4] < .08).astype(int), -c[:, 2]); say('cars', len(c), 'of them parked in the town', len(q))
 def gate():                                                                       # the real main gate (site photos, November 2026): a wide concrete frame, leaning ends, a dark stone pier, the name on top
     con, n = mat('concrete'); p = n('ShaderNodeNewGeometry'); a = n('ShaderNodeTexNoise', i_Vector=p, i_Scale=.6, i_Detail=5.); c = n.mix(n.ramp(a, .3, .7), (.40, .375, .335, 1), (.56, .53, .48, 1)); n('ShaderNodeOutputMaterial', None, i_0=night(n, c, n('ShaderNodeBsdfDiffuse', i_0=c)))
     st = flat_mat('pier', (.060, .056, .052), .6); wh = flat_mat('letters', (.85, .85, .83), .4); g = np.array([-3.862, -3.898]) * M; root = bpy.data.objects.new('gate', None); bpy.context.scene.collection.objects.link(root); root.location = (g[0], -g[1], 0); d = np.array([-.504, .864]); root.rotation_euler = (0, 0, math.atan2(d[1], d[0]) - math.pi / 2)   # +y of the gate looks to Park Road

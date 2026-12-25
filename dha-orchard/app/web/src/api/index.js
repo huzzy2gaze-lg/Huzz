@@ -4,6 +4,18 @@ export const TABLES = ["plots", "plot_fixes", "people", "plot_demand", "clients"
 
 const DEMO_OK = import.meta.env.DEV || import.meta.env.VITE_DEMO === "1";
 
+// A booking without the connection file: a weak network can lose that file (200 KB), and a browser does not always ask
+// again for a module that failed. Then one plain request goes to the same function on the server.
+const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+export const bookPlain = !URL_ || !KEY || DEMO_OK ? null : async (a) => {
+  const stop = new AbortController(), late = setTimeout(() => stop.abort(), 25000);
+  try {
+    const r = await fetch(URL_ + "/rest/v1/rpc/book_call", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(a), signal: stop.signal });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "fetch");
+  } catch (e) { throw stop.signal.aborted ? new Error("timeout") : e; }
+  finally { clearTimeout(late); }
+};
+
 export async function createApi() {
   // the claude.ai test build: the artifact's shared database stands in for the server
   if (import.meta.env.VITE_BACKEND === "artifact") return (await import("./artifact.js")).create();

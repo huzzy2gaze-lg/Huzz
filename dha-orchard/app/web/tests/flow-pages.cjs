@@ -85,6 +85,12 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
   await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' })); await page.waitForTimeout(500); const bar = () => page.evaluate(() => getComputedStyle(document.querySelector('.cbar')).visibility); must((await bar()) === 'visible', 'the bar is there');
   await page.locator('.talk .row').scrollIntoViewIfNeeded(); await page.waitForTimeout(700); must((await bar()) === 'hidden', 'the bar goes away at "Talk to our team"');
 
+  // the picture that WhatsApp and Facebook show for a link: each block has its own, 1200 x 630, under 300 KB (WhatsApp shows no larger one)
+  for (const [p, want] of [['/block-a', 'og-a'], ['/block-b', 'og-b'], ['/block-c', 'og-c'], ['/buying-guide', 'og-image']]) {
+    await page.at(p); const u = await page.getAttribute('meta[property="og:image"]', 'content'), r = await page.request.get(URL0 + new URL(u).pathname), buf = await r.body(), size = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return i.naturalWidth + 'x' + i.naturalHeight; }, new URL(u).pathname);
+    must(u.startsWith('https://') && u.includes(`/${want}.jpg?v=`) && r.ok() && size === '1200x630' && buf.length < 300e3, `${p}: share picture ${want}.jpg, ${size}, ${Math.round(buf.length / 1024)} KB`);
+  }
+
   // each block page gives the facts of its own block: the date of Block A is a fact of Block A only
   for (const [l, big, no] of [['a', /July 2027/, /After/], ['b', /After Block A/, /2027/], ['c', /After Block A/, /2027/]]) { await page.at('/block-' + l); const f = await page.evaluate(() => [...document.querySelectorAll('.facts dd')].map((e) => e.textContent.replace(/\s+/g, ' ')).join(' | ')); must(big.test(f) && !no.test(f), 'Block ' + l.toUpperCase() + ': ' + f); }
 
