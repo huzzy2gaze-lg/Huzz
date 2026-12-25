@@ -73,7 +73,7 @@ if opt('ortho'):
     full = rgb; dist = None
     if opt('view') in V['ortho'] and V.get('calm'):                                # the grounds of the search flight get the same calm towns as the views (the pieces of the numbered plan do not: plan_land.py makes their surroundings darker)
         x0_, x1_, z0_, z1_ = V['ortho'][opt('view')]; q_ = cv2.GaussianBlur(np.load(LAND + '/scheme.npz')['inside'].astype(np.float32), (0, 0), 7); X_, Z_ = np.meshgrid(x0_ + (np.arange(w, dtype=np.float32) + .5) / w * (x1_ - x0_), z0_ + (np.arange(h, dtype=np.float32) + .5) / h * (z1_ - z0_))
-        out_ = 1 - cv2.remap(q_, X_ * 436.7 + q_.shape[1] / 2, Z_ * 436.7 + q_.shape[0] / 2, cv2.INTER_LINEAR, borderValue=0); t_ = towns(X_, Z_); del X_, Z_; full = calm(rgb, al[..., 0] > .02, out_, t_, 33 / ((x1_ - x0_) * M / w)); del out_
+        out_ = 1 - cv2.remap(q_, X_ * 436.7 + q_.shape[1] / 2, Z_ * 436.7 + q_.shape[0] / 2, cv2.INTER_LINEAR, borderValue=0); t_ = towns(X_, Z_); del X_, Z_; full = calm(rgb, al[..., 0] > .02, out_, t_, 33 / ((x1_ - x0_) * M / w)) * (1 + (float(V.get('village_ortho', 1)) - 1) * out_ * t_)[..., None]; del out_   # village_ortho: light for the towns, like "village" of the views
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
     v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float)

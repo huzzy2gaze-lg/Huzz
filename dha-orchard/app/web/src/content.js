@@ -82,7 +82,8 @@ export const DISTANCES = [
 ];
 
 // The plot sizes of the scheme: [name, wide (ft), deep (ft), square yards]
-export const PLOT_SIZES = [["1 Kanal", 50, 90, 500], ["14 Marla", 40, 80, 356], ["10 Marla", 32, 70, 249]];
+// name, feet, square yards, its key in the plan (src/geo.js), and FGEHA's number of plots of this size in the scheme (together 4,781)
+export const PLOT_SIZES = [["1 Kanal", 50, 90, 500, "1K", 3104], ["14 Marla", 40, 80, 356, "14M", 900], ["10 Marla", 32, 70, 249, "10M", 777]];
 
 // Who does what (facts: FGEHA and DHA Islamabad announcements of September 2025). The numbers: which of the SOURCES show it
 export const WHO = [

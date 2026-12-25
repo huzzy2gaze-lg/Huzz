@@ -67,6 +67,7 @@
 .hm :focus-visible{outline:3px solid var(--gold-ink);outline-offset:3px;border-radius:6px}
 .hm .act :focus-visible,.hm .film :focus-visible,.hm .ft :focus-visible,.hm .hdr[data-tone="light"] :focus-visible,.hm .hdr[data-tone="dark"] :focus-visible{outline-color:var(--gold-hi)}
 .hm .formcard :focus-visible{outline-color:var(--gold-ink)}
+&.byhand .hm :is(button,a):focus-visible{outline-color:transparent} /* after a tap no frame, also when the script gives the focus back (Safari shows one). The next key brings it */
 
 /* ---------------------------------------------------------------- buttons */
 .hm .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:8px;font:600 17px/1.15 var(--body);text-decoration:none;white-space:nowrap;border:1.5px solid transparent;transition:background-color .16s ease,border-color .16s ease,color .16s ease,transform .12s ease}
@@ -83,7 +84,7 @@
 @media (hover:hover){.hm .link:hover{text-decoration-color:currentColor}}
 
 /* ---------------------------------------------------------------- the stage: the land, behind the whole page */
-.stage{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:0;background:linear-gradient(#6f9bc4 0,#cfd9d6 34%,#55676d 42%,#1b3036 100%);overflow:hidden;contain:strict}
+.stage{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;background:linear-gradient(#6f9bc4 0,#cfd9d6 34%,#55676d 42%,#1b3036 100%);overflow:hidden;contain:strict}
 .stage.off{visibility:hidden}
 .stage .still,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stills,.stills2{position:absolute;inset:0}.stage .still{opacity:0;transition:opacity .6s ease}
@@ -160,7 +161,7 @@
 .hm .mega{position:absolute;left:var(--m);right:var(--m);bottom:calc(100svh - var(--ry) - .06em);font:400 clamp(40px,min(7.35vw,(var(--ry) - var(--hdr))/1.98),136px)/.98 var(--disp);letter-spacing:-.022em;word-spacing:.08em;color:var(--abyss);white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.hm .mega{animation:rise 1.25s var(--out) both}}
 /* the hills stand in front of the headline (a strip of the same picture, with a clear sky) */
-.ridge{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;pointer-events:none;transition:opacity .6s ease}
+.ridge{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;pointer-events:none;transition:opacity .6s ease}
 .ridge img{width:100%;height:100%;object-fit:cover;object-position:50% calc(50% + var(--d0,0px));display:block}.still[data-still="hero"]{--drop:var(--d0,0px)}
 .ridge.gone,.stage.sign ~ .ridge{visibility:hidden;opacity:0;transition:opacity .6s ease,visibility 0s .6s}
 .stage.sign ~ .ridge{transition:none}
@@ -181,7 +182,7 @@
   .stage .shade::before{background:none}
   .heroend{width:auto;right:var(--m);justify-items:start}.act .heroend{pointer-events:none}.act .heroend :is(p,.btn){pointer-events:auto}
   .hm .heroend .sun{position:absolute;right:0;bottom:0} /* alone in the right corner, on the page margin */
-  .heroend .row{display:block}.heroend .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;width:fit-content;position:relative}.heroend .acts::before{content:"";position:absolute;z-index:-1;inset:-46px -150px -13vh -60px;pointer-events:none;background:rgba(6,37,42,.8);-webkit-mask:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.1) 26px,rgba(0,0,0,.36) 58px,rgba(0,0,0,.72) 88px,#000 116px),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.16) 12px,rgba(0,0,0,.6) 28px,#000 44px);-webkit-mask-composite:source-in;mask-composite:intersect} /* 40 px to the right of the last button it is still full */
+  .heroend .row{display:block}.heroend .acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;width:fit-content;position:relative}.heroend .acts::before{content:"";position:absolute;z-index:-1;inset:-46px -150px -24vh calc(-1*var(--m));pointer-events:none;background:rgba(6,37,42,.8);-webkit-mask:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.1) 26px,rgba(0,0,0,.36) 58px,rgba(0,0,0,.72) 88px,#000 116px),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.16) 12px,rgba(0,0,0,.6) 28px,#000 44px);-webkit-mask-composite:source-in;mask-composite:intersect} /* 40 px to the right of the last button it is still full */
   .heroend::before{--r:clamp(130px,13vw,280px);--u:clamp(84px,13vh,170px);content:"";position:absolute;z-index:-1;inset:calc(-1*var(--u)) auto -12vh calc(-1*var(--m));width:calc(var(--m) + max(380px,25vw) + var(--r));pointer-events:none;background:rgba(6,37,42,.82);-webkit-mask:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.02) calc(var(--r)*.1),rgba(0,0,0,.09) calc(var(--r)*.24),rgba(0,0,0,.24) calc(var(--r)*.42),rgba(0,0,0,.46) calc(var(--r)*.62),rgba(0,0,0,.72) calc(var(--r)*.86),rgba(0,0,0,.92) calc(var(--r)*1.16),#000 calc(var(--r)*1.5)),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.02) calc(var(--u)*.1),rgba(0,0,0,.09) calc(var(--u)*.24),rgba(0,0,0,.24) calc(var(--u)*.42),rgba(0,0,0,.46) calc(var(--u)*.62),rgba(0,0,0,.72) calc(var(--u)*.86),rgba(0,0,0,.92) calc(var(--u)*1.16),#000 calc(var(--u)*1.5));-webkit-mask-composite:source-in;mask-composite:intersect}
 }
 
@@ -346,9 +347,17 @@
 .szpic{position:relative;border-radius:8px;overflow:hidden;background:#6f7140;color:#fff}.szpic img{display:block;width:100%;height:auto}
 .szpic p::before{content:"";position:absolute;z-index:-1;inset:-.7em -2.1em -.45em -1.5em;background:radial-gradient(closest-side,rgba(14,20,8,.66),rgba(14,20,8,.52) 46%,rgba(14,20,8,.2) 78%,rgba(14,20,8,0))} /* the shade is as wide as the words, so the roofs stay bright */
 .szpic p{position:absolute;z-index:1;margin:0;padding:0 0 clamp(5px,.75vw,11px) 1px;white-space:nowrap;font:600 clamp(15px,1.12vw,19px)/1.15 var(--body);text-shadow:0 1px 7px rgba(14,20,8,.8)}.szpic p b{display:block;font:400 clamp(21px,1.9vw,34px)/1.12 var(--disp)}
-.sizes th,.sizes td{padding:12px 0 11px;border-top:1px solid rgba(6,37,42,.2);font-size:18px;line-height:1.3}
-.sizes thead th{border:0;font-size:15px;color:var(--slate);padding:0 0 8px}
-.sizes tbody th{font-weight:600}.sizes td:last-child,.sizes th:last-child{text-align:right}.sizes td{white-space:nowrap}
+.szpic [data-size]{cursor:pointer}.szpic i{position:absolute;border-radius:3px;transition:background-color .2s ease,box-shadow .2s ease}
+@media (hover:hover){.szpic i:hover,.p-size:has(.sizes [data-size="1K"]:hover) i[data-size="1K"],.p-size:has(.sizes [data-size="14M"]:hover) i[data-size="14M"],.p-size:has(.sizes [data-size="10M"]:hover) i[data-size="10M"]{background:rgba(240,201,106,.2);box-shadow:0 0 0 3px var(--gold-hi)}} /* the row and its plot belong together */
+.szbox figcaption{margin-top:12px;color:var(--slate);font-size:16px;line-height:1.4;text-wrap:pretty}
+/* each size is one row: a small map with its plots in gold, its facts, and the way to the land */
+.sizes{list-style:none;margin:0;padding:0;border-bottom:1px solid rgba(6,37,42,.2);container-type:inline-size}.sizes li{border-top:1px solid rgba(6,37,42,.2)}
+.hm .sizes button{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px clamp(14px,1.3vw,22px);align-items:center;width:100%;padding:12px 0;text-align:left;color:var(--abyss);font:400 17px/1.4 var(--body)}
+.szmap{position:relative;display:block;width:clamp(104px,8.4vw,150px);aspect-ratio:396/333;border-radius:6px;overflow:hidden;background:#152B2C}.szmap img{position:absolute;inset:0;width:100%;height:100%;transition:transform .5s var(--out)}
+.szmap .lit{clip-path:circle(150% at 11% 3%);transition:transform .5s var(--out),clip-path 1.5s var(--move)}.wait .szmap .lit{clip-path:circle(0% at 11% 3%)} /* the light runs over the land from the main gate */
+.szsay{display:grid;gap:1px}.szsay b{font:400 clamp(24px,1.9vw,32px)/1.15 var(--disp)}.szsay span:last-child{color:var(--slate)}
+.szgo{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}.szgo::after{content:"";width:18px;height:12px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 6h15M11.5 1.5 16 6l-4.500 4.500'/%3E%3C/svg%3E") 50%/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 6h15M11.5 1.5 16 6l-4.500 4.500'/%3E%3C/svg%3E") 50%/contain no-repeat;transition:transform .22s var(--out)}
+@media (hover:hover){.hm .sizes button:hover .szgo{text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:1.5px}.hm .sizes button:hover .szgo::after{transform:translateX(5px)}.hm .sizes button:hover .szmap img{transform:scale(1.05)}}.hm .sizes button:active .szgo::after{transform:translateX(8px)}
 /* who does what */
 /* the real gate over the whole width; under it four parties in four columns: name and role, what it does, and the official papers that show it. The rows of all four have one height */
 .whohead{display:flex;align-items:end;justify-content:space-between;gap:20px clamp(30px,6vw,110px)}.hm .plain{font-weight:600;font-size:18px;line-height:1.42;max-width:27em;padding-bottom:.4em;text-wrap:balance}
@@ -529,10 +538,10 @@
 .dip{position:fixed;inset:0;z-index:55;background:#06252A;opacity:0;pointer-events:none;transition:opacity .4s ease}.dip.on{opacity:1;transition-duration:.15s}
 
 /* ---------------------------------------------------------------- the numbered plan over the page (src/site.js opens it, src/plan.js draws it) */
-&.mapmode{overflow:hidden}
+&.mapmode{overflow:hidden;padding-right:var(--bar,0px)}&.mapmode .hm .hdr{right:var(--bar,0px)} /* --bar: the width of the scroll bar, which goes away now (15 px on Windows). The page keeps its width, so nothing jumps. The land (.stage, 100vw) always fills the whole window, also under the scroll bar */
 .hm main,.hm .ft,.mega{transition:opacity .3s ease}
 /* the words, the menu and the strip of hills go before the camera moves. On the way back the words come when the camera is nearly still (mapback); the headline waits for its hills */
-&.mapmode:not(.mapback) :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags),&.mapmode .hm .mega,&.mapmode .hm .ridge{opacity:0;transition:opacity .14s ease}
+&.mapmode:not(.mapback,.mapover) :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags),&.mapmode:not(.mapover) :is(.hm .mega,.hm .ridge){opacity:0;transition:opacity .14s ease}
 &.mapback :is(.hm main,.hm .ft,.hm .hdr,.hm .shade,.hm .tags){transition:opacity .24s ease-out}
 &.mapmode .hm main,&.mapmode .hm .ft,&.mapmode .hm .hdr{pointer-events:none}&.mapmode .hm main *{pointer-events:none!important}
 &.mapmode .cbar{display:none!important}
@@ -584,9 +593,9 @@
 .hm .mapsearch .btn{min-height:46px;padding:0 20px}
 .xerr{position:absolute;left:0;right:0;top:var(--hdr);z-index:3;padding:12px var(--m);background:var(--gold-hi);color:var(--abyss);font-weight:600;text-align:right;pointer-events:auto;animation:barin .24s var(--out)}
 /* what helps to find the way: all blocks in a small picture, the letters of the blocks, the zoom. They come when the plan stands still */
-.mini,.zoom,.xblocks,.looks{position:absolute;z-index:2;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s .28s}
-.xmaplayer.in :is(.mini,.zoom,.xblocks,.looks){opacity:1;visibility:visible;transition:opacity .28s ease}
-.xmaplayer:is(.out,.whole) .mini,.xmaplayer.out :is(.zoom,.xblocks,.looks){opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s .16s}
+.mini,.zoom,.xblocks,.xtools{position:absolute;z-index:2;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s .28s}
+.xmaplayer.in :is(.mini,.zoom,.xblocks,.xtools){opacity:1;visibility:visible;transition:opacity .28s ease}
+.xmaplayer:is(.out,.whole) .mini,.xmaplayer.out :is(.zoom,.xblocks,.xtools){opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s .16s}
 .hm .mini{right:var(--m);top:calc(var(--hdr) + 20px);width:184px;padding:12px;border-radius:10px;background:var(--abyss);color:#fff;box-shadow:0 8px 28px rgba(3,18,20,.34)}
 .mini svg{display:block;width:100%;height:auto;overflow:visible}.mini polygon{fill:#6F9391;stroke:var(--abyss);stroke-width:9;transition:fill .2s ease}.mini polygon.on{fill:#E2607F}
 .mini rect{fill:rgba(255,255,255,.1);stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke}
@@ -598,7 +607,17 @@
 .hm .xblocks button[aria-pressed="true"]{color:var(--abyss)}.xblocks button::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:7px;transition:background-color .16s ease}.xblocks button{isolation:isolate}.xblocks button[aria-pressed="true"]::before{background:#EAF1EE}
 @media (hover:hover){.hm .zoom button:hover{background:rgba(234,241,238,.16)}.xblocks button:not([aria-pressed="true"]):hover::before{background:rgba(234,241,238,.16)}}
 /* the land, or the official drawing */
-.looks{left:var(--m);top:calc(var(--hdr) + 20px);display:flex;padding:4px;border-radius:10px;background:var(--abyss);color:#fff;box-shadow:0 8px 28px rgba(3,18,20,.34)}
+.hm .xtools{left:var(--m);top:calc(var(--hdr) + 20px);display:flex;flex-direction:column;gap:10px;align-items:flex-start;pointer-events:none}.xmaplayer.in :is(.looks,.bysize){pointer-events:auto} /* one under the other, in the corner that the land leaves free: beside each other they lie on the main gate */
+.looks{display:flex;padding:4px;border-radius:10px;background:var(--abyss);color:#fff;box-shadow:0 8px 28px rgba(3,18,20,.34)}
+/* the plots of one size: gold light on a dark land (src/plan.js, "light") */
+.hm .bysize select{appearance:none;-webkit-appearance:none;width:auto;height:52px;padding:0 40px 0 18px;border:0;border-radius:10px;background:var(--abyss) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23D8E4E2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") calc(100% - 16px) 50%/12px 8px no-repeat;color:#D8E4E2;font:600 16px/1 var(--body);box-shadow:0 8px 28px rgba(3,18,20,.34);cursor:pointer;transition:background-color .16s ease,color .16s ease}
+.hm .bysize select option{background:#fff;color:#06252A}.hm .sized .bysize select{background-color:var(--gold);color:var(--abyss);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2306252A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E")}
+.dusk,.glow{position:absolute;pointer-events:none;opacity:0}.dusk{inset:0;background:#04181A;transition:opacity .4s ease}.sized .dusk{opacity:.58}
+.glow{left:0;top:0;width:0;height:0;transform-origin:0 0;opacity:1;will-change:transform,opacity;transition:opacity .3s ease}.near .glow{opacity:.5}
+.glow canvas{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;transition:opacity .28s ease}.glow canvas.on{opacity:.92}
+.hm .sheet .size path{fill:none;stroke:#FFE7A8;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}.hm .sheet .far .size path{stroke:#6E4F12;stroke-opacity:.62;stroke-width:var(--sw,.7px)} /* on a small plan the edges are finer, or they make the gold brown */
+.sheet .size{transition:opacity .3s ease}.rising .sheet .size{opacity:0}
+.hm .sized .sheet .pn:not(.on,.q){opacity:.5}.bl{transition:opacity .3s ease}.bl.less:not(.me),.hm .xblocks button.less:not([aria-pressed="true"]){opacity:.5}
 .hm .looks button{height:44px;padding:0 16px;border-radius:7px;font:600 16px/1 var(--body);color:#D8E4E2;transition:background-color .16s ease,color .16s ease}.hm .looks button[aria-pressed="true"]{background:#EAF1EE;color:var(--abyss)}
 @media (hover:hover){.hm .looks button:not([aria-pressed="true"]):hover{background:rgba(234,241,238,.16)}}
 .tip{position:absolute;top:calc(var(--hdr) + 20px);left:50%;transform:translateX(-50%);pointer-events:none;background:var(--abyss);color:#fff;border-radius:8px;padding:10px 16px;font-size:17px;line-height:1.3;z-index:3;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
@@ -692,7 +711,7 @@
   .bl-w{display:none}.bl-p{display:block}.bothpic path{stroke-width:5.5}.bothpic .lw{stroke-width:5;stroke-dasharray:.1 14}
   .lt{left:var(--px);top:var(--py);transform:translateX(-50%);padding:9px 12px 8px;gap:4px}.lt.e{transform:translate(-50%,-100%)}.lt b{font-size:28px}.lt.km{padding:4px 7px 3px;font-size:15px;transform:translate(calc(-100% - 9px),-50%)}.lt:is(.o,.e){box-shadow:0 0 0 1px rgba(169,196,196,.36)}
   .ec-w{display:none}.ec-p{display:block}.szbox{margin-inline:calc(-1*var(--m))}.szpic{border-radius:0}.szbox{container-type:inline-size}
-  .sizes th,.sizes td{font-size:17px}
+  .szbox figcaption{padding-inline:var(--m);font-size:15px}
   .whohead{display:block}.hm .plain{font-size:17px;padding:0;margin-top:14px}.gatepic{margin-top:20px}.gatepic > div{height:66.6vw}.gatepic img{object-position:50% 50%}.gatepic figcaption{font-size:15px}
   .who4{display:block;margin-top:20px}.who4 li{display:block;padding:15px 0 17px}.who4 .wh{font-size:clamp(23px,6.6vw,28px)}.who4 .wh b{display:inline}.who4 .wd{margin-top:6px}.who4 .wl{gap:2px;margin-top:7px}.who4 .wl > span{display:flex;align-items:baseline;gap:9px}.who4 .wl .link{font-size:17px;flex:none}.who4 small{margin:0}
   .wipe{height:260vh;height:260svh}
@@ -732,7 +751,8 @@
   .mapsearch{flex:1;min-width:0}.mapsearch .grow{flex:1;min-width:0}.hm .mapsearch input{width:100%;min-width:0}.hm .mapsearch select{padding:0 8px}.hm .mapsearch .btn{padding:0 14px}
   .xerr{padding:11px 16px;text-align:left}
   .hm .mini{right:12px;top:calc(var(--hdr) + 12px);width:112px;padding:8px}
-  .looks{left:12px;top:calc(var(--hdr) + 12px)}.hm .looks button{padding:0 11px;font-size:15px}
+  .hm .xtools{inset:0;display:block}.looks,.bysize{position:absolute;left:12px}.looks{top:calc(var(--hdr) + 12px)}.bysize{bottom:calc(112px + env(safe-area-inset-bottom,0px))} /* the size stands at the thumb, above the letters: there the land has a free corner */
+  .hm .looks button{padding:0 11px;font-size:15px}.hm .bysize select{font-size:16px;padding-left:15px}
   .xblocks{left:0;right:0;bottom:0;border-radius:0;box-shadow:none;grid-template-columns:repeat(8,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
   .xblocks p{padding:0 8px 4px;font-size:16px}.hm .xblocks button{height:48px;font-size:20px}
   .zoom{right:12px;bottom:calc(112px + env(safe-area-inset-bottom,0px))}
@@ -741,8 +761,12 @@
   .plotcard{border-radius:14px 14px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom,0px));animation:sheetup .42s var(--sheet)}.plotcard.bye{transform:translateY(101%);opacity:1}
   .plotcard .row{flex-wrap:nowrap}.hm .plotcard .row .btn{flex:0 1 auto;padding:0 16px;white-space:nowrap}.hm .plotcard .row .rose{flex:1 0 auto}
   .hm .plotcard:has([data-saveplot]) .row{flex-wrap:wrap}.hm .plotcard:has([data-saveplot]) .row .btn{flex:1}.hm .plotcard:has([data-saveplot]) .row .rose{flex:1 0 100%}
-  .xmaplayer:has(.plotcard:not(.bye)) :is(.zoom,.xblocks){opacity:0;visibility:hidden}
+  .xmaplayer:has(.plotcard:not(.bye)) :is(.zoom,.xblocks,.bysize){opacity:0;visibility:hidden}
 }
+@media (max-width:760px) and (max-height:660px){.xmaplayer.whole .zoom{opacity:0;visibility:hidden}} /* the whole plan on a low window: no button lies on the land. Two fingers, or a tap on a block, go closer */
+@media (max-width:760px) and (max-height:560px){.xmaplayer.whole .bysize{left:auto;right:12px;top:calc(var(--hdr) + 12px);bottom:auto}} /* and the choice of the size goes to the free corner at the top */
+@media (min-width:600px) and (max-height:480px){.xmaplayer.whole .xblocks{opacity:0;visibility:hidden}}
+@media (max-width:760px) and (max-height:480px){.hm .mini{right:74px}} /* a phone on its side: the small map stands beside the zoom, not under it */
 @media (max-width:345px){.hdnav button{display:none!important}.hm .pan .poss{font-size:15px}}.hm .link{max-width:100%}
 @media (max-width:385px){.hdnav{gap:14px}.hm .brand{gap:7px}.hm .brand span{font-size:20px}}
 @media (max-width:360px){.hdnav{gap:12px}.hm .brand span{font-size:19px}.hm .cb{min-width:66px}.cbar .btn{padding:0 12px}}
@@ -755,7 +779,7 @@
   .dist th,.dist td{font-size:22px;padding:14px 0 13px}.find label span,.facts dt{font-size:17px}.facts dd{font-size:22px}.hm .find select,.hm .find input,.hm .find .btn{height:60px;font-size:21px}
   .hm .col h2{font-size:min(4vw,70px)}.pcol h2{font-size:46px}.hm .tabs3 button{font-size:20px;min-height:54px}.fig b{font-size:min(17vh,172px)}.fig span{font-size:22px}.fig small{font-size:18px}
   .outl th{width:180px;font-size:19px}.outl th small{font-size:17px}.outl td{height:52px}.outl b{font-size:23px}.outl em{font-size:18px;left:calc((100% - 132px)*var(--v) + 80px)}.say{font-size:19px}
-  .sizes th,.sizes td{font-size:21px;padding:15px 0 14px}.sizes thead th{font-size:17px}.hm .plain{font-size:22px}.work figcaption{font-size:20px}.ways .wab{font-size:18px;min-height:50px}.ways svg{width:23px;height:23px}
+  .hm .sizes button{font-size:20px}.szbox figcaption{font-size:19px}.hm .plain{font-size:22px}.work figcaption{font-size:20px}.ways .wab{font-size:18px;min-height:50px}.ways svg{width:23px;height:23px}
   .tag{font-size:17px}.tag.blk{font-size:26px}.tl time{font-size:19px}.tl span:not(.art,.slit){font-size:18px}
 }
 /* low laptop screens */
@@ -776,6 +800,7 @@
 @media (min-width:761px) and (max-height:380px){.pin{align-items:safe center}.pan{gap:2px}.outl td{height:24px}} /* the lowest of them: every line of the price card stays below the menu */
 @media (min-width:761px) and (max-height:350px){.pcol{gap:3px;padding-bottom:3px}.hm .tabs3 button{min-height:34px}.pan{gap:2px}.fig small{line-height:1.15}.outl td{height:23px}.hm .pan .btn{min-height:39px}} /* with the bars of its browser */
 @container (max-width:520px){.szpic p{font-size:15px;padding-bottom:3px}.szpic p b{font-size:17px}} /* a small picture */
+@container (max-width:500px){.hm .sizes .szgo{font-size:0;gap:0}.hm .sizes button{font-size:16px}} /* a narrow row: only the arrow, the words stay for a screen reader */
 @media (max-width:760px) and (max-height:530px){.pcol h2,.pan .say{display:none}.pcol{gap:6px}.fig b{font-size:44px}.pan .outl,.pan .row{margin-top:6px}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
 @supports (height:100lvh){.hm{--ry:calc(50lvh - .145*max(100lvh,41.67vw))}}
 /* an upright screen (a phone, an upright tablet) has the tall picture, as in still(): there the ridge stands at another place */

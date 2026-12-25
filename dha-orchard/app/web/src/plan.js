@@ -5,6 +5,8 @@
 //   .paper   FGEHA's official drawing as one small picture: the other look of the plan, when the visitor asks for it.
 //   .veil    the visitor chose a block: the land around it gets darker (one dark picture with a hole of the shape of the block).
 //   .still   a link to the plan: the picture of the block page. It goes when the sharp land under it is there. The drawing on it is the same.
+//   .dusk    the visitor chose a size of plot: a dark veil over the window, and on it
+//   .glow    all plots of this size as gold light (one picture of the whole plan). It runs over the land from the main gate.
 //   .sheet   one view as a drawing (SVG): the plots, their numbers and the names that are printed on the official plan. While the view
 //            moves it only slides and grows (work for the graphics card). At rest a new sheet comes in softly over the old one.
 //            It also has the rose outline of the chosen block.
@@ -108,8 +110,8 @@ export function makePlan(layer, o) {
   const box = layer.querySelector(".planmap"), spot = layer.querySelector(".spot"), mini = layer.querySelector(".mini"), tip = layer.querySelector(".tip");
   const UW = 640, UH = (UW * PY) / PX, phone = () => innerWidth <= 760, dots = clamp(devicePixelRatio || 1, 1, 3), div = (c) => { const e = document.createElement("div"); e.className = c; return e; };
   let ww = layer.clientWidth || innerWidth, wh = layer.clientHeight || innerHeight, view = null, cur = null, sheets = [], picked = null, goal = null, run = 0, raf = 0, resting = 0, drawn = 0, live = false, dead = false, ended = null;
-  const ground = div("ground"), paper = div("print"), veil = div("veil"), still = div("still"), tiles = new Map(); let look = "land", want = new Set(), first = null, bed = false, firm = 1, tick = 0, paved = 0, closed = null, chosen = null;
-  paper.style.cssText = `width:${UW}px;height:${UH}px`; box.prepend(ground, paper, veil, still);
+  const ground = div("ground"), paper = div("print"), veil = div("veil"), still = div("still"), dusk = div("dusk"), glow = div("glow"), tiles = new Map(); let look = "land", want = new Set(), first = null, bed = false, firm = 1, tick = 0, paved = 0, closed = null, chosen = null;
+  paper.style.cssText = `width:${UW}px;height:${UH}px`; box.prepend(ground, paper, veil, still, dusk, glow);
 
   // ---- the land. One dot of a picture gets one dot of the screen in the memory of the graphics card, also on a phone with 3 dots for each CSS dot
   const lay = (el, w, h, x, y, u) => { el.alt = ""; el.draggable = false; el.style.cssText = `width:${w / dots}px;height:${h / dots}px;transform:matrix(${u * dots},0,0,${u * dots},${x},${y})`; };
@@ -141,7 +143,7 @@ export function makePlan(layer, o) {
   const size = (m, x, y) => { const a = put(m, x - 0.5, y), b = put(m, x + 0.5, y); return a && b ? hypot(b[0] - a[0], b[1] - a[1]) : 0; };      // window dots for one plan unit, at a place
 
   function place() { // everything goes to its place for the matrix of this moment
-    ground.style.transform = veil.style.transform = still.style.transform = css(cur, 0, 0, 1, 1); if (look === "paper") paper.style.transform = css(cur, 0, 0, W() / UW, H() / UH);
+    ground.style.transform = veil.style.transform = still.style.transform = glow.style.transform = css(cur, 0, 0, 1, 1); if (look === "paper") paper.style.transform = css(cur, 0, 0, W() / UW, H() / UH);
     for (const s of sheets) { s.el.style.transform = css(cur, s.v[0], s.v[1], s.v[2] / s.w, s.v[3] / s.h); s.el.style.opacity = s.on; }
     if (goal) { const p = G.geo.plots[goal], q = put(cur, p.cx, p.cy), out = !q || q[0] < -40 || q[1] < -40 || q[0] > ww + 40 || q[1] > wh + 40; spot.hidden = out; if (!out) { spot.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; spot.classList.toggle("in", size(cur, p.cx, p.cy) * p.sh > 15 && sheets.some((s) => !s.bare && s.on > 0.45 && p.cx > s.v[0] && p.cy > s.v[1] && p.cx < s.v[0] + s.v[2] && p.cy < s.v[1] + s.v[3])); } } // the point stays until the red plot itself can be seen
     if (live && view) { const r = mini.querySelector("rect"), x0 = clamp(view[0], 0, W()), y0 = clamp(view[1], 0, H()); for (const [k, v] of [["x", x0], ["y", y0], ["width", max(24, clamp(view[0] + view[2], 0, W()) - x0)], ["height", max(24, clamp(view[1] + view[3], 0, H()) - y0)]]) r.setAttribute(k, v.toFixed(0)); }
@@ -157,7 +159,7 @@ export function makePlan(layer, o) {
     const [u, r] = cord.children; u.setAttribute("d", d); r.setAttribute("d", d); r.style.strokeWidth = (2.8 + 1.2 * near).toFixed(2); u.style.strokeWidth = (5 + 4 * near).toFixed(2); u.style.strokeOpacity = (0.18 + 0.32 * near).toFixed(3); cord.style.opacity = on;
   }
   const parts = (v) => { const a = W() / PX, b = H() / PY, l = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = max(0, round((PX * i) / N) - EDGE) * a, y0 = max(0, round((PY * j) / N) - EDGE) * b, x1 = min(PX, round((PX * (i + 1)) / N) + EDGE) * a, y1 = min(PY, round((PY * (j + 1)) / N) + EDGE) * b; if (x1 > v[0] && y1 > v[1] && x0 < v[0] + v[2] && y0 < v[1] + v[3]) l.push([`${j}${i}`, x0, y0, x1 - x0, y1 - y0]); } return l; };
-  const number = (p, on) => `<text class="pn${on ? " on" : ""}" x="${p.cx.toFixed(1)}" y="${p.cy.toFixed(1)}" font-size="${(on ? min(max(1.4, p.sh * 0.62), max(1.4, p.ph * 0.3)) : fontOf(p)).toFixed(2)}" dominant-baseline="central" text-anchor="middle">${p.num != null ? p.num : "?"}</text>`;
+  const number = (p, on) => `<text class="pn${on ? " on" : p.size === lit ? " q" : ""}" x="${p.cx.toFixed(1)}" y="${p.cy.toFixed(1)}" font-size="${(on ? min(max(1.4, p.sh * 0.62), max(1.4, p.ph * 0.3)) : fontOf(p)).toFixed(2)}" dominant-baseline="central" text-anchor="middle">${p.num != null ? p.num : "?"}</text>`;
   function named([t, x, y, a, turn], k) { // a name of the official plan, 13 to 18 dots high, only where its area has room for it
     const f = clamp(5 * k, 13, 18) / k; return (a ? t.length * f * 0.56 > 1.75 * sqrt(51.4 * a) : k < 1.7) ? "" : `<text class="nm" x="${x}" y="${y}" font-size="${f.toFixed(2)}" dominant-baseline="central" text-anchor="middle"${turn ? ` transform="rotate(${turn} ${x} ${y})"` : ""}>${t}</text>`;
   }
@@ -167,7 +169,18 @@ export function makePlan(layer, o) {
     if (b === chosen) return; chosen = b; for (const e of veil.children) { e.classList.remove("on"); setTimeout(() => e.remove(), 340); } for (const s of sheets) { s.el.querySelector(".ring").innerHTML = ringHTML(); for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("me", e.dataset.bl === b); }
     if (b) { const c = shade(b); lay(c, c.width, c.height, SHADE[0], SHADE[1], SHADE[2] / c.width); veil.append(c); void c.offsetWidth; c.classList.add("on"); }
   }
-  const buttons = () => [".looks", ".mini", ".zoom", phone() ? "" : ".xblocks"].map((s) => s && layer.querySelector(s)).filter((e) => e && e.offsetWidth).map((e) => [e.offsetLeft - 7, e.offsetTop - 7, e.offsetLeft + e.offsetWidth + 7, e.offsetTop + e.offsetHeight + 7]);
+  // the plots of one size: gold on a dark land. A light runs over the land from the main gate, then each plot has a sharp edge. z: "1K", "14M", "10M" (src/geo.js), null = all plots are the same again
+  let lit = null, wave = 0; const GOLD = "#F0C05A", GATE = [238, 41], ofSize = () => Object.values(G.geo.plots).filter((p) => p.size === lit), inView = (p, v) => p.cx > v[0] - 9 && p.cx < v[0] + v[2] + 9 && p.cy > v[1] - 9 && p.cy < v[1] + v[3] + 9;
+  const less = (b) => !!lit && G.geo.blocks[b].plots.filter((p) => p.size === lit).length < 10;   // a block with (nearly) no plot of this size: its letter is pale
+  const sizeHTML = (v) => { const d = lit ? ofSize().filter((p) => inView(p, v)).map((p) => `M${ptsStr(p.pts)}Z`).join("") : ""; return d ? `<path d="${d}"/>` : ""; };
+  function light(z) {
+    if (z === lit) return; lit = z; cancelAnimationFrame(wave); layer.classList.toggle("sized", !!z); for (const c of glow.children) { c.classList.remove("on"); setTimeout(() => c.remove(), 300); } for (const s of sheets) for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("less", less(e.dataset.bl));
+    const edges = () => { layer.classList.remove("rising"); if (live && !ended && sheets.length) { sheets[sheets.length - 1].stale = true; rest(); } else for (const s of sheets) if (!s.bare) s.el.querySelector(".size").innerHTML = sizeHTML(s.v); }; if (!z) return edges();
+    const c = document.createElement("canvas"), u = phone() ? 1 : 1.4, g = c.getContext("2d"), list = ofSize().map((p) => [hypot(p.cx - GATE[0], p.cy - GATE[1]), p.pts]).sort((a, b) => a[0] - b[0]), end = list[list.length - 1][0]; let i = 0, t0 = 0;
+    c.width = round(W() * u); c.height = round(H() * u); lay(c, c.width, c.height, 0, 0, 1 / u); g.scale(u, u); g.fillStyle = GOLD; glow.append(c); void c.offsetWidth; c.classList.add("on"); layer.classList.add("rising");
+    const more = (now) => { if (dead || lit !== z) return; t0 = t0 || now; const f = calm() ? 1 : clamp((now - t0) / 1150), far = f * (1.7 - 0.7 * f) * end; g.beginPath(); for (; i < list.length && (f === 1 || list[i][0] <= far); i++) list[i][1].forEach((q, j) => (j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.fill(); if (f < 1) wave = requestAnimationFrame(more); else edges(); }; wave = requestAnimationFrame(more);
+  }
+  const buttons = () => [".looks", ".bysize", ".mini", ".zoom", phone() ? "" : ".xblocks"].map((s) => s && layer.querySelector(s)).filter((e) => e && e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(), o = layer.getBoundingClientRect(); return [r.left - o.left - 7, r.top - o.top - 7, r.right - o.left + 7, r.bottom - o.top + 7]; });
   const onBlock = (b, x, y) => { let c = false; for (const r of RIMS[b]) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
   // beside the block in focus: the letter of another block that would lie under a button or a bar moves a little on its own block. No room there: it stays away
   function seat(b, [x, y], at, k, r) {
@@ -187,9 +200,9 @@ export function makePlan(layer, o) {
         const at = ptsStr(p.pts); line += `M${at}Z`; s += `<polygon class="p${p.num == null ? " unread" : ""}" data-p="${p.id}" points="${at}"/>`; if (p.num != null) lab += number(p, false);
       }
       if (look === "land") for (const q of NAMES.names) if (q[1] > x0 && q[1] < x1 && q[2] > y0 && q[2] < y1) lab += named(q, k);
-    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, own = G.geo.blocks[b].label, [x, y] = chosen && b !== chosen ? seat(b, own, at, k, r * k) : own; if (x == null) continue; const n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
+    } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, own = G.geo.blocks[b].label, [x, y] = chosen && b !== chosen ? seat(b, own, at, k, r * k) : own; if (x == null) continue; const n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}${less(b) ? " less" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
     el.style.cssText = `width:${w}px;height:${h}px;opacity:0`;
-    el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
+    el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="size" style="--sw:${min(0.7, 1.5 * k).toFixed(2)}px">${bare ? "" : sizeHTML(v)}</g><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
     for (const q of sheets) { const g = q.el.firstElementChild; g.removeAttribute("role"); g.setAttribute("aria-hidden", "true"); q.el.classList.add("old"); }
     box.append(el); drawn = performance.now(); const n = { el, at: at.slice(), v, w, h, ww, wh, on: 0, far, bare, ready: within(700, Promise.all(need.map(([f]) => load(url(f))))) }; sheets.push(n); return n;
   }
@@ -199,12 +212,12 @@ export function makePlan(layer, o) {
     if (chosen && view[2] > whole()[2] * 0.9) choose(null);                                                                                // the whole plan is in the window again
     const c = [view[0] + view[2] / 2, view[1] + view[3] / 2], out = isFar(view), far = out && !chosen, small = out && !!chosen; let b = picked ? G.geo.plots[picked].block : out ? chosen : null, best = 1e9;
     if (!out && !b) for (const k in G.geo.blocks) for (const p of G.geo.blocks[k].plots) { const d = (p.cx - c[0]) ** 2 + (p.cy - c[1]) ** 2; if (d < best) { best = d; b = k; } }
-    if (far) b = null; if (b === told.b && far === told.far && small === told.small) return; told.b = b; told.far = far; told.small = small; layer.classList.toggle("whole", far);
+    if (far) b = null; const none = !!lit && !api.sees(); if (b === told.b && far === told.far && small === told.small && none === told.none) return; told.b = b; told.far = far; told.small = small; told.none = none; layer.classList.toggle("whole", far); layer.classList.toggle("near", !out);
     mini.querySelectorAll("polygon").forEach((e) => e.classList.toggle("on", e.dataset.m === b)); o.onView && o.onView(b, far, small);
   }
   // the view rests: a sharp drawing comes in over the moved one
   async function rest() {
-    clearTimeout(resting); const top = sheets[sheets.length - 1]; if (dead || (top && top.at.every((q, i) => abs(q - view[i]) < 1e-6) && top.ww === ww && top.wh === wh)) return;
+    clearTimeout(resting); const top = sheets[sheets.length - 1]; if (dead || (top && !top.stale && top.at.every((q, i) => abs(q - view[i]) < 1e-6) && top.ww === ww && top.wh === wh)) return;
     const my = run, land = pave(view), n = sheet(view); place(); if (land) land.all.then(() => setTimeout(() => { if (!dead && my === run) sweep(); }, 260)); await n.ready; if (dead || !sheets.includes(n)) return;
     n.el.classList.add("soft"); void n.el.offsetWidth; n.on = 1; n.el.style.opacity = 1; tell(); await new Promise((r) => setTimeout(r, 170)); n.el.classList.remove("soft"); if (my === run && sheets.includes(n)) only(n);
   }
@@ -260,6 +273,7 @@ export function makePlan(layer, o) {
   }
 
   const api = {
+    get lit() { return lit; }, light, sees: () => ofSize().some((p) => inView(p, view)),
     get view() { return view.slice(); }, get moving() { return !!ended; }, get chosen() { return chosen; }, whole, blockView, plotView, over, go, choose,
     set(v, how = "") { // the first view. how: "bare" = only the land and the outline of the block; "fly" = the camera of the live land brings it, and the outline is there on all the way
       view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && first) for (const n of first.soft.length ? first.soft : first.list) n.held = first.soft.length > 0; const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
@@ -288,7 +302,7 @@ export function makePlan(layer, o) {
       const w = layer.clientWidth, h = layer.clientHeight; if (!w || !h || (w === ww && h === wh) || !view) { if (w && h) { ww = w; wh = h; } return; }
       const k = ww / view[2], c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; ww = w; wh = h; view = [c[0] - w / (2 * k), c[1] - h / (2 * k), w / k, h / k]; if (!live) return; stop(); cur = flat(view); place(); restSoon(120);
     },
-    dispose() { dead = true; stop(); clearTimeout(resting); if (ro) ro.disconnect(); },
+    dispose() { dead = true; stop(); clearTimeout(resting); cancelAnimationFrame(wave); if (ro) ro.disconnect(); },
   };
   const ro = new ResizeObserver(() => { if (o.onSize) o.onSize(); else api.resize(); }); ro.observe(layer);
   box.__map = { animateTo: (v, ms) => go(shaped(v), ms) };                               // for the tests
@@ -297,7 +311,12 @@ export function makePlan(layer, o) {
   const at = (x, y) => { const r = layer.getBoundingClientRect(), k = view[2] / ww; return [view[0] + (x - r.left) * k, view[1] + (y - r.top) * k]; };
   const zoomed = (v, f, x, y) => { const [px, py] = at(x, y), w = clamp(v[2] * f, 1, 1e5), k = w / v[2]; return [px - (px - v[0]) * k, py - (py - v[1]) * k, w, v[3] * k]; };
   const centre = () => { const r = layer.getBoundingClientRect(), [t, f] = bars(); return [r.left + ww / 2, r.top + t + (wh - t - f) / 2]; };
-  layer.querySelector(".zoom").addEventListener("click", (e) => { const z = e.target.closest("[data-z]"); if (!z || !live) return; if (z.dataset.z === "fit") choose(null); go(z.dataset.z === "fit" ? whole() : inside(zoomed(view, z.dataset.z === "in" ? 0.56 : 1.8, ...centre())), 300); });
+  // with a size on, "+" keeps its plots in the window: when no gold plot would stay in the middle part, the nearest one comes to the middle. Not away from a plot that was found, not out of the chosen block, and not from a place without gold: there the visitor looks at something else on purpose
+  const golden = (v) => { if (picked || !lit || !api.sees()) return v; const all = ofSize().filter((p) => !chosen || p.block === chosen); if (all.length < 10 || all.some((p) => inView(p, [v[0] + v[2] * 0.2, v[1] + v[3] * 0.2, v[2] * 0.6, v[3] * 0.6]))) return v; const c = [v[0] + v[2] / 2, v[1] + v[3] / 2], d = (p) => hypot(p.cx - c[0], p.cy - c[1]), q = all.reduce((a, p) => (d(p) < d(a) ? p : a)); return inside([v[0] + q.cx - c[0], v[1] + q.cy - c[1], v[2], v[3]]); };
+  layer.querySelector(".zoom").addEventListener("click", (e) => {
+    const z = e.target.closest("[data-z]"), way = z && z.dataset.z; if (!z || !live) return; if (way === "fit") { choose(null); return go(whole(), 300); }
+    const to = inside(zoomed(view, way === "in" ? 0.56 : 1.8, ...centre())), gold = way === "in" ? golden(to) : to; go(gold, gold === to ? 300 : 620);
+  });
   mini.addEventListener("click", () => { if (live) { choose(null); go(whole()); } });
   box.addEventListener("wheel", (e) => { e.preventDefault(); if (!live) return; stop(); hand(zoomed(view, exp(clamp(e.deltaY * (e.deltaMode ? 20 : 1), -160, 160) * (e.ctrlKey ? 0.008 : 0.0019)), e.clientX, e.clientY)); restSoon(150); }, { passive: false });
   const fingers = new Map(); let grab = null, moved = false, trail = [];

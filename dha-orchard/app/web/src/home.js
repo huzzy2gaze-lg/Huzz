@@ -108,7 +108,7 @@ const ask = () => { if (H && !H.raf) H.raf = requestAnimationFrame(tick); };
 const marks = (m) => [0, m.f0, m.w0, m.p0, m.l0, m.z0, m.m0, m.n0, m.end];
 function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
-  const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
+  const vw = document.documentElement.clientWidth, vh = innerHeight, phone = matchMedia("(max-width:760px)").matches, sv = H.pin.clientHeight || vh;
   // phones: a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
   const lv = H.stage.clientHeight, tall = vw / lv < 0.95; H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700); document.documentElement.classList.toggle("tiny", phone && tall && sv <= 600);
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c2 = stack ? at(H.cols[1])[0] - gap : w0 + H.cols[0].offsetHeight, hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
@@ -531,7 +531,7 @@ function head(y, fk) {
 function watchButtons() { // only one rose button at a time
   const seen = new Set(), io = new IntersectionObserver((es) => { for (const e of es) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target); if (H) H.root.classList.toggle("cta", seen.size > 0); }, { threshold: 0.6 });
   for (const b of H.main.querySelectorAll(".heroend .rose,.pin,.formcard")) io.observe(b);
-  const fo = new IntersectionObserver((es) => { if (H) { H.formIn = es.at(-1).isIntersecting; ask(); } }, { rootMargin: "0px 0px -30% 0px" }); fo.observe(H.root.querySelector("#bookcard"));
+  const fo = new IntersectionObserver((es) => { if (H) { H.formIn = es[es.length - 1].isIntersecting; ask(); } }, { rootMargin: "0px 0px -30% 0px" }); fo.observe(H.root.querySelector("#bookcard"));
   H.io.push(io, fo);
 }
 
@@ -555,7 +555,7 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const all = H.root.querySelectorAll(".tl > li,.st5 > li,.stepend,.work,.bothpic,.gatepic,.wipe");
+  const all = H.root.querySelectorAll(".tl > li,.st5 > li,.sizes > li,.stepend,.work,.bothpic,.gatepic,.wipe");
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);
@@ -572,7 +572,7 @@ function stories() {
 const SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "checks", "questions", "book"];
 function click(e) {
   const t = e.target, map = t.closest("[data-mapopen]"), air = t.closest("[data-around]"), film = t.closest("[data-film]"), tab = t.closest("[data-tab3]"), a = t.closest('a[href^="#"]');
-  if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null); }
+  if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null, null, map.tabIndex < 0 ? H.root.querySelector(`.sizes [data-size="${map.dataset.size}"]`) : map, map.dataset.size); } // a tap on the picture of the three plots does the same as its row, and the focus goes to the row
   if (air) return lookAround(air.dataset.around || H.s.block || "A");
   if (film) return filmClick(film.dataset.film);
   if (t.closest("[data-daynight]")) { if (L) L.turn(); return; }

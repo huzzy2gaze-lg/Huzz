@@ -62,7 +62,8 @@ function layerHTML(at) {
       <form class="mapsearch" id="searchForm" role="search" novalidate><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
     <p class="xerr" role="alert" hidden></p>
     <nav class="xblocks" aria-label="Go to a block"><p>Choose a block, or type a plot number.</p>${ACTIVE.map((b) => `<button type="button" data-goblock="${b}" aria-label="Block ${b}">${b}</button>`).join("")}</nav>
-    <div class="looks" role="group" aria-label="Show the plan as">${[["land", "Land"], ["paper", "Official plan"]].map(([k, t], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t}</button>`).join("")}</div>
+    <div class="xtools"><div class="looks" role="group" aria-label="Show the plan as">${[["land", "Land"], ["paper", "Official plan"]].map(([k, t], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t}</button>`).join("")}</div>
+    <label class="bysize"><span class="sr">Show the plots of one size</span><select id="qs"><option value="">All sizes</option>${["1K", "14M", "10M"].map((z) => `<option value="${z}">${SIZES[z].label}</option>`).join("")}</select></label></div>
     <button type="button" class="mini" aria-label="See the whole plan">${miniHTML()}</button>
     <div class="zoom"><button type="button" data-z="in" aria-label="Zoom in">${SVG('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" data-z="out" aria-label="Zoom out">${SVG('<path d="M5 12h14"/>')}</button><button type="button" data-z="fit" aria-label="See the whole plan">${SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
     <div class="cards" role="status"></div>
@@ -98,6 +99,21 @@ function stand() { // the flight is over: the plan stands still and answers. The
   const l = layerOf(), p = P; if (!p || !l || l.dataset.closing || l.dataset.stands) return; l.dataset.stands = 1; l.classList.add("in");
   p.land().then(() => { if (P !== p || l.dataset.closing) return; l.classList.add("solid"); document.body.classList.add("mapopen"); stageAsleep(true); });
 }
+// the plots of one size as gold light. No plot of this size in the window, or nearly none in this block: the whole plan comes back
+let sized = null;                                                                                 // a size that waits for the file of the plan
+const ofSize = (b, z) => G.geo.blocks[b].plots.filter((p) => p.size === z).length, few = (b, z) => ofSize(b, z) < 10;
+function bySize(z) {
+  if (!P) return; const l = layerOf(), qb = l.querySelector("#qb"), b = where[0]; l.querySelector("#qs").value = z || ""; P.light(z || null); for (const e of l.querySelectorAll("[data-goblock]")) e.classList.toggle("less", !!z && few(e.dataset.goblock, z));
+  const away = z && !flying && ((b && few(b, z)) || !P.sees()); if (away) { if (S.sitePlot) { S.sitePlot = null; renderLayer(); } P.choose(null); P.go(P.whole()); }
+  if (z && (away || where[1]) && !l.querySelector("#q").value && few(qb.value, z)) qb.value = ACTIVE.reduce((a, k) => (ofSize(k, z) > ofSize(a, z) ? k : a)); // the search starts in a block that has this size
+  helpLine();
+}
+let where = [null, true, false];                                                                  // what the window shows: block, the whole plan, one block whose numbers are too small to read
+function helpLine() { // what the visitor sees, and what a tap does now
+  const l = layerOf(), [b, far, small] = where, z = P && P.lit, t = z && SIZES[z].label; if (!l) return;
+  l.querySelector(".xblocks p").textContent = !z ? (far ? "Choose a block, or type a plot number." : small ? "Tap the land to see the plot numbers." : "Tap a plot to see its details.")
+    : b && !far && !ofSize(b, z) ? `Block ${b} has no ${t} plots.` : !far && !flying && !P.sees() ? `No ${t} plots in this part.` : `Gold: ${t}. ${far ? "Tap to go closer." : small ? "Tap to see numbers." : "Tap a plot for details."}`;
+}
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
 let flying = false, next = null, again = null, part = [0.36, 0.66];                              // part: in this part of the flight the plan comes over the land
 const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; const v = P.blockView(b, at); P.choose(b); P.go(v); };   // on a phone the first tap on a block shows all of it, the second one its numbers
@@ -116,30 +132,30 @@ const handlers = {
   },
   onBlock: (b, at) => goBlock(b, at),
   onView(b, far, small) { // the letters, the search and the small picture say which block this is
-    const l = layerOf(); if (!l) return; l.querySelector(".xblocks p").textContent = far ? "Choose a block, or type a plot number." : small ? "Tap the land to see the plot numbers." : "Tap a plot to see its details."; for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
+    const l = layerOf(); if (!l) return; where = [b, far, small]; helpLine(); for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
     const s = l.querySelector("#qb"); if (b && document.activeElement !== s && !l.querySelector("#q").value) s.value = b;
   },
 };
 // a link to the plan: the picture of the block fills the screen (index.html). Which part of the plan does the window show? The same crop as "background-size: cover"
 const byLink = () => document.documentElement.classList.contains("toplan"), uncover = () => document.documentElement.classList.remove("toplan");
 const pictured = (b, [w, h]) => { const q = SQUARE[b], k = Math.max(w, h) / q[2]; return [q[0] + (q[2] - w / k) / 2, q[1] + (q[2] - h / k) / 2, w / k, h / k]; };
-// block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot. back: the element that gets the focus when the plan closes (without it: the one that has it now)
-export async function openMap(b, pt, plot, back) {
-  if (S.mapOpen) { const l = layerOf(); if (l && l.dataset.closing) again = [b, pt, plot, back]; return; }   // a tap while the camera is on its way back: it counts, right after
+// block: a letter or "all". pt: the place of the tap on the land. plot: fly straight to this plot. back: the element that gets the focus when the plan closes (without it: the one that has it now). size: all plots of this size light up ("14M")
+export async function openMap(b, pt, plot, back, size) {
+  if (S.mapOpen) { const l = layerOf(); if (l && l.dataset.closing) again = [b, pt, plot, back, size]; return; }   // a tap while the camera is on its way back: it counts, right after
   if (!G.geo) { // still loading: it opens as soon as it is there
     if (S.bootErr) return toast(S.bootErr, "err");
-    waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); asked = performance.now(); uncover(); return toast("The plan is loading. It opens in a moment.");
+    waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); asked = performance.now(); sized = size; uncover(); return toast("The plan is loading. It opens in a moment.");
   }
   const site = document.querySelector("[data-home]"); if (!site || (b !== "all" && !G.geo.blocks[b])) return;
   const my = ++turn, at = pt ? landPoint(pt) : null; from = [innerWidth, scrollY]; before = back || document.activeElement;
   if (!/^#plan/.test(location.hash)) { keepPlace(); history.pushState({ plan: 1 }, ""); pushed = true; }
-  S.mapOpen = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; arriving = !!plot; shown = "";
+  S.mapOpen = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; arriving = !!plot; shown = ""; size = size || sized; sized = null; where = [plot ? plot.split("-")[0] : S.findBlock, !plot && b === "all", false];
   const t = document.createElement("div"); t.innerHTML = layerHTML(plot ? plot.split("-")[0] : b === "all" ? "A" : b); const layer = t.firstElementChild; site.append(layer); if (plot) layer.querySelector("#q").value = plot.split("-")[1] || "";
-  document.body.classList.add("mapmode"); // the page fades away and does not scroll
+  document.body.style.setProperty("--bar", innerWidth - document.documentElement.clientWidth + "px"); document.body.classList.add("mapmode"); document.body.classList.toggle("mapover", !byLink() && !canFly()); // the page fades away and does not scroll. No live land in the window (the lower half of the page): the page stays, and the plan comes in over it
   if (plot) await keyboardGone(); if (my !== turn) return;
   P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
   const own = plot ? plot.split("-")[0] : b === "all" ? null : b; if (own) { P.choose(own); handlers.onView(own, false, !plot && innerWidth < innerHeight); } if (plot) { S.sitePlot = plot; P.pick(plot); }   // the letter of the block, its outline and its line of help are there from the start
-  flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); };   // the card and the buttons come while the view settles
+  flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); if (size) bySize(size); };   // the card and the buttons come while the view settles
   if (byLink() && SQUARE[b]) { // the plan starts at the place of the picture, takes over from it, and moves to its first view
     const first = calm() ? view : pictured(b, win), pics = layer.querySelector(".planmap"), src = /url\("?(.+?)"?\)/.exec(getComputedStyle(document.getElementById("pre")).backgroundImage);
     P.set(first, calm() ? "" : "bare"); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
@@ -164,13 +180,14 @@ export function findPlot(b, n) {
   if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); l.querySelector("#q").select(); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
   say(""); if (!matchMedia("(pointer:fine)").matches && document.activeElement) document.activeElement.blur(); goPlot(b + "-" + n);
 }
-function put() { uncover(); const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback"); }
+function put() { uncover(); const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback", "mapover"); }
 export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
   const [a, z] = flying ? part : [0.4, 0.8]; turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
-  layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) P.aim(null); drawCard(); // the plot stays rose until the plan is gone
+  layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) { P.aim(null); P.light(null); } drawCard(); // the plot stays rose until the plan is gone
   document.body.classList.remove("mapopen"); from[1] = homePlace(from[1]); hold(); stageAsleep(false);
-  if (P && canFly()) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(a, z, f)); if (f < 0.1) document.body.classList.add("mapback"); /* the words come when the land is nearly still, never over a moving picture */ }, 1200); }
+  const fly = P && canFly(); document.body.classList.toggle("mapover", !fly);
+  if (fly) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(a, z, f)); if (f < 0.1) document.body.classList.add("mapback"); /* the words come when the land is nearly still, never over a moving picture */ }, 1200); }
   else { layer.classList.add("fadeout"); await wait(240); }
   put(); hold(); mapModeOff();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
@@ -180,9 +197,11 @@ export async function closeMap() {
 // a link in the plan ("Book a call about this plot") leaves it at once
 export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); hooks.render(); return step; }
 if (typeof window !== "undefined") {
+  for (const [k, by] of [["pointerdown", true], ["keydown", false]]) addEventListener(k, () => document.body.classList.toggle("byhand", by), { capture: true, passive: true });
   addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
   addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-goblock],[data-show]"); if (!t || !P || !layerOf().contains(t)) return; if (t.dataset.goblock) return goBlock(t.dataset.goblock);
     P.show(t.dataset.show); for (const b of layerOf().querySelectorAll("[data-show]")) b.setAttribute("aria-pressed", b.dataset.show === P.look); });
+  addEventListener("change", (e) => { if (e.target.id === "qs" && S.mapOpen) bySize(e.target.value); });
   addEventListener("input", (e) => { if (e.target.id === "q" && S.mapOpen) { const m = document.querySelector(".xerr"); if (m) m.hidden = true; e.target.setAttribute("aria-invalid", "false"); } });
   addEventListener("keydown", (e) => {
     if (!S.mapOpen) return;
@@ -194,7 +213,7 @@ if (typeof window !== "undefined") {
     }
   });
 }
-setHome({ openMap, toast, leaveMap: () => { waiting = null; return S.mapOpen && leaveMap(); }, pick: (b) => { S.siteBlocks.add(b); S.siteSent = false; hooks.render(); } });
+setHome({ openMap, toast, leaveMap: () => { waiting = sized = null; return S.mapOpen && leaveMap(); }, pick: (b) => { S.siteBlocks.add(b); S.siteSent = false; hooks.render(); } });
 
 // ---------------------------------------------------------------- the small pages: sign in, account
 export function sitePage() {
@@ -236,7 +255,7 @@ let waiting = null, asked = 0; // a wish to see the plan before its file is ther
 export function toSection(h) {
   const id = sectionOf(h), b = (/^book-([a-h])$/.exec(h) || [])[1]; if (b && !S.siteBlocks.has(b.toUpperCase())) { S.siteBlocks.add(b.toUpperCase()); S.siteSent = false; hooks.render(); }
   if (/^plan/.test(id)) {
-    if (!G.geo) { waiting = h; asked = 0; return; }
+    if (!G.geo) { waiting = h; asked = 0; sized = null; return; }
     const link = id.slice(5).toUpperCase(), plot = S._openPlot || (/-\d/.test(link) ? link : null); S._openPlot = null; // a saved plot, or the plot of the link
     openMap((plot || link).split("-")[0] || "all", null, plot && G.geo.plots[plot] ? plot : null); return;
   }
@@ -244,9 +263,9 @@ export function toSection(h) {
   goTo(id, false);
 }
 export function planReady() { // the visitor who went on and types in the form, or who tapped long ago, does not get the plan over the page by surprise
-  const h = waiting, late = asked && performance.now() - asked > 15000, busy = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); waiting = null; if (h && !late && !busy) toSection(h); else uncover();
+  const h = waiting, late = asked && performance.now() - asked > 15000, busy = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); waiting = null; if (h && !late && !busy) toSection(h); else { sized = null; uncover(); }
 }
-export function planFailed() { if (!waiting) return; waiting = null; toast(S.bootErr, "err"); }
+export function planFailed() { if (!waiting) return; waiting = sized = null; toast(S.bootErr, "err"); }
 
 // the ad (utm_source, utm_campaign ...) or the website that brought the visitor, kept for the booking. The light pages keep it in the same way (tools/pages/page.js)
 let from1 = "";

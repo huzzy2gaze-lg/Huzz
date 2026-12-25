@@ -176,17 +176,22 @@ function enclave() { // headline, picture and chart stand on one screen of a lap
 const FRAME = [-25.6, 25, -8.35, 33.2], WEST = [-24, -4.76, 11.43], FT = 0.3048;
 function sizePic() {
   const [x0, x1, y0, y1] = FRAME, X = (m) => (((m - x0) / (x1 - x0)) * 100).toFixed(2) + "%", Y = (m) => (((y1 - m) / (y1 - y0)) * 100).toFixed(2) + "%";
-  const words = PLOT_SIZES.map(([n, w, d], i) => `<p style="left:${X(WEST[i])};bottom:${(100 - parseFloat(Y(0.12 + d * FT))).toFixed(2)}%"><b>${n}</b>${w} × ${d} ft</p>`).join(""); // the name stands on the earth behind its plot
-  return `<div class="szpic" role="img" aria-label="Three plots from above, at the same scale: 1 Kanal is 50 by 90 feet, 14 Marla is 40 by 80 feet, 10 Marla is 32 by 70 feet. On each plot stands an example of a house with a drive, a lawn and cars"><img src="home/sizes-l.webp${ver()}" srcset="home/sizes-s.webp${ver()} 960w, home/sizes-l.webp${ver()} 1600w" sizes="(max-width: 760px) 100vw, 56vw" width="1600" height="1314" loading="lazy" decoding="async" alt="">${words}</div>`;
+  // each plot of the picture does the same as its row beside it (the keyboard and screen readers use the row)
+  const spots = PLOT_SIZES.map(([, w, d, , z], i) => `<i data-mapopen="all" data-size="${z}" style="left:${X(WEST[i])};top:${Y(d * FT)};width:${(((w * FT) / (x1 - x0)) * 100).toFixed(2)}%;height:${(((d * FT) / (y1 - y0)) * 100).toFixed(2)}%"></i>`).join("");
+  const words = PLOT_SIZES.map(([n, w, d, , z], i) => `<p data-mapopen="all" data-size="${z}" style="left:${X(WEST[i])};bottom:${(100 - parseFloat(Y(0.12 + d * FT))).toFixed(2)}%"><b>${n}</b>${w} × ${d} ft</p>`).join(""); // the name stands on the earth behind its plot
+  return `<div class="szpic" role="img" aria-label="Three plots from above, at the same scale: 1 Kanal is 50 by 90 feet, 14 Marla is 40 by 80 feet, 10 Marla is 32 by 70 feet. On each plot stands an example of a house with a drive, a lawn and cars"><img src="home/sizes-l.webp${ver()}" srcset="home/sizes-s.webp${ver()} 960w, home/sizes-l.webp${ver()} 1600w" sizes="(max-width: 760px) 100vw, 56vw" width="1600" height="1314" loading="lazy" decoding="async" alt="">${spots}${words}</div>`;
 }
 function sizes(m) {
-  const has = (s) => ALL.filter((b) => BLOCKS[b].sizes.includes(s)).join(", ");
+  const has = (s) => { const l = ALL.filter((b) => BLOCKS[b].sizes.includes(s)); return l.length === ALL.length ? `in all&nbsp;${l.length} blocks` : l.length === 1 ? `in Block&nbsp;${l[0]}` : `in Blocks&nbsp;${l.slice(0, -1).join(", ")} and&nbsp;${l[l.length - 1]}`; };
+  // each size: a small map with its plots in gold (tools/plan/size-pics.py). A tap opens the land, and the same plots light up there
+  const row = ([n, w, d, , z, all]) => `<li><button type="button" data-mapopen="all" data-size="${z}"><span class="szmap" aria-hidden="true"><img src="home/size-land.webp${ver()}" width="396" height="333" loading="lazy" decoding="async" alt=""><img class="lit" src="home/size-${z.toLowerCase()}.webp${ver()}" width="396" height="333" loading="lazy" decoding="async" alt=""></span>
+          <span class="szsay"><b>${n}</b> <span>${w} × ${d} ft</span> <span>${int(all)} plots, ${has(n)}</span></span> <span class="szgo">See&nbsp;them</span></button></li>`;
   return `<section class="paper p-size" data-tone="ink"><div class="wrap two flip">
-      <div class="say2"><h2>Three plot sizes.</h2><p class="lead">From above, at one scale. The houses are examples, drawn by us. The cars have their true&nbsp;size.</p>
-        <table class="sizes"><thead><tr><th scope="col">Size</th><th scope="col">Feet</th><th scope="col">Blocks</th></tr></thead><tbody>${PLOT_SIZES.map(([n, w, d]) => `<tr><th scope="row">${n}</th><td>${w} × ${d}</td><td>${has(n)}</td></tr>`).join("")}</tbody></table>
-        <p class="note">The main sizes in each block, from the official plan. Some corner plots have other sizes.</p>
-        <p class="ask1">The prices on this page are for 1 Kanal. For 14 Marla or 10 Marla, <a class="link" href="${wa(m, "What is today's price of a 14 Marla or 10 Marla plot in DHA Margalla Orchard?")}" target="_blank" rel="noopener">ask us for today's price</a>.</p></div>
-      <figure class="szbox">${sizePic()}</figure>
+      <div class="say2"><h2>Three plot sizes.</h2><p class="lead">Choose a size, and all its plots light up on the&nbsp;land.</p>
+        <ul class="sizes">${PLOT_SIZES.map(row).join("")}</ul>
+        <p class="note">Totals from FGEHA, main blocks from the official plan. Some corner plots have other sizes. Possession: Block&nbsp;A first, FGEHA's target is July&nbsp;2027. The other blocks&nbsp;follow.</p>
+        <p class="ask1">Not every plot is for sale. The prices on this page are for 1&nbsp;Kanal. <a class="link" href="${wa(m, "Which 14 Marla or 10 Marla plots in DHA Margalla Orchard are for sale today, and what is the price?")}" target="_blank" rel="noopener">Ask us about 14&nbsp;Marla and 10&nbsp;Marla</a></p></div>
+      <figure class="szbox">${sizePic()}<figcaption>From above, at one scale. The houses are examples, drawn by us. The cars have their true size.</figcaption></figure>
     </div></section>`;
 }
 const paper = (i) => { const [t, w, u] = SOURCES[i]; return `<span><a class="link" href="${u}" target="_blank" rel="noopener">${t}</a><small>${w}</small></span>`; };
