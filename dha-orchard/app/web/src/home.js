@@ -105,8 +105,8 @@ const marks = (m) => [0, m.f0, m.w0, m.p0, m.l0, m.z0, m.m0, m.n0, m.end];
 function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
-  // phones: the headline takes two lines where that makes it larger, and a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
-  const lv = H.stage.clientHeight, tall = vw / lv < 0.95, sky = lv / 2 - 0.178 * Math.max(lv, 2.297 * vw) - 60; H.root.classList.toggle("duo", phone && tall && Math.min(0.132 * vw, 60, sky / 3.05) < 1.06 * Math.min((vw - 40) / 8.5, sky / 2.02)); H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700);
+  // phones: a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
+  const lv = H.stage.clientHeight, tall = vw / lv < 0.95; H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700); document.documentElement.classList.toggle("tiny", phone && tall && sv <= 600);
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c1 = at(H.cols[0]), c2 = stack ? at(H.cols[1])[0] - gap : c1[0] + c1[1], hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
@@ -129,7 +129,8 @@ function measure() {
   H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
   // a phone and an upright tablet cut the tall pictures at the top and at the bottom: each picture stands so much lower or higher that its subject is in the middle of the window. A phone needs it most: its window is low; the menu is not there while the visitor scrolls down. 64 and 44: room for the names over the plan and over the hills
   const ih = (sw * 2068) / 900, room = Math.max(0, (ih - sh) / 2), wins = [0, 0, at(H.cols[0])[0] - w0, gap, H.m.win, H.m.win, H.m.win];
-  H.m.drop = stack ? wins.map((w, i) => (w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? 64 : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
+  const hero = /([\d.]+)px/.exec(getComputedStyle(H.ridge.lastElementChild).objectPosition); // the first picture: src/home.css moves it (--d0), so that it stands right before this script runs
+  H.m.drop = stack ? wins.map((w, i) => (!i ? (hero ? +hero[1] : 0) : w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? 64 : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
   for (const e of [...H.night.querySelectorAll(".nightsay,.formcard,.nightways"), H.root.querySelector(".ft")]) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }

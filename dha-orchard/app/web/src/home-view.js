@@ -55,9 +55,9 @@ function hero(m) {
     <div class="hero">
       <h1 class="mega"><span class="ln">Your plot in</span> <span class="l2"><span class="ln">DHA<i class="br"></i> Margalla</span> <span class="ln">Orchard.</span></span></h1>
       <div class="heroend">
-        <p class="lead">${esc(m.company)} is a private company. We help you find, check and buy a plot on Park Road, Islamabad. <span class="ask">1 Kanal in Blocks A to C: asking price <b>${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore</b> <span class="when">(Oct and Nov 2026).</span></span></p>
+        <p class="lead"><span class="hidep">${esc(m.company)} is a private company. We help you find, check and buy a plot on Park Road, Islamabad.</span><span class="onlyp"><span class="full">We are a private company in Islamabad. </span>We help you find, check and buy a plot.</span> <span class="ask"><span class="full">1 Kanal in Blocks A to C: asking price <b>${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore</b> <span class="when">(Oct and Nov 2026).</span></span><span class="short">1 Kanal in Blocks A to C from <b>${f2(Math.min(...all))} crore</b>.</span></span></p>
         <div class="row"><a href="#book" class="btn rose big hidep">Book a call</a><button type="button" class="btn line big" data-mapopen="all">See the plan</button><button type="button" class="btn line big sun" data-daynight aria-label="Show the land at night">${SUN}<span>Night</span></button></div>
-        <p class="truth">3D picture of the finished plan on the real land. Site work is in progress.</p>
+        <p class="truth">3D picture of the <span class="hidep">finished </span>plan<span class="hidep"> on the real land</span>. Site work is in progress.</p>
       </div>
     </div></section>`;
 }
@@ -232,9 +232,9 @@ function steps() {
       ${stepList()}${checks()}
     </div></section>`;
 }
-function questions() {
+function questions(m) {
   return `<section class="paper p-faq" id="questions" data-tone="ink"><div class="wrap two">
-      <div class="say2 stick"><h2>What buyers ask us.</h2></div>
+      <div class="say2 stick"><h2>What buyers ask us.</h2><div class="other"><p>Do you have a different question?</p><a class="btn line" href="${wa(m, "I have a question about plots in DHA Margalla Orchard: ")}" target="_blank" rel="noopener">Ask us on WhatsApp</a></div></div>
       <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a)}</details>`).join("")}</div>
     </div></section>`;
 }
@@ -301,7 +301,7 @@ export function homeHTML(m) {
     <div class="stage" aria-hidden="true"><div class="stills">${still("hero", true)}</div><div class="shade"><i></i><b></b></div><div class="tags"></div></div>
     <picture class="ridge" aria-hidden="true"><source media="(max-aspect-ratio: 19/20)" srcset="land/ridge-p.webp${ver()}"><img src="land/ridge-w.webp${ver()}" alt="" decoding="async" width="2592" height="1080"></picture>
     <header class="hdr" data-tone="ink" data-part="head">${head(m)}</header>
-    <main>${nb(hero(m) + film() + where(m) + prices(m) + `<div class="light">${enclave()}${sizes(m)}${who(m)}</div>${wipe()}<div class="light l2">${dates(m)}${steps()}${questions()}</div>`)}${night(m)}</main>
+    <main>${nb(hero(m) + film() + where(m) + prices(m) + `<div class="light">${enclave()}${sizes(m)}${who(m)}</div>${wipe()}<div class="light l2">${dates(m)}${steps()}${questions(m)}</div>`)}${night(m)}</main>
     <footer class="ft" data-part="foot">${foot(m)}</footer>
     <div class="cbar" data-part="bar" role="region" aria-label="Call or book">${callBar(m)}</div></div>`;
 }
