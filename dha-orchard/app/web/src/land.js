@@ -19,7 +19,7 @@ export async function makeLand(o) {
   const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "plan", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
   const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
   const most = !small ? 2 : min(innerWidth, innerHeight) < 600 ? 2.3 : 1.75, best = (d) => min(d || window.devicePixelRatio || 1, most), quick = (f) => (small ? min(f, 1.75) : f); // dots for each css px. A phone gets all dots of its pictures (900 for 390 px) when the page rests, and fewer while it moves
-  const url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
+  const url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : ""), fine = !!o.fine && set === "w", named = (n) => (fine ? n.replace(/-w$/, "-x") : n); // fine: the same pictures with more dots, for a laptop with a fine screen
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: small || best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
   if (!gl || gl.isContextLost()) throw new Error("no WebGL2");
   const stop = new AbortController(), trash = [];                                  // trash: what dispose() has to free
@@ -32,7 +32,7 @@ export async function makeLand(o) {
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
-  const life = makeLife({ gl, url: (f) => url(f), set, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
+  const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
   const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uCloud: [0, 0, 0, 0] };
 
   // ---- the files
@@ -42,7 +42,7 @@ export async function makeLand(o) {
   const loadStill = async (s, first) => {
     if (s.state) return; s.state = "loading"; const lim = limited();
     try {
-      const b = await picture(url(`shot-${s.name}.webp`), { signal: lim.signal, priority: first ? "high" : "auto", limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: first ? null : () => calm(needed(s) ? 400 : 1500) });
+      const b = await picture(url(`shot-${named(s.name)}.webp`), { signal: lim.signal, priority: first ? "high" : "auto", limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: first ? null : () => calm(needed(s) ? 400 : 1500) });
       if (!first) await calm(needed(s) ? 0 : 900); if (S.dead) return b.close(); room(s);
       const t = texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }); b.close(); Object.assign(s, t, { state: "ready" }); s.on.set(0); first ? s.on.set(1) : s.on.to(1, reduced ? 0 : FADE); wake();
     } catch (e) { s.state = first || stop.signal.aborted ? "" : "missing"; if (first) throw e; again(s.name, () => { if (s.state === "missing") s.state = ""; }); } finally { lim.done(); }
@@ -56,8 +56,8 @@ export async function makeLand(o) {
   };
   const calm = async (ms) => { const t = performance.now(); while (S.moving && !S.dead && performance.now() - t < ms) await new Promise((r) => setTimeout(r, 60)); }; // big pictures go to the graphics card while the camera rests
   const needed = (s) => abs(s.i - way.x) < 1 || abs(s.i - way.goal) < 1;
-  function room(s) { // not more than 4 stills in the memory of a phone, 7 on a laptop: the one farthest away goes
-    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? (life.held ? 3 : 4) : 7)) return;
+  function room(s) { // not more than 4 stills in the memory of a phone, 7 on a laptop (5 large ones): the one farthest away goes
+    const on = stills.filter((q) => q.state === "ready"); if (on.length < (small ? (life.held ? 3 : 4) : fine ? 5 : 7)) return;
     const q = on.sort((a, b) => abs(b.i - way.goal) - abs(a.i - way.goal)).find((q) => q !== s && !needed(q)); if (!q) return; gl.deleteTexture(q.t); q.t = null; q.state = ""; q.on.set(0); for (const a of pool) if (a.of === q) a.of = null;
   }
   let jobs = 0;

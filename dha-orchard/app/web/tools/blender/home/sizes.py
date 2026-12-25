@@ -49,7 +49,7 @@ for sg in (-.8, .8): TR.append([(-30, 29.9 + sg), (-12, 30.4 + sg), (-6.6, 28.9 
 def track(X, Y): w = .05 * field(X, Y, 5, 2.2, 77); return np.max([np.clip((.19 - dist(X + w, Y + w, t)) / .08, 0, 1) for t in TR], 0) * np.clip(.72 + .30 * field(X, Y, 4, 1.8, 78), .2, 1)
 inside = lambda X, Y, m=0.0: np.any([(X > x + m) & (X < x + w * FT - m) & (Y > .12 + m) & (Y < .12 + d * FT - m) for _, x, w, d in PLOTS], 0)
 g0 = lambda x, y: .10 + .05 * field(x, y, 14, 2.4, 31) + .018 * field(x, y, 3, 2, 32)
-street.street(); [bpy.data.objects.remove(bpy.data.objects[n]) for n in ('footpath_far_l', 'footpath_far_r') if n in bpy.data.objects]
+street.street(); [bpy.data.objects.remove(bpy.data.objects[n]) for n in ('footpath_far_l', 'footpath_far_r', 'manhole') if n in bpy.data.objects]
 b = Batch('pavers2', 'paver', .004); r = random.Random(9)
 for iy in range(14):
     y = -1.47 + iy * .105

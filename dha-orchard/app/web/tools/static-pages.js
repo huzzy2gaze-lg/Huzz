@@ -8,7 +8,7 @@
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, HOME_FAQ, answerText, answerHTML, SOURCES, DISTANCES, PLOT_SIZES, WHO, STEPS } from "../src/content.js";
-import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot } from "../src/home-view.js";
+import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot, fine } from "../src/home-view.js";
 import { stepArt } from "../src/home-art.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -143,7 +143,7 @@ const land = () => (globalThis.__LAND_V__ ? "?v=" + globalThis.__LAND_V__ : "");
 // a still of the live 3D, wide or tall as on the home page. With a block: its outline from tools/block-outlines.json
 function picture(name, alt, b) {
   const line = (set, w, h) => `<svg class="${set}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><path id="o${set}" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${OUTLINE[`${b}-${set}`]}"/></defs><use href="#o${set}" class="u"/><use href="#o${set}"/></svg>`;
-  return `<div class="pic"><div class="fit"><picture><source media="(max-aspect-ratio: 19/20)" srcset="/land/shot-${name}-p.webp${land()}"><img src="/land/shot-${name}-w.webp${land()}" alt="${esc(alt)}" width="2592" height="1080" fetchpriority="high"></picture>${b ? line("w", 2592, 1080) + line("p", 1080, 2481) : ""}</div></div>`;
+  return `<div class="pic"><div class="fit"><picture><source media="(max-aspect-ratio: 19/20)" srcset="/land/shot-${name}-p.webp${land()}">${fine("/land/shot-" + name, land())}<img src="/land/shot-${name}-w.webp${land()}" alt="${esc(alt)}" width="2592" height="1080" fetchpriority="high"></picture>${b ? line("w", 2592, 1080) + line("p", 1080, 2481) : ""}</div></div>`;
 }
 // where the block is: Park Road from the lake to the main gate, and the block with its outline. Lines and places come from tools/block-outlines.json, so they fit the picture
 function spot(b) {

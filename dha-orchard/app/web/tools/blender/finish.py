@@ -8,7 +8,7 @@ import sys, os, json, math
 import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
 HERE = os.path.dirname(os.path.abspath(__file__)); LAND, SRC, OUT = sys.argv[1:4]; M, EX = 337.3143, 1.35
 def opt(k, d=None): return sys.argv[sys.argv.index('--' + k) + 1] if '--' + k in sys.argv else d
-V = json.load(open(opt('views', HERE + '/views.json'))); ST = V['states'][opt('state', 'gold')]; state = ST.get('skyof', opt('state', 'gold'))     # skyof: this light has the sky of another state
+V = json.load(open(opt('views', HERE + '/views.json'))); V['views'].update({'round-' + k: q for k, q in V['around'].items()}); ST = V['states'][opt('state', 'gold')]; state = ST.get('skyof', opt('state', 'gold'))     # skyof: this light has the sky of another state
 
 def exr(path):                                                                    # all channels of the file as one dictionary
     return {k: np.asarray(c.pixels, np.float32) for p in OpenEXR.File(path, separate_channels=True).parts for k, c in p.channels.items() if 'Noisy' not in k}
@@ -50,9 +50,12 @@ rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0)
 if opt('ortho'): full = rgb; dist = None
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
-    v = V['views'][opt('view', 'hero-w')]; p, q = np.array(v['pos'], float), np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)
+    v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float); ROUND = v.get('round')
     b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
-    d = f + ((X * 2 - 1) * v['tx'])[..., None] * r + ((1 - 2 * Y) * v['ty'])[..., None] * u; d = (d / np.linalg.norm(d, axis=-1, keepdims=True)).astype(np.float32)
+    if ROUND: a_, e_ = ((X - .5) * 2 * np.pi).astype(np.float32), np.radians(ROUND[1] - Y * (ROUND[1] - ROUND[0])).astype(np.float32); d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1)      # a view all around (land_scene.py)
+    else:
+        q = np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)
+        d = f + ((X * 2 - 1) * v['tx'])[..., None] * r + ((1 - 2 * Y) * v['ty'])[..., None] * u; d = (d / np.linalg.norm(d, axis=-1, keepdims=True)).astype(np.float32)
     bg, hz, cs = sky(d); cam = np.array([p[0] * M, -p[2] * M, p[1] * M]); has = al[..., 0] > .02
     lost = has & ((np.abs(pos).sum(-1) < 1e-3) | (al[..., 0] < .995)); ok_ = has & ~lost; dist = np.where(ok_, np.linalg.norm(pos - cam, axis=-1), 0).astype(np.float32); pz = np.where(ok_, pos[..., 2], 0).astype(np.float32)
     for _ in range(4):                                                             # pixels on an edge have no exact place: they take the distance of the land beside them
@@ -64,7 +67,14 @@ else:
     tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
     land = rgb / np.maximum(al, 1e-3)
     sky_ = bg
-    if V.get('plain') is not None:                                                 # the land model ends about 21 km out: the plain goes on to the horizon, in the colour of its last kilometres
+    if ROUND:                                                                      # all around the land ends at a different distance in every direction (6 km in the south): from there the plain goes on at the height and in the colour of that edge
+        row = np.argmax(al[..., 0] > .98, 0); near_ = np.clip(row[None] + np.arange(2, 2 + max(6, h // 90))[:, None], 0, h - 1); at = lambda q: np.take_along_axis(q, near_.reshape(near_.shape + (1,) * (q.ndim - 2)) if q.ndim > 2 else near_, 0)
+        ring = lambda q, s: cv2.GaussianBlur(np.concatenate([q, q, q]).astype(np.float32).reshape(3 * w, -1), (0, 0), sigmaX=.01, sigmaY=s)[w:2 * w].reshape(w, -1)      # smooth along the horizon, over the left and right edge of the picture
+        ze = ring(np.percentile(at(pos[..., 2]), 25, axis=0), w / 90)[:, 0]; ce = ring(np.median(at(land), 0), w / 60); tn = np.maximum(-d[..., 1], 1e-4); t_ = np.clip((cam[2] - ze)[None] / tn, 0, 6e5); on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > ze)[None]
+        wx, wy = cam[0] + d[..., 0] * t_, cam[1] - d[..., 2] * t_; tone = (.62 + .76 * fbm(np.clip(wx, -4e5, 4e5) / 700 + 311, np.clip(wy, -4e5, 4e5) / 700 + 97, 41, 5))[..., None].astype(np.float32); hp = ze[None] / EX
+        mp = H * (g(hp) - g(h0)) / np.where(np.abs(cam[2] / EX - hp) > 1, cam[2] / EX - hp, 1); tp = np.exp(-(t_ * mp / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.)); pl = ce[None] * tone * tp + air * (1 - tp)
+        k_ = np.clip(-d[..., 1] / .004, 0, 1)[..., None]; k_ = k_ * k_ * (3 - 2 * k_); bg = np.where(on[..., None], bg + (pl - bg) * k_, bg)
+    elif V.get('plain') is not None:                                               # the land model ends about 21 km out: the plain goes on to the horizon, in the colour of its last kilometres
         zp = V['plain'] * M; edge = has & (al[..., 0] > .98) & (pos[..., 2] < 330) & (dist > 17000); dn = np.maximum(-d[..., 1], 1e-4); t_ = (cam[2] - zp) / dn; on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > zp)
         if edge.sum() > 400 and on.any():
             c0 = np.median(land[edge], 0); wx, wy = cam[0] + d[..., 0] * t_, cam[1] - d[..., 2] * t_; tone = (.45 + 1.1 * fbm(np.clip(wx, -4e5, 4e5) / 1900 + 311, np.clip(wy, -4e5, 4e5) / 1900 + 97, 41, 4))[..., None].astype(np.float32); hp = zp / EX
@@ -95,7 +105,10 @@ else:
         k = max(w, h) / 2592; h1, h2, h3 = ST.get('halo', (5, 9, 11)); full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * h1 + cv2.GaussianBlur(I, (0, 0), 5 * k) * h2 + blur(I, 26 * k) * h3) * ST.get('lampgain', 1.) * v.get('lamp', 1.)   # a small halo only: a wide one hides the lit streets
 
 ev = 2 ** (ST.get('ev', 0) + float(opt('ev', 0))); img = np.maximum(full, 0) * ev * np.float32(ST.get('wb', (1, 1, 1)))
-hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / 2592; gn, gw = ST.get('bloom', (.06, .05)); img = img + (blur(hi, ST.get('bloom_px', 10) * k) * gn + blur(hi, 60 * k) * gw)
+if not (opt('ortho') or PANO) and ROUND: pad = w // 16; img = np.concatenate([img[:, -pad:], img, img[:, :pad]], 1)     # its left and right edge meet: the glow goes over the edge
+else: pad = 0
+hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / (10900 if pad else 2592); gn, gw = ST.get('bloom', (.06, .05)); img = img + (blur(hi, ST.get('bloom_px', 10) * k) * gn + blur(hi, 60 * k) * gw)
+if pad: img = img[:, pad:-pad]
 cfg = ocio.Config.CreateFromFile('/usr/local/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio'); t = ocio.DisplayViewTransform(src='Linear Rec.709', display='sRGB', view='AgX')
 lv = ocio.LegacyViewingPipeline(); lv.setDisplayViewTransform(t); lv.setLooksOverrideEnabled(True); lv.setLooksOverride(ST.get('look', 'AgX - Medium High Contrast')); pr = lv.getProcessor(cfg).getDefaultCPUProcessor()
 o = np.ascontiguousarray(img.astype(np.float32)); pr.applyRGB(o); o = np.clip(o, 0, 1)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Packs the land for the live 3D of the home page (public/land): heights, houses as boxes, and the list of cameras.
-The pictures (shot-*.webp, base-*.webp, sky.webp) come from land_scene.py + finish.py; pictures() below only sizes them.
+The pictures (shot-*.webp, base-*.webp, light-*.webp, sky.webp) come from pictures.sh and to_web.py.
   python3 web_data.py <land dir> <public/land>            heights, houses, land.json
 Scene units as in the page: 1 = 337.3 m, +x north, -z west, y up (hills drawn 1.35 x). The same numbers as in Blender,
 so a picture made in Blender lies exactly on the live land."""
@@ -48,20 +48,7 @@ def houses():
     for name, part in (('houses.bin', q), ('houses-s.bin', q[:n1])): part = order(part); print(name, len(part), pack(name, [np.diff(part[c].astype('<i2') if part[c].dtype.kind == 'i' else part[c].astype('<u2').view('<i2'), prepend=np.int16(0)).astype('<i2') if c in 'xzy' else part[c].copy() for c in part.dtype.names]))
     return {'houses.bin': len(q), 'houses-s.bin': n1}
 
-SIZE = {'base-core': (3072, 1536), 'base-near': (2304, 1152)}                    # ground pictures: laptop, phone
-def pictures(src):                                                               # src: folder with finished pictures (png or jpg) shot-*.png, base-*.png, sky.png -> webp of the right size
-    import cv2
-    from PIL import Image
-    for f in sorted(os.listdir(src)):
-        n, e = os.path.splitext(f)
-        if e not in ('.png', '.jpg') or not (n.startswith(('shot-', 'base-')) or n == 'sky'): continue
-        a = cv2.imread(f'{src}/{f}'); q = {'s': 76, 'b': 50}[n[0]] if n != 'sky' else 78       # a phone (canvas about 680 dots wide) gets smaller views (-p) and smaller grounds (-s)
-        for m, w in {n: 900}.items() if n.endswith('-p') else {n: 2592}.items() if n.startswith('shot') else {n: SIZE[n][0], n + '-s': SIZE[n][1]}.items() if n in SIZE else {n: a.shape[1]}.items():
-            b = cv2.resize(a, (w, round(a.shape[0] * w / a.shape[1])), interpolation=cv2.INTER_AREA) if a.shape[1] > w else a
-            Image.fromarray(b[..., ::-1]).save(f'{OUT}/{m}.webp', 'WEBP', quality=q, method=6); print(m, b.shape[1], b.shape[0], os.path.getsize(f'{OUT}/{m}.webp') // 1024, 'KB')
-
 if __name__ == '__main__':
-    if len(sys.argv) > 3: pictures(sys.argv[3])
     J = {'about': 'Made by tools/blender/web_data.py', 'm': 337.3143, 'ex': 1.35, 'hq': HQ,
          'terrain': {'land.bin': grids('land.bin', (('core', 97), ('near', 209), ('mid', 257), ('far', 385))), 'land-s.bin': grids('land-s.bin', (('core', 49), ('near', 105), ('mid', 129), ('far', 213)))},
          'houses': houses(), 'views': {k: {a: o[a] for a in ('pos', 'look', 'tx', 'ty', 'haze') if a in o} for k, o in V['views'].items()}, 'ortho': V['ortho'], 'sky': V['sky'], 'plain': V['plain'], 'route': V['route'], 'gate': V['gate']}

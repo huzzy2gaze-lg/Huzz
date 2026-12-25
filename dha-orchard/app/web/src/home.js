@@ -287,7 +287,7 @@ function startLand() {
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, side: H.m.side, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: G.world, set: landSet, fine: /-x\.webp/.test(H.stills.querySelector('[data-still="hero"] img')?.currentSrc || ""), path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, side: H.m.side, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }

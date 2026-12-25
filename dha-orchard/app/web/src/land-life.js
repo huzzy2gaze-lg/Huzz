@@ -24,7 +24,7 @@ export function lightAt(t) {
   return { low, sun, dark, lamps, cloud, shade: dark, line: t > 45 ? -9 : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (1 - back), night: t > 26.9 && t < 59.2, glow: smooth(17, 22, t) * (1 - smooth(24.4, 27.6, t)) + 0.5 * smooth(57.5, 60.5, t) * (1 - smooth(61.5, 65, t)) };
 }
 
-export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too. The menu and the headline change colour at the same moment
+export function makeLife({ gl, url, set, file, wake, calm, limited, onSky }) { // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too. The menu and the headline change colour at the same moment
   const on = tween(0), pale = tween(0), pics = {}; const speed = tween(1); let t = 0, wind = 0, spent = 0, want = false, says = "", cloud = null, prog = null, dead = false, tired = false;
   let hold = null, from = 0, to = 0, k = 1;                                         // the visitor chose "day" or "night": the light goes there and stays
   const have = (...k) => k.every((n) => pics[n] && pics[n].t), tries = {};
@@ -36,7 +36,7 @@ export function makeLife({ gl, url, set, wake, calm, limited, onSky }) { // onSk
   async function load(k) {
     pics[k] = { state: "loading" }; const lim = limited();
     try {
-      const b = await picture(url(`light-${k}-${set}.webp`), { signal: lim.signal, limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: () => calm(1500) }); await calm(900); if (dead || !pics[k]) return b.close();
+      const b = await picture(url(`${file(`light-${k}-${set}`)}.webp`), { signal: lim.signal, limit: gl.getParameter(gl.MAX_TEXTURE_SIZE), wait: () => calm(1500) }); await calm(900); if (dead || !pics[k]) return b.close();
       Object.assign(pics[k], texture(gl, b, { mip: true, wrap: gl.MIRRORED_REPEAT, soft: 4 }), { state: "ready" }); b.close(); wake();
     } catch { tries[k] = (tries[k] || 0) + 1; pics[k] = { state: "missing" }; if (tries[k] < 5) setTimeout(() => { if (!dead && pics[k] && pics[k].state === "missing") { delete pics[k]; wake(); } }, 2000 * 2 ** tries[k]); } finally { lim.done(); }
   }

@@ -304,7 +304,7 @@
 .ec .vl{fill:#fff;font-weight:600;font-size:18px}
 .ec .nm{fill:#fff;font-weight:600;font-size:16px}.ec-w .nm{fill:#DCE6E4;font-weight:400;font-size:17px}.ec .nv{fill:#fff;font-weight:600}.ec .nm .sm{fill:#B9CBC8;font-weight:400;font-size:15px}
 .ec .gap line{stroke:var(--gold-hi);stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round}
-.ec .gap text{font-size:17px;fill:#fff}.ec .gb{font:400 58px var(--disp);fill:var(--gold-hi);letter-spacing:-.02em}.ec-p .gb{font-size:46px}
+.ec .gap text{font-size:17px;fill:#fff}.ec .gb{font:400 58px var(--disp);fill:var(--gold-hi);letter-spacing:-.02em}.ec-p .gb{font-size:46px}.ec-p .gap text{stroke:#0E4954}.ec .nm.in{stroke:#0C3F48} /* these words lie on the fill: their edge has its colour, so no grid line runs through them */
 .ec .ln-e{fill:none;stroke:#22A6BF;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}
 .ec .dot{stroke:var(--abyss);stroke-width:2.5;transition:r .16s ease}.ec .dot.e{fill:#22A6BF}.ec .dot.o{fill:#C08F2C}
 .ec .hit{fill:transparent;cursor:default}
@@ -313,9 +313,9 @@
 .ctip b{display:block;font-size:18px}
 /* it draws once, when it comes into view (only when scripts run and motion is allowed) */
 .wait .ln-e{stroke-dashoffset:1}
-.wait .vl,.wait .nm,.wait .gap,.wait .dot{opacity:0}
+.wait .vl,.wait .nm,.wait .gap,.wait .dot,.wait .ar{opacity:0}
 .drawn .ln-e{transition:stroke-dashoffset 1.1s var(--move)}
-.drawn .vl,.drawn .nm,.drawn .gap,.drawn .dot{transition:opacity .4s ease .5s}
+.drawn .vl,.drawn .nm,.drawn .gap,.drawn .dot{transition:opacity .4s ease .5s}.drawn .ar{transition:opacity .9s ease .55s}
 /* the plot sizes */
 /* the three plot sizes: a picture from above, the words lie on it */
 .szpic{position:relative;border-radius:8px;overflow:hidden;background:#7d7a4c;color:#fff}.szpic img{display:block;width:100%;height:auto}
@@ -671,8 +671,9 @@
   .faq2 summary{font-size:19px}
   /* night */
   .nightgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"say" "form" "ways";padding-top:36vh;padding-top:36svh;padding-bottom:36px;row-gap:22px;min-height:0}
-  .nightsay{padding-bottom:4px}
-  .hm .formcard{margin:0 -8px;padding:22px 18px 24px}
+  .nightsay{padding-bottom:4px;position:relative;z-index:0}
+  .nightsay::before{content:"";position:absolute;z-index:-1;inset:-120px calc(-1*var(--m)) -260px;pointer-events:none;background:linear-gradient(180deg,rgba(6,37,42,0),rgba(6,37,42,.14) 40px,rgba(6,37,42,.46) 88px,rgba(6,37,42,.7) 132px,rgba(6,37,42,.8) 190px,rgba(6,37,42,.8) calc(100% - 240px),rgba(6,37,42,.34) calc(100% - 100px),rgba(6,37,42,0))} /* the lit streets lie behind these words: the shade goes with them and ends behind the form */
+  .hm .formcard{position:relative;z-index:1;margin:0 -8px;padding:22px 18px 24px}
   .ways{width:100%;grid-template-columns:1fr;gap:10px}.ways a{min-height:44px}.ways dt{color:#D3DEDB}
   .ftfine{grid-template-columns:1fr}
   .ft{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}

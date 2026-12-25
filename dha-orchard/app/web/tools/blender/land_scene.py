@@ -5,6 +5,7 @@ Reads the files of land_data.py. Blender units are metres: X = north, Y = west (
   python3 land_scene.py build  <land dir>                          -> <land dir>/land.blend (one time, about 2 minutes)
   python3 land_scene.py render <land dir> <out.exr> --view hero-w --state gold --w 960 --spp 24 [--ortho core]
   ... render ... --near      adds the small things close to the camera (near.py): used for gate-w and gate-p
+  the views round-A, round-B, round-C (part "around" of views.json) are pictures all around: the middle looks north, west is on the left. "round": how far down and up (degrees); "sharp": the ground is painted sharp this far around the camera (scene units)
   python3 land_scene.py plan   <land dir> <out dir> --pieces list.json --state plan --spp 8    -> the ground for the plot search, piece by piece (plan_land.py makes the list)
 The picture has a transparent sky; finish.py adds air, sky, lamps and the tone curve. Views stand in views.json."""
 import sys, os, json, math, time
@@ -263,7 +264,7 @@ if MODE == 'build':
 
 # ------------------------------------------------------------------------------------------------ render
 OUT = sys.argv[3]; SKY = MODE == 'sky'; bpy.ops.wm.read_factory_settings(use_empty=True) if SKY else bpy.ops.wm.open_mainfile(filepath=LAND + '/land.blend'); sc = bpy.context.scene; say('open')
-V = json.load(open(opt('views', HERE + '/views.json'))); W = int(opt('w', 4096 if SKY else 960)); vl = sc.view_layers[0]; h = math.radians
+V = json.load(open(opt('views', HERE + '/views.json'))); V['views'].update({'round-' + k: q for k, q in V['around'].items()}); W = int(opt('w', 4096 if SKY else 960)); vl = sc.view_layers[0]; h = math.radians
 c = bpy.data.cameras.new('cam'); co = obj('cam', c); sc.camera = co
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.samples = int(opt('spp', 24)); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .015; cy.use_denoising = not SKY; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; cy.denoising_prefilter = 'ACCURATE'
 cy.max_bounces = 4; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmission_bounces = 2; cy.transparent_max_bounces = 4; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 4
@@ -289,10 +290,26 @@ def world(st):
         isun = n.math('GREATER_THAN', n('ShaderNodeVectorMath', 1, operation='DOT_PRODUCT', i_0=n('ShaderNodeNewGeometry', 4), i_1=sd), math.cos(h(3)))   # only the rays to the sun: the light of the sky stays
         wm = st.get('warm', (1., 1., 1.)); col = n.mix(isun, (1, 1, 1, 1), n('ShaderNodeCombineColor', i_0=n.math('MULTIPLY', t, wm[0]), i_1=n.math('MULTIPLY', t, wm[1]), i_2=n.math('MULTIPLY', t, wm[2]))); n('ShaderNodeOutputMaterial', None, i_0=n('ShaderNodeBsdfTransparent', i_0=col))
         ob = obj('clouds', mesh('clouds', [(sx - R, sy - R, HC), (sx + R, sy - R, HC), (sx + R, sy + R, HC), (sx - R, sy + R, HC)], [0, 4], [0, 1, 2, 3], m)); ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = ob.visible_volume_scatter = False
+SCH = None
+def sharp(n_, r_, mp, out):                                                      # the ground of the scheme (r_: from, to north; from, to east), painted new by plan_paint.py, mp metres a dot. Without r_: takes the old one away
+    global SCH; import cv2; from plan_paint import Scheme; old = bpy.data.objects.get('sharp')
+    if old: me = old.data; m = me.materials[0]; bpy.data.objects.remove(old); bpy.data.meshes.remove(me); bpy.data.materials.remove(m); [bpy.data.images.remove(i) for i in list(bpy.data.images) if i.name.startswith('sharp')]
+    if not r_: return
+    xa, xb, za, zb = r_; f = f"{out}/sharp-{n_}.png"; age = os.path.getmtime
+    if os.path.exists(f) and age(f) > max(map(age, (LAND + '/scheme.npz', HERE + '/plan_paint.py', opt('views', HERE + '/views.json')))): low = cv2.imread(f, -1)[..., 3].min() / 255      # another part of the same large picture has painted it
+    else: SCH = SCH or Scheme(LAND); a, al = SCH.paint(xa, xb, za, zb, int((xb - xa) * M / mp)); low = al.min(); cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
+    m, n = mat('sharp'); im_ = img(f); im_.name = 'sharp'; im_.alpha_mode = 'CHANNEL_PACKED'; t = n('ShaderNodeTexImage', None, image=im_, i_0=n('ShaderNodeUVMap'), interpolation='Cubic', extension='EXTEND'); pos = n('ShaderNodeNewGeometry')
+    g = [n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=s, i_Detail=2.) for s in (4.2, .55, .09)]; h_ = n.math('ADD', n.math('MULTIPLY', g[0], .16), n.math('ADD', n.math('MULTIPLY', g[1], .30), n.math('MULTIPLY', g[2], 1.2)))
+    dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=.55, i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if low > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
+    z = -.006 * M + .05; me = mesh('sharp', [(xa * M, -zb * M, z), (xb * M, -zb * M, z), (xb * M, -za * M, z), (xa * M, -za * M, z)], [0, 4], [0, 1, 2, 3], m); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.float32([0, 0, 1, 0, 1, 1, 0, 1])); obj('sharp', me); return f
 def shoot(name, out):
     if SKY: c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); rx, ry = W, W // 2      # the middle of the picture looks north (+X), west is on the left
     elif name in V['ortho']:                                                        # the ground from straight above, with light and shadows, for the live scene
         xa, xb, za, zb = V['ortho'][name]; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = (xb - xa) * M; co.location = ((xa + xb) / 2 * M, -(za + zb) / 2 * M, 12000); co.rotation_euler = (0, 0, 0); c.clip_start, c.clip_end = 10, 20000; rx, ry = W, round(W * (zb - za) / (xb - xa))
+    elif 'round' in V['views'].get(name, {}):                                       # all around from one point in the air (the page shows it on the inside of a ball: src/around.js)
+        v = V['views'][name]; p, (lo, hi), g = v['pos'], v['round'], v.get('sharp', 0); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; c.latitude_min, c.latitude_max, c.longitude_min, c.longitude_max = h(lo), h(hi), -math.pi, math.pi
+        co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .2, os.path.dirname(out) or '.')
+        q = bpy.data.collections['posts'].objects[0]; q.data = boxes('post-thin', [(-.011, .011, -.011, .011, 0, .985), (-.005, .005, -.16, .16, .972, .982), (-.018, .018, .10, .17, .966, .982), (-.018, .018, -.17, -.10, .966, .982)], q.data.materials[0])      # from near a lamp post is thin and has two arms (the thick ones are for a view from far away)
     else:
         v = V['views'][name]; p, q = np.array(v['pos'], float), np.array(v['look'], float); C_ = lambda a: Vector((a[0] * M, -a[2] * M, a[1] * M)); co.location = C_(p); co.rotation_euler = (C_(q) - C_(p)).to_track_quat('-Z', 'Y').to_euler()
         c.type = 'PERSP'; c.sensor_fit = 'VERTICAL'; c.angle = 2 * math.atan(v['ty']); c.clip_start, c.clip_end = 1, 90000; tall = v['ty'] > v['tx']; rx, ry = (round(W * .46), round(W * .46 * v['ty'] / v['tx'])) if tall and '--px' not in sys.argv else (W, round(W * v['ty'] / v['tx']))
@@ -300,17 +317,11 @@ def shoot(name, out):
     if b: x0, x1, y0, y1 = map(float, b.split(',')); sc.render.use_border = True; sc.render.use_crop_to_border = True; sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = x0, x1, y0, y1
     sc.render.filepath = out; t = time.time(); bpy.ops.render.render(write_still=True); say('done', out, rx, ry, cy.samples, 'spp', round(time.time() - t), 's')
 def plan():                                                                       # pieces of the land from straight above. sharp: the ground of the scheme is painted new, 0.2 m a dot (plan_paint.py)
-    import cv2; from plan_paint import Scheme; sch = None; world(V['states'][opt('state', 'plan')]); c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.clip_start, c.clip_end = 10, 20000; co.rotation_euler = (0, 0, 0); os.makedirs(OUT, exist_ok=True)
+    world(V['states'][opt('state', 'plan')]); c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.clip_start, c.clip_end = 10, 20000; co.rotation_euler = (0, 0, 0); os.makedirs(OUT, exist_ok=True)
     for q in json.load(open(opt('pieces'))):
-        out = f"{OUT}/{q['n']}.exr"; xa, xb, za, zb = q['r']; old = bpy.data.objects.get('sharp')
+        out = f"{OUT}/{q['n']}.exr"; xa, xb, za, zb = q['r']
         if os.path.exists(out): continue
-        if old: me = old.data; m = me.materials[0]; bpy.data.objects.remove(old); bpy.data.meshes.remove(me); bpy.data.materials.remove(m); [bpy.data.images.remove(i) for i in list(bpy.data.images) if i.name.startswith('sharp')]
-        if q.get('sharp'):
-            sch = sch or Scheme(LAND); a, al = sch.paint(xa, xb, za, zb, int((xb - xa) * M / q.get('mp', .2))); f = f"{OUT}/sharp-{q['n']}.png"; cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
-            m, n = mat('sharp'); im_ = img(f); im_.name = 'sharp'; im_.alpha_mode = 'CHANNEL_PACKED'; t = n('ShaderNodeTexImage', None, image=im_, i_0=n('ShaderNodeUVMap'), interpolation='Cubic', extension='EXTEND'); pos = n('ShaderNodeNewGeometry')
-            g = [n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=s, i_Detail=2.) for s in (4.2, .55, .09)]; h_ = n.math('ADD', n.math('MULTIPLY', g[0], .16), n.math('ADD', n.math('MULTIPLY', g[1], .30), n.math('MULTIPLY', g[2], 1.2)))
-            dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=.55, i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if al.min() > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
-            z = -.006 * M + .05; me = mesh('sharp', [(xa * M, -zb * M, z), (xb * M, -zb * M, z), (xb * M, -za * M, z), (xa * M, -za * M, z)], [0, 4], [0, 1, 2, 3], m); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.float32([0, 0, 1, 0, 1, 1, 0, 1])); obj('sharp', me)
+        f = sharp(q['n'], q['r'] if q.get('sharp') else None, q.get('mp', .2), OUT)
         c.ortho_scale = (xb - xa) * M; co.location = ((xa + xb) / 2 * M, -(za + zb) / 2 * M, 12000); sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = q['w'], q['h'], 100
         sc.render.filepath = out + '.part.exr'; t_ = time.time(); bpy.ops.render.render(write_still=True); os.replace(out + '.part.exr', out); q.get('sharp') and os.remove(f); say('piece', q['n'], q['w'], q['h'], round(time.time() - t_), 's')
 if MODE == 'plan': vl.use_pass_position = False; plan(); sys.exit()
