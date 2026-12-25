@@ -25,9 +25,9 @@ export async function makeLand(o) {
   const P = Object.fromEntries(["ground", "house", "sky", "sign", "line", "ribbon", "groundDepth", "houseDepth", "diff"].map((k) => [k, program(gl, SH[(k === "diff" ? "sky" : k) + "VS"], (o.debug ? (s) => s.replace("precision", "#define SHOW\nprecision") : (s) => s)(SH[k.endsWith("Depth") ? "depthFS" : k + "FS"]))]));       // debug (tests only): shows which source each dot uses
 
   // ---- the state
-  const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null };
+  const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null, side: o.side || null };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
-  const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, low: 0, done: null };
+  const fly = { f: 0, a: null, vb: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, low: 0, side: 0, done: null };
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
@@ -107,28 +107,28 @@ export async function makeLand(o) {
       tMask: plan ? plan.mask : blank, uPlan: plan ? plan.rect : [0, 0, 1, 1], uFocus: [sum, 0.42], uF0: F.slice(0, 3), uF1: F.slice(3, 6), uF2: F.slice(6, 9), uMist: c.mist || [0, 0, 0, 0], ...(c.life || NOLIFE),
     };
     P.house.use(u); drawHouses(); P.ground.use(u); drawGround();
-    const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, ...f.map((v, i) => v + up[i] * c.ty * (c.low || 0))], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
+    const { r, u: up, f } = c.eye, d = [r[0] * c.tx, r[1] * c.tx, r[2] * c.tx, up[0] * c.ty, up[1] * c.ty, up[2] * c.ty, ...f.map((v, i) => v + up[i] * c.ty * (c.low || 0) - r[i] * c.tx * (c.side || 0))], e = (J.sky || [-3, 62]).map((q) => (q * Math.PI) / 180);
     gl.disable(gl.CULL_FACE); gl.bindVertexArray(empty); P.sky.use({ ...u, uDir: d, tSky: tex(pics.sky), uSky: [e[0], e[1] - e[0], shows("sky")] }); gl.drawArrays(gl.TRIANGLES, 0, 3); count(3);
   }
   const empty = gl.createVertexArray(), foci = Array.from({ length: 9 }, () => tween(0)), rims = Array.from({ length: 9 }, () => ({ draw: tween(0), on: tween(0), col: hex("#E58AA0") })); trash.push(() => gl.deleteVertexArray(empty));
 
   function view(go, goal) { // the camera at this place of the page, and go (0 to 1) of the way to the goal on the plan
-    const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, go), own = fly.a ? fly.low : (low * 2) / S.h + (c.low || 0);
+    const p = clamp(way.x, 0, last), i = min(floor(p), last), t = p - i, a = poses[i], b = poses[min(i + 1, last)]; let c = between(a, b, t); const still = 1 - smooth(0, 0.3, go), own = fly.a ? fly.low : (low * 2) / S.h + (c.low || 0), aside = fly.a ? fly.side : c.side || 0;
     if (!reduced && (px.x || py.x) && still > 0) { const e = eye(c), k = c.dist * 0.012 * still, l = min(1, 1 / (hypot(px.x, py.x) || 1)); const x = px.x * k * l, y = -py.x * k * l * 0.7; c = shift(c, e.r[0] * x + e.u[0] * y, e.r[1] * x + e.u[1] * y, e.r[2] * x + e.u[2] * y); }
     let flat = 0, off = 0; const u = WHEN(go);                                     // u: the part of the time (EASE makes go from it)
     if (go > 0 || fly.a) { c = rise(fly.a || c, above(goal, S.w, S.h), go, u); flat = lerp(fly.flat, 1, smooth(0.42, 0.8, go)); off = lerp(fly.off, 1, smooth(0.05, 0.36, u)); } // off: the picture of this place was made for one direction, so it fades out while the camera turns
-    return through(c, { p, i, t, flat, off, low: own * (1 - smooth(0, 0.5, u)) });
+    const keep = 1 - smooth(0, 0.5, u); return through(c, { p, i, t, flat, off, low: own * keep, side: aside * keep });
   }
   const look = () => (now = view(fly.f, fly.vb));                                  // the camera of this moment
-  function through(c, q) { // the camera with everything that the drawing needs. q.low: the picture stands lower on the screen (in half heights); the camera itself does not turn
+  function through(c, q) { // the camera with everything that the drawing needs. q.low, q.side: the picture stands lower, or more to the right, on the screen (in half heights and half widths); the camera itself does not turn
     let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - q.flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
     const up = max(0.05, e.pos[1] - groundAt(e.pos[0], e.pos[2]) * (1 - q.flat)), near = clamp(up * 0.3, 0.02, 1), far = FAR, tx = (c.ty * S.w) / S.h, vp = matrix(e, tx, c.ty, near, far);
-    if (q.low) for (let k = 0; k < 16; k += 4) vp[k + 1] -= q.low * vp[k + 3];
+    if (q.low || q.side) for (let k = 0; k < 16; k += 4) { vp[k] += (q.side || 0) * vp[k + 3]; vp[k + 1] -= (q.low || 0) * vp[k + 3]; }
     return { ...q, c, eye: e, tx, ty: c.ty, near, far, vp };
   }
   const held = () => { // the picture in the upper window while the next one is already open below it: the camera at rest
     if (!strip || fly.f > 0 || fly.a || fly.t < 1) return null; if (strip.n) return strip.n;
-    const p = clamp(strip.p, 0, last), i = min(floor(p), last); const c = between(poses[i], poses[min(i + 1, last)], p - i); return (strip.n = through(c, { p, i, t: p - i, flat: 0, off: 0, low: c.low || 0 }));
+    const p = clamp(strip.p, 0, last), i = min(floor(p), last); const c = between(poses[i], poses[min(i + 1, last)], p - i); return (strip.n = through(c, { p, i, t: p - i, flat: 0, off: 0, low: c.low || 0, side: c.side || 0 }));
   };
   function draw() {
     calls = tris = 0; const n = look(), up = held();
@@ -214,7 +214,7 @@ export async function makeLand(o) {
   // ---- points of the stage and points of the land
   const at = () => now || look(), over = (y) => (strip && y < strip.y ? held() : null) || at();
   function ray(x, y) { // the point of the ground under a point of the stage, or null for the sky
-    const n = over(y), a = ((x / S.w) * 2 - 1) * n.tx, b = (1 - (y / S.h) * 2 + n.low) * n.ty, { pos: e, f, r, u } = n.eye, d = [0, 1, 2].map((i) => f[i] + r[i] * a + u[i] * b), k = 1 - n.flat, above_ = (t) => e[1] + d[1] * t - groundAt(e[0] + d[0] * t, e[2] + d[2] * t) * k;
+    const n = over(y), a = ((x / S.w) * 2 - 1 - (n.side || 0)) * n.tx, b = (1 - (y / S.h) * 2 + n.low) * n.ty, { pos: e, f, r, u } = n.eye, d = [0, 1, 2].map((i) => f[i] + r[i] * a + u[i] * b), k = 1 - n.flat, above_ = (t) => e[1] + d[1] * t - groundAt(e[0] + d[0] * t, e[2] + d[2] * t) * k;
     if (n.flat >= 1) { const t = -e[1] / d[1]; return t > 0 ? [e[0] + d[0] * t, 0, e[2] + d[2] * t] : null; }
     let t = 0.02, s = 0.02; while (t < 130 && above_(t) > 0) { s = max(0.012, t * 0.012); t += s; } if (t >= 130) return null;
     let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (above_(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
@@ -243,14 +243,14 @@ export async function makeLand(o) {
     areas(v, ms = 700) { v = clamp(+v || 0); if (v !== areas.goal) { areas.to(v, reduced ? 0 : ms); wake(); } },                          // a thin line around every block
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
-    // drop: how far the picture of each place stands lower on the screen (css px). Upright tablets show the land in a window above the words
-    resize(w, h, d, drop) { if (!(w > 0 && h > 0)) return; const f = best(d), list = String(drop || ""); if (list !== String(S.drop || "")) { S.drop = drop; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
+    // drop, side: how far the picture of each place stands lower, or more to the right, on the screen (css px). Upright tablets show the land in a window above the words, tablets on their side beside the words
+    resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
     project([x, y, z]) { const n = (strip && strip.names && held()) || at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
     ground: groundAt,
     planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
     camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
-    flyTo(vb, ms = 1200) { if (fly.f > 0) { fly.a = now.c; fly.flat = now.flat; fly.off = now.off; fly.low = now.low; } else { fly.a = null; fly.flat = fly.off = 0; } return travel(0, 1, vb, ms); },
+    flyTo(vb, ms = 1200) { if (fly.f > 0) { fly.a = now.c; fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.flat = fly.off = 0; } return travel(0, 1, vb, ms); },
     flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.flat = fly.off = 0; way.set(way.goal); return travel(from, 0, vb, ms * max(0.4, from)); }, // also from the middle of the way
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb
@@ -278,7 +278,7 @@ export async function makeLand(o) {
       for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
     },
   };
-  function setPoses() { if (strip) strip.n = null; poses = stills.map((s, i) => ({ ...pose(s.v, S.w, S.h), low: ((S.drop ? S.drop[i] || 0 : 0) * 2) / S.h })); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
+  function setPoses() { if (strip) strip.n = null; poses = stills.map((s, i) => ({ ...pose(s.v, S.w, S.h), low: ((S.drop ? S.drop[i] || 0 : 0) * 2) / S.h, side: ((S.side ? S.side[i] || 0 : 0) * 2) / S.w })); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
 
   // ---- the start: the still of the first pose, the heights and the houses. The rest comes after the first frame
   try {

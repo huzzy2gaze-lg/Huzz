@@ -67,7 +67,7 @@ export const CHAPTERS = [["Main gate", 0], ["Earthwork", 5.55], ["New road", 13.
 function film() {
   return `<section class="film" id="site" data-tone="light"><div class="filmpin">
       <div class="filmbox"><video class="filmv" muted loop playsinline preload="none" aria-label="Film from the site in November 2026: the main gate, excavators and earthwork inside the scheme, and a new road"></video></div>
-      <div class="filmsay"><div><h2>On the site, November 2026.</h2><p>Our team filmed the main gate, the earthwork and the new roads. The work is still in progress. The sign on the gate says &ldquo;Margalla Orchards&rdquo;. It is the same&nbsp;scheme.</p></div>
+      <div class="filmsay"><div><h2>On the site, November 2026.</h2><p>Our team filmed the main gate, the earthwork and the new roads. The work is still in progress.<span class="nolow"> The sign on the gate says &ldquo;Margalla Orchards&rdquo;. It is the same&nbsp;scheme.</span></p></div>
         <div class="filmbar"><button type="button" class="round" data-film="toggle" aria-label="Pause the film">${ICON.play}</button>
           <ol>${CHAPTERS.map(([t], i) => `<li><button type="button" data-film="${i}"><i></i>${t}</button></li>`).join("")}</ol></div></div>
     </div></section>`;

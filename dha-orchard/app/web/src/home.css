@@ -89,7 +89,7 @@
 .stage .still,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stills,.stills2{position:absolute;inset:0}.stage .still{opacity:0;transition:opacity .6s ease}
 .stage .still.on{opacity:1}
-.stage .still img{width:100%;height:100%;object-fit:cover;object-position:50% calc(50% + var(--drop,0px));display:block} /* --drop: on phones and upright tablets the subject stands in the middle of the free part of the screen (home.js) */
+.stage .still img{width:100%;height:100%;object-fit:cover;object-position:calc(50% + var(--side,0px)) calc(50% + var(--drop,0px));display:block} /* --drop: on phones and upright tablets the subject stands in the middle of the free part of the screen. --side: on tablets on their side the block stands beside the words, whole (home.js) */
 .stage canvas{opacity:0;transition:opacity .35s ease;touch-action:pan-y}
 .stage.live canvas{opacity:1}
 .stage.live .stills{visibility:hidden;transition:visibility 0s .4s}
@@ -581,9 +581,10 @@
 /* ---------------------------------------------------------------- less wide screens */
 @media (max-width:1180px){.hdtel{display:none!important}}
 @media (max-width:1180px) and (min-width:761px){.lt{padding:8px 11px 7px;gap:3px;font-size:15px}.lt b{font-size:25px}}
-@media (max-width:1020px){.enc{display:flex;flex-direction:column}.encside,.lane{display:contents}.lane::before{display:none}.bothsay{position:static;max-width:640px}.bothpic{order:1}.p-enc .say2{order:2}.enc .chart{order:3;position:relative;top:auto}}
-@media (max-width:1020px) and (min-width:761px){.bothsay{padding:76px 0 28px}.bothpic{padding-bottom:60px}.enc .chart{margin-top:40px}.bothpic picture::after{background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.4) 5%,rgba(6,37,42,0) 14%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 7%,rgba(6,37,42,0) 20%)}.two,.two.flip{grid-template-columns:1fr;gap:40px}.two.flip .say2{order:0}.stick{position:static}.col,.pcol{width:min(480px,54vw)}.stage .shade::after{background:linear-gradient(90deg,rgba(6,37,42,0.95) 36%,rgba(6,37,42,0.923) 40.8%,rgba(6,37,42,0.851) 45.6%,rgba(6,37,42,0.745) 50.4%,rgba(6,37,42,0.616) 55.2%,rgba(6,37,42,0.475) 60%,rgba(6,37,42,0.334) 64.8%,rgba(6,37,42,0.205) 69.6%,rgba(6,37,42,0.099) 74.4%,rgba(6,37,42,0.027) 79.2%,rgba(6,37,42,0) 84%)}}
-@media (max-width:900px) and (min-width:761px){.hdnav a:nth-child(2){display:none}.nightgrid{grid-template-columns:1fr;grid-template-areas:"say" "form" "ways"}}
+@media (max-width:1020px){.enc{display:flex;flex-direction:column}.encside,.lane{display:contents}.lane::before{display:none}.bothsay{position:static;max-width:640px}.bothpic{order:1}.p-enc .say2{order:2}.enc .chart{order:3;position:relative;top:auto;align-self:stretch}}
+@media (max-width:1020px) and (min-width:761px){.bothsay{padding:76px 0 28px}.bothpic{padding-bottom:60px}.enc .chart{margin-top:40px}.bothpic picture::after{background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.4) 5%,rgba(6,37,42,0) 14%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 7%,rgba(6,37,42,0) 20%)}.two,.two.flip{grid-template-columns:1fr;gap:40px}.two.flip .say2{order:0}.stick{position:static}.col,.pcol{width:min(480px,54vw)}.stage .shade::after,.stage .shade b{background:linear-gradient(90deg,rgba(6,37,42,0.95) 36%,rgba(6,37,42,0.923) 40.8%,rgba(6,37,42,0.851) 45.6%,rgba(6,37,42,0.745) 50.4%,rgba(6,37,42,0.616) 55.2%,rgba(6,37,42,0.475) 60%,rgba(6,37,42,0.334) 64.8%,rgba(6,37,42,0.205) 69.6%,rgba(6,37,42,0.099) 74.4%,rgba(6,37,42,0.027) 79.2%,rgba(6,37,42,0) 84%)}}
+@media (max-width:900px) and (min-width:761px){.hdnav a:nth-child(2){display:none}.nightgrid{grid-template-columns:1fr;grid-template-areas:"say" "form" "ways"}.nightways{justify-items:stretch}.ways{grid-template-columns:repeat(3,auto);justify-content:space-between}.ways > :last-child{grid-column:auto}}
+@media (min-width:761px) and (max-width:1020px) and (max-aspect-ratio:19/20){.filmsay{grid-template-columns:minmax(0,1fr);gap:26px}.filmbar ol,.hm .filmbar li{flex:1}.hm .filmbar li button{width:100%}} /* an upright tablet: the film words over the whole width, its parts below them */
 
 /* ---------------------------------------------------------------- phones: their own layout, the picture above and the text below */
 @media (max-width:760px){
@@ -715,12 +716,16 @@
 /* low laptop screens */
 @media (min-width:761px) and (max-height:760px){.hm{--hdr:68px}.outl td{height:38px}.pan .say{font-size:16px}.pcol{padding-top:calc(var(--hdr) - 4px)}.pcol h2{font-size:30px}.col{gap:16px}.dist th,.dist td{padding:9px 0 8px;font-size:18px}}
 @media (min-width:761px) and (max-height:640px){.pan .say{display:none}}
-@media (min-width:761px) and (max-height:480px){ /* a phone on its side */
-  .hm{--hdr:52px}.pin{background:rgba(6,37,42,.78)}
-  .pcol{width:min(720px,100vw - 2*var(--m));padding:calc(var(--hdr) + 2px) 0 6px;gap:6px}.pcol h2{display:none}
-  .hm .tabs3 button{min-height:40px}.pan{grid-template-columns:auto minmax(0,1fr);gap:6px 28px;align-items:center}.pan .row{grid-column:1/-1}
-  .fig b{font-size:52px}.fig small{max-width:9em}.outl th{width:190px;padding:2px 0}.outl th small{display:inline}.outl td{height:30px}.hm .pan .btn{min-height:42px}.pcol .note{line-height:1.35}}
-@media (min-width:761px) and (max-height:480px){.hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega .ln{display:inline}.heroend{gap:10px}.hm .heroend .lead{font-size:16px;line-height:1.4}.hm .heroend .btn{min-height:44px}.hm .truth{font-size:14px;max-width:none}.heroend{width:auto;right:var(--m)}.hm .heroend .lead{max-width:none}.heroend .ask{margin-top:0}}
+@media (min-width:761px) and (max-height:480px){ /* a phone on its side: the words stand in the left half, the land is free in the right half */
+  .hm{--hdr:52px}.nolow{display:none}
+  .hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega .ln{display:inline}
+  .heroend{gap:10px;width:min(360px,43vw)}.hm .lead .hidep,.hm .lead .full,.truth .hidep{display:none}.hm .lead :is(.onlyp,.short){display:inline}.hm .heroend .lead{font-size:16px;line-height:1.4}.heroend .ask{margin-top:.1em}.hm .heroend .row{gap:8px;flex-wrap:nowrap}.hm .heroend .btn{min-height:44px;padding:0 17px;font-size:16px}.hm .heroend .sun{flex:none;width:46px;padding:0;justify-content:center}.heroend .sun span{display:none}.hm .truth{font-size:14px;max-width:none}
+  .stage .shade::before{background:linear-gradient(90deg,rgba(6,37,42,0.930) 27.0%,rgba(6,37,42,0.904) 30.5%,rgba(6,37,42,0.833) 34.0%,rgba(6,37,42,0.729) 37.5%,rgba(6,37,42,0.603) 41.0%,rgba(6,37,42,0.465) 44.5%,rgba(6,37,42,0.327) 48.0%,rgba(6,37,42,0.201) 51.5%,rgba(6,37,42,0.097) 55.0%,rgba(6,37,42,0.026) 58.5%,rgba(6,37,42,0.000) 62.0%);-webkit-mask-image:linear-gradient(180deg,transparent 36%,rgba(0,0,0,.5) 45%,#000 56%);mask-image:linear-gradient(180deg,transparent 36%,rgba(0,0,0,.5) 45%,#000 56%)}
+  .col{width:min(420px,43vw)}.pcol{width:min(420px,46vw)}.stage .shade b{background:linear-gradient(90deg,rgba(6,37,42,0.950) 38.0%,rgba(6,37,42,0.923) 40.6%,rgba(6,37,42,0.851) 43.2%,rgba(6,37,42,0.745) 45.8%,rgba(6,37,42,0.616) 48.4%,rgba(6,37,42,0.475) 51.0%,rgba(6,37,42,0.334) 53.6%,rgba(6,37,42,0.205) 56.2%,rgba(6,37,42,0.099) 58.8%,rgba(6,37,42,0.027) 61.4%,rgba(6,37,42,0.000) 64.0%)}
+  .pcol{padding:calc(var(--hdr) + 2px) 0 6px;gap:6px}.pcol h2{display:none}.hm .tabs3 button{min-height:38px}
+  .pan{gap:clamp(3px,1.5vh,8px)}.fig{gap:12px;align-items:center}.fig b{font-size:clamp(44px,14vh,60px)}.fig small{max-width:none}
+  .outl th{width:174px;padding:0;font-size:16px;white-space:nowrap}.outl th small{display:inline}.outl td{height:clamp(25px,7.6vh,31px)}.outl i{top:5px;bottom:5px}
+  .hm .pan .row{gap:8px;flex-wrap:nowrap}.hm .pan .btn{min-height:42px;padding:0 clamp(9px,1.5vw,18px);font-size:15.5px;white-space:nowrap}.pcol .note{font-size:14px;line-height:1.3}}
 @container (max-width:520px){.szpic p{font-size:15px;padding-bottom:3px}.szpic p b{font-size:17px}} /* a small picture */
 @media (max-width:760px) and (max-height:530px){.pcol h2,.pan .say{display:none}.pcol{gap:6px}.fig b{font-size:44px}.pan .outl,.pan .row{margin-top:6px}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
 @supports (height:100lvh){.hm{--ry:calc(50lvh - .145*max(100lvh,41.67vw))}}
@@ -748,10 +753,11 @@
   .nightgrid{padding-top:34vh;padding-top:34svh}
 }
 @media (min-width:761px) and (max-aspect-ratio:4/5){.hm .mega{font-size:min(6.5vw,(var(--ry) - var(--hdr))/1.9)}} /* the high hill at the right side of the tall picture begins behind the last letter */
-@media (min-width:761px) and (max-width:1180px) and (min-aspect-ratio:19/20){.stage .shade::before{background:radial-gradient(64% 88% at 3% 100%,rgba(6,37,42,0.930) 20.0%,rgba(6,37,42,0.904) 28.0%,rgba(6,37,42,0.833) 36.0%,rgba(6,37,42,0.729) 44.0%,rgba(6,37,42,0.603) 52.0%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.327) 68.0%,rgba(6,37,42,0.201) 76.0%,rgba(6,37,42,0.097) 84.0%,rgba(6,37,42,0.026) 92.0%,rgba(6,37,42,0.000) 100.0%)}}
-@media (min-width:761px) and (max-height:480px) and (min-aspect-ratio:19/20){.stage .shade::before{background:linear-gradient(180deg,rgba(6,37,42,0) 36%,rgba(6,37,42,.2) 44%,rgba(6,37,42,.56) 54%,rgba(6,37,42,.78) 66%,rgba(6,37,42,.92) 100%)}} /* a phone on its side: the words go over all the width */
+@media (min-width:761px) and (max-width:1180px) and (min-height:481px) and (min-aspect-ratio:19/20){.stage .shade::before{background:radial-gradient(64% 88% at 3% 100%,rgba(6,37,42,0.930) 20.0%,rgba(6,37,42,0.904) 28.0%,rgba(6,37,42,0.833) 36.0%,rgba(6,37,42,0.729) 44.0%,rgba(6,37,42,0.603) 52.0%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.327) 68.0%,rgba(6,37,42,0.201) 76.0%,rgba(6,37,42,0.097) 84.0%,rgba(6,37,42,0.026) 92.0%,rgba(6,37,42,0.000) 100.0%)}}
 @media (max-width:760px) and (max-height:480px) and (min-aspect-ratio:19/20){ /* a small phone on its side */
-  .hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega :is(.ln,.l2 .ln){display:inline}.mega .br{display:none}.heroend{gap:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}.hm .heroend .lead,.hm .truth{max-width:none}.heroend .ask{margin-top:0}.heroend::before{--e:60px}}
+  .hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega :is(.ln,.l2 .ln){display:inline}.mega .br{display:none}.heroend{gap:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}.heroend{right:auto;width:min(340px,54vw)}.hm .heroend .lead,.hm .truth{max-width:none}.heroend .ask{margin-top:0}.hm .heroend .lead{font-size:16px;line-height:1.4}.hm .lead .full{display:none}.hm .lead .short{display:inline}.hm .heroend .btn{min-height:44px;padding:0 17px;font-size:16px}.hm .truth{font-size:14px}
+  .heroend::before{display:none}.stage .shade::before{background:linear-gradient(90deg,rgba(6,37,42,0.930) 34.0%,rgba(6,37,42,0.904) 37.8%,rgba(6,37,42,0.833) 41.6%,rgba(6,37,42,0.729) 45.4%,rgba(6,37,42,0.603) 49.2%,rgba(6,37,42,0.465) 53.0%,rgba(6,37,42,0.327) 56.8%,rgba(6,37,42,0.201) 60.6%,rgba(6,37,42,0.097) 64.4%,rgba(6,37,42,0.026) 68.2%,rgba(6,37,42,0.000) 72.0%);-webkit-mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%);mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%)}
+  .pan{grid-template-columns:auto minmax(0,11.6em) minmax(0,1fr)}.pan .outl{grid-area:1/3/3/4;margin:0}}
 @supports not (height:100lvh){.hm .mega{bottom:calc(100vh - var(--ry) - .05em)}} /* browsers before 2022 */
 
 /* ---------------------------------------------------------------- less motion: the pictures change by a soft fade, nothing flies */

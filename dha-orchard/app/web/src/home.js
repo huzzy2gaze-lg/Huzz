@@ -128,9 +128,12 @@ function measure() {
   const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
   H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
   // a phone and an upright tablet cut the tall pictures at the top and at the bottom: each picture stands so much lower or higher that its subject is in the middle of the window. A phone needs it most: its window is low; the menu is not there while the visitor scrolls down. 64 and 44: room for the names over the plan and over the hills
-  const ih = (sw * 2068) / 900, room = Math.max(0, (ih - sh) / 2), wins = [0, 0, at(H.cols[0])[0] - w0, gap, H.m.win, H.m.win, H.m.win];
+  const ih = tall ? (sw * 2068) / 900 : sh, room = Math.max(0, (ih - sh) / 2), wins = [0, 0, at(H.cols[0])[0] - w0, gap, H.m.win, H.m.win, H.m.win];
   const hero = /([\d.]+)px/.exec(getComputedStyle(H.ridge.lastElementChild).objectPosition); // the first picture: src/home.css moves it (--d0), so that it stands right before this script runs
-  H.m.drop = stack ? wins.map((w, i) => (!i ? (hero ? +hero[1] : 0) : w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? 64 : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null; drops();
+  H.m.drop = stack ? wins.map((w, i) => (!i ? (hero ? +hero[1] : 0) : w ? Math.round(clamp(((phone ? 0 : H.m.hdr) + (i === PLAN ? 64 : phone && i === 2 ? 44 : 0) + w) / 2 - sh / 2 - (MID[i] - 0.5) * ih, -room, room)) : 0)) : null;
+  // beside the words: a window that is not so wide cuts the wide pictures at the left and at the right (a tablet, a phone on its side). There each picture stands so much more to one side that its subject is whole between the words and the edge of the window
+  const iw = Math.max(sh * 2.4, sw), aside = (s) => { if (!s) return 0; const a = sw / 2 + s[0] * iw, b = sw / 2 + s[1] * iw, to = sw - 18; return Math.round(clamp(b > to || b - a > to - H.m.colR ? to - b : Math.max(0, H.m.colR - a), (sw - iw) / 2, (iw - sw) / 2)); }, moves = stack ? [] : PATH.map((k, i) => aside(i === 2 ? [-0.012, 0.2] : i >= FIRST && i < FIRST + PRICED.length ? [-0.0345, 0.3095] : null));
+  H.m.side = moves.some(Boolean) ? moves : null; drops(); // the two numbers: the ends of the subject (Park Road from the gate, the rose line around the block), from the middle of the picture, in widths of the picture
   const say = H.filmsec.querySelector(".filmsay").offsetHeight, wsay = H.wipe.querySelector(".wipesay").offsetHeight;
   if (!phone) H.m.texts.push([f0 + fh - say * 0.7, f0 + fh]); H.m.texts.push([m0 - wsay * 0.62, m0]);
   for (const e of [...H.night.querySelectorAll(".nightsay,.formcard,.nightways"), H.root.querySelector(".ft")]) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
@@ -140,11 +143,11 @@ function measure() {
     const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
     const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
+  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
 }
 const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
 function edge(act = H.s.act) { const x = Math.round(left(act) * (1 - clamp((H.shade.sy || 0) / H.m.sh - 0.3, 0, 0.35) / 0.35)); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
-function drops() { const d = H.m.drop; for (const e of H.stage.querySelectorAll(".still")) { const v = d ? d[PATH.indexOf(e.dataset.still)] || 0 : 0; e.style.setProperty("--drop", v + "px"); } } // the still pictures
+function drops() { for (const e of H.stage.querySelectorAll(".still")) { const i = PATH.indexOf(e.dataset.still); for (const [n, l] of [["--drop", H.m.drop], ["--side", H.m.side]]) e.style.setProperty(n, ((l && l[i]) || 0) + "px"); } } // the still pictures
 function along(y) {
   const k = H.m.knots; if (y <= k[0][0]) return 2;
   for (let i = 1; i < k.length; i++) if (y < k[i][0]) { const [a, pa] = k[i - 1], [b, pb] = k[i]; return lerp(pa, pb, ease((y - a) / (b - a))); }
@@ -250,7 +253,7 @@ function road() { // Park Road from the main gate
 function rims() { // the borders of the blocks: a thin line around each of them beside "Every plot has a number", the rose line around the block of the price card
   const s = H.s, m = H.m, i = shown(), one = s.act === "prices" && s.block && i === FIRST + PRICED.indexOf(s.block) ? s.block : "";
   const e = sheet("rims", !H.live && borders && views && (one || (s.act === "numbers" && i === PLAN)), '<defs><linearGradient id="rimrest" x1="0" x2="0" y1="0" y2="1"><stop offset=".2" stop-color="#06252A" stop-opacity="0"/><stop offset=".5" stop-color="#06252A" stop-opacity=".34"/></linearGradient></defs><path class="rest"/><path class="glow" pathLength="1"/><path class="rim" pathLength="1"/>'); if (!e) return;
-  const k = [one, i, m.set, m.sw, m.sh, m.drop && m.drop[i]].join(); if (e.dataset.k === k) return void e.classList.add("on");
+  const k = [one, i, m.set, m.sw, m.sh, m.drop && m.drop[i], m.side && m.side[i]].join(); if (e.dataset.k === k) return void e.classList.add("on");
   const d = (one ? borders[one].map(calmRim) : net.map(points)).map((l) => path(l.map(([x, y]) => { const [a, c] = plan2(x, y); return place([a, -0.006, c], i); })) + (one ? "Z" : "")).join(""), [rest, glow, rim] = e.querySelectorAll("path");
   e.dataset.k = k; e.classList.toggle("one", !!one); rest.setAttribute("d", one ? `M0,0H${m.sw}V${m.sh}H0Z${d}` : ""); glow.setAttribute("d", one ? d : ""); rim.setAttribute("d", d);
   e.style.transition = "none"; e.classList.remove("on"); void e.getBoundingClientRect(); e.style.transition = ""; e.classList.add("on");
@@ -260,7 +263,7 @@ function place(p, i) {
   const v = views && views[PATH[i] + "-" + H.m.set]; if (!v) return null;
   const { sw, sh } = H.m, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = (a) => { const l = Math.hypot(...a); return a.map((t) => t / l); };
   const f = un(sub(v.look, v.pos)), r = un(cr(f, [0, 1, 0])), u = cr(r, f), d = sub([p[0], p[1] || 0, p[2]], v.pos), z = dot(d, f), k = Math.max(sw / (2 * v.tx), sh / (2 * v.ty));
-  return { x: sw / 2 + (dot(d, r) / z) * k, y: sh / 2 - (dot(d, u) / z) * k + ((H.m.drop && H.m.drop[i]) || 0), behind: z <= 0 };
+  return { x: sw / 2 + (dot(d, r) / z) * k + ((H.m.side && H.m.side[i]) || 0), y: sh / 2 - (dot(d, u) / z) * k + ((H.m.drop && H.m.drop[i]) || 0), behind: z <= 0 };
 }
 const shown = () => (H.strip && H.strip.names ? Math.round(H.strip.p) : H.pic || 0); // without the live land: the picture that has the names
 const spot = (p) => { if (H.live && L) return L.project(p); const q = place(p, shown()); if (q && !(H.strip && H.strip.names)) q.y += H.low || 0; return q; };
@@ -284,7 +287,7 @@ function startLand() {
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: G.world, set: landSet, path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, side: H.m.side, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
@@ -375,13 +378,13 @@ function names(s) {
   for (const b of letters) { if (G.geo && G.geo.blocks[b]) { const [x, z] = middles(s.block ? FIRST + PRICED.indexOf(b) : PLAN)[b]; want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);
   for (const [k, t] of H.tags) if (!want.has(k)) { t.want = false; t.el.classList.remove("on"); }
-  for (const [k, w] of want) {
+  let n = 0; for (const [k, w] of want) {
     let t = H.tags.get(k);
     if (!t) { const el = document.createElement("div"); H.tagbox.append(el); t = { el }; H.tags.set(k, t); }
     t.el.className = "tag " + (w.cls || "") + (t.el.classList.contains("on") ? " on" : "");
     if (t.html !== w.html) { t.html = w.html; t.el.innerHTML = `<span>${w.html}</span>`; }
     const r = t.el.firstElementChild; t.w = r.offsetWidth; t.h = r.offsetHeight; t.stem0 = parseFloat(getComputedStyle(t.el).getPropertyValue("--stem")) || 44;
-    t.p = w.p; t.a = w.a || 0; t.want = true;
+    t.p = w.p; t.a = w.a || 0; t.rank = n++; t.want = true;
   }
   moved();
 }
@@ -397,20 +400,22 @@ function moved() { // after every drawn frame of the land
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
   list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
-  const lid = roof - 12; let rows = list, out;
+  // beside "On Park Road" no line goes through another name: a name without a place chooses first at the next try. Then one stays away: this one, or the least important one (the first three in the list always stay)
+  const lid = roof - 12, neat = H.s.act === "where", went = new Set(), through = (x, a, b, d) => neat && x > d.x0 - 4 && x < d.x1 + 4 && a < d.y1 && b > d.y0; let rows = list, out;
   do { // no room for one of them: the farthest one stays away, and the others find their places again
     const done = []; out = null;
     for (const t of rows) {
       const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - roof - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
       for (const d of [own, own - w * 0.36, own + w * 0.36]) {
         x0 = clamp(q.x + d, Math.max(8, side), W - w - 8);
-        for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
+        for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => (x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) || through(q.x, y1, q.y, d) || through(d.x, d.y1, d.y, { x0, x1: x0 + w, y0: y1 - h, y1 })) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
         if (free) break;
       }
       if (!free) out = t;
-      t.x0 = x0; t.up = stem; done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem });
+      t.x0 = x0; t.up = stem; done.push({ x0, x1: x0 + w, y0: q.y - stem - h, y1: q.y - stem, x: q.x, y: q.y });
     }
-    if (out) { out.el.classList.remove("on"); rows = rows.filter((t) => t !== out); }
+    if (out && neat && !went.has(out)) { went.add(out); rows = [out, ...rows.filter((t) => t !== out)]; }
+    else if (out) { const g = neat && out.rank < 3 ? rows.reduce((a, b) => (b.rank > a.rank ? b : a)) : out; g.el.classList.remove("on"); rows = list.filter((t) => rows.includes(t) && t !== g); went.clear(); }
   } while (out);
   for (const t of rows) {
     const { q, x0, up } = t, st = t.el.style; st.transform = `translate3d(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px,0)`;

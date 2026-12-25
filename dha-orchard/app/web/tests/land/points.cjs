@@ -1,9 +1,9 @@
-// Check 4: project, ground, planAt and blockAt agree (random points of the ground, at the poses, in the middle of a flight and from above)
+// Check 4: project, ground, planAt and blockAt agree (random points of the ground, at the poses, in the middle of a flight and from above). The third window is a tablet on its side: there some pictures stand more to the left or to the right (side, see src/home.js)
 const L = require("./lib.cjs");
 (async () => {
   let bad = 0;
-  for (const [set, w, h] of [["w", 1440, 900], ["p", 390, 760]]) {
-    const t = await L.open(w, h, `set=${set}&p=3`);
+  for (const [set, w, h, side] of [["w", 1440, 900], ["p", 390, 760], ["w", 1024, 768, [0, 0, -60, 0, -76, 46, -76, 0]]]) {
+    const t = await L.open(w, h, `set=${set}&p=3`); if (side) await t.p.evaluate((s) => land.resize(innerWidth, innerHeight, undefined, null, s), side);
     for (const p of [0, 1, 2, 3, 4, 4.5, 5, 6, "above"]) {
       const r = await t.p.evaluate(async ([p, w, h]) => {
         const W = G.world, M = 10 / W[2], s = W[2] > 4000 ? 4367 / 2096.1 : 1;
@@ -19,7 +19,7 @@ const L = require("./lib.cjs");
         for (let i = 0; i < 40; i++) if (land.planAt(rnd() * w, 2) === null) sky++;
         return { n, hidden, worst, wrong, named, sky, slow };
       }, [p, w, h]);
-      const ok = r.n > 60 && r.worst < 1 && r.wrong === 0 && r.hidden < r.n * 0.25; if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", `${set} p ${p}: ${r.n} points, there and back ${r.worst.toFixed(3)} px, wrong block ${r.wrong} (in a block: ${r.named}), hidden behind land ${r.hidden}, top row is no land ${r.sky} of 40, slowest ${r.slow.toFixed(1)} ms`);
+      const ok = r.n > 60 && r.worst < 1 && r.wrong === 0 && r.hidden < r.n * 0.25; if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", `${set}${side ? " side" : ""} p ${p}: ${r.n} points, there and back ${r.worst.toFixed(3)} px, wrong block ${r.wrong} (in a block: ${r.named}), hidden behind land ${r.hidden}, top row is no land ${r.sky} of 40, slowest ${r.slow.toFixed(1)} ms`);
     }
     if (t.errors.length) bad++; await t.b.close();
   }

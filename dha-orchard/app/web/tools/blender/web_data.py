@@ -55,7 +55,7 @@ def pictures(src):                                                              
     for f in sorted(os.listdir(src)):
         n, e = os.path.splitext(f)
         if e not in ('.png', '.jpg') or not (n.startswith(('shot-', 'base-')) or n == 'sky'): continue
-        a = cv2.imread(f'{src}/{f}'); q = {'s': 76, 'b': 64}[n[0]] if n != 'sky' else 78       # a phone (canvas about 680 dots wide) gets smaller views (-p) and smaller grounds (-s)
+        a = cv2.imread(f'{src}/{f}'); q = {'s': 76, 'b': 50}[n[0]] if n != 'sky' else 78       # a phone (canvas about 680 dots wide) gets smaller views (-p) and smaller grounds (-s)
         for m, w in {n: 900}.items() if n.endswith('-p') else {n: 2592}.items() if n.startswith('shot') else {n: SIZE[n][0], n + '-s': SIZE[n][1]}.items() if n in SIZE else {n: a.shape[1]}.items():
             b = cv2.resize(a, (w, round(a.shape[0] * w / a.shape[1])), interpolation=cv2.INTER_AREA) if a.shape[1] > w else a
             Image.fromarray(b[..., ::-1]).save(f'{OUT}/{m}.webp', 'WEBP', quality=q, method=6); print(m, b.shape[1], b.shape[0], os.path.getsize(f'{OUT}/{m}.webp') // 1024, 'KB')
