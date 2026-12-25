@@ -108,7 +108,7 @@ function measure() {
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = vw <= 760, sv = H.pin.clientHeight || vh;
   // phones: a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
   const lv = H.stage.clientHeight, tall = vw / lv < 0.95; H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700); document.documentElement.classList.toggle("tiny", phone && tall && sv <= 600);
-  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c1 = at(H.cols[0]), c2 = stack ? at(H.cols[1])[0] - gap : c1[0] + c1[1], hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
+  const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c2 = stack ? at(H.cols[1])[0] - gap : w0 + H.cols[0].offsetHeight, hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
   const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
   H.m = {
     vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, bar: H.bar.offsetHeight || (H.m && H.m.bar) || (phone ? 67 : 0), h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
@@ -117,14 +117,13 @@ function measure() {
     // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
     // wide: the words of the finder fade in when the camera is there, and fade out before it leaves for Block A)
     wins: stack ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
-    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.7 * sv, 2.03], [c2 - 0.06 * sv, 3], [c2 + hold - 0.3 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
+    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.7 * sv, 2.03], [c2 - 0.06 * sv, 3], [c2 + hold - 0.38 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
     rest: { A: p0 + (stack ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
     colR: stack ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
   };
   const kids = (e, from) => { const r = [...e.children].map((k) => k.getBoundingClientRect()).filter((b) => b.height); if (r.length) H.m.texts.push([from + Math.min(...r.map((b) => b.top)), from + Math.max(...r.map((b) => b.bottom))]); };
-  for (const c of stack ? H.cols : [H.cols[0]]) kids(c, y);
-  if (!stack) H.m.texts[0][1] = Math.min(H.m.texts[0][1], c2 - 0.4 * sv); // wide: these words are gone before they all reach the header
+  if (stack) for (const c of H.cols) kids(c, y); // wide: the words of the first two places stand still, they never reach the header
   const box = (e) => e.getBoundingClientRect(), nt = box(H.cols[1]).top; H.m.free = stack ? null : [box(H.cols[1].querySelector(".numhead")).bottom - nt, box(H.cols[1].querySelector(".numbar")).top - nt]; // the land between the title and the finder
   const pin = H.prices.querySelector(".pin").getBoundingClientRect().top, card = H.prices.querySelector(".pcol"); kids(card, p0 + PL - pin);
   H.m.win = stack ? card.getBoundingClientRect().top - pin : sh; H.m.mid = {}; // win: the lower edge of the land beside or above the price card
@@ -176,7 +175,7 @@ function tick() {
     if (k !== H.cut) { H.cut = k; H.h1.style.webkitMaskImage = H.h1.style.maskImage = k ? `linear-gradient(transparent ${cut}px,#000 ${cut + soft}px)` : ""; }
   }
   if (!m.stack) { // wide screens: the words of the two places on the land go before the camera flies on
-    fadeTo(H.cols[0], 1 - clamp((y - m.c2 + 0.62 * sv) / (0.18 * sv))); fadeTo(H.cols[1], Math.min(clamp((y - m.c2 + 0.4 * sv) / (0.28 * sv)), 1 - clamp((y - m.c2 - m.hold + 0.36 * sv) / (0.22 * sv))));
+    fadeTo(H.cols[0], 1 - clamp((y - m.c2 + 0.6 * sv) / (0.2 * sv))); fadeTo(H.cols[1], Math.min(clamp((y - m.c2 + 0.38 * sv) / (0.28 * sv)), 1 - clamp((y - m.c2 - m.hold + 0.5 * sv) / (0.2 * sv))));
   } else for (const c of H.cols) fadeTo(c, 1);
   shadeTo(s.zone !== 1 || m.stack ? 0 : y < m.c2 ? H.cols[0].fade : 1, m.stack || y < m.c2 ? 0 : Math.round(clamp(m.p0 - y, 0, 1.4 * m.sh)));
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
@@ -563,7 +562,7 @@ function stories() {
 }
 
 // ---------------------------------------------------------------- clicks
-const SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book"];
+const SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "checks", "questions", "book"];
 function click(e) {
   const t = e.target, map = t.closest("[data-mapopen]"), air = t.closest("[data-around]"), film = t.closest("[data-film]"), tab = t.closest("[data-tab3]"), a = t.closest('a[href^="#"]');
   if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null); }
@@ -576,7 +575,7 @@ function click(e) {
     if (a.classList.contains("rose") && H.s.block && H.m.phone && api.pick) api.pick(H.s.block); // the bar on a phone: the call is about the block on the screen
     const was = api.leaveMap(); // a link in the numbered plan ("Book a call about this plot") closes the plan; its step in the history is used again
     if (location.hash !== a.hash) history[was ? "replaceState" : "pushState"](null, "", a.hash === "#home" ? location.pathname + location.search : a.hash);
-    return goTo(a.hash.slice(1), true);
+    return goTo(a.dataset.open || a.hash.slice(1), true); // straight to the answer, not to the first question
   }
   // a tap or a click on a block of the land opens its numbered plan
   if (!L || !H.live || H.s.covered || !onLand(e) || !(H.s.zone === 1 || H.s.act === "hero")) return;
@@ -644,7 +643,7 @@ function targetOf(id) {
   if (id === "where") return m.stack ? top(H.cols[0]) - m.sv * (m.phone ? 0.5 : 0.64) : m.w0;
   if (id === "numbers") return m.stack ? top(H.cols[1]) - m.sv * 0.6 : m.c2 + 0.12 * m.sv; // stack: the whole scheme stands above the words
   if (id === "book") return top(H.root.querySelector(m.phone ? "#bookcard" : ".a-night")) - (m.phone ? m.hdr + 10 : 0); // a phone lands on the form itself
-  const e = H.root.querySelector("#" + id), h = e && !m.phone && e.querySelector("h2"); return e ? Math.max(0, h ? Math.min(top(e) - 24, top(h) - m.hdr - 28) : top(e)) : 0; // the heading stands free under the menu
+  const e = H.root.querySelector("#" + id), h = e && !m.phone && e.querySelector("h2"); if (e && (id === "checks" || e.tagName === "DETAILS")) return top(e) - m.hdr - (m.phone ? 12 : 26); return e ? Math.max(0, h ? Math.min(top(e) - 24, top(h) - m.hdr - 28) : top(e)) : 0; // the heading stands free under the menu
 }
 // near: glide. Far: a short dip to dark and the page is there (nobody wants to watch ten screens fly past)
 export function goTo(id, byClick) {
@@ -672,7 +671,7 @@ const onStage = (v, win) => [v[0], v[1], (v[2] * H.m.sw) / win[0], (v[3] * H.m.s
 export const canFly = () => !!(H && L && H.live && !H.s.covered && !reduce());
 export const landPoint = (pt) => (canFly() ? L.planAt(pt.x, pt.y) : null);  // the place of the plan under a tap on the land
 export const landSheet = (f, view, win, via) => L.sheet(f, view && onStage(view, win), via && onStage(via, win));   // where the plan lies on the screen: now, or later in a flight to this view (via: over the whole block)
-export async function flyIn(view, win, onFrame, ms, block, via) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms, via && onStage(via, win)); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
+export async function flyIn(view, win, onFrame, ms, block, via) { H.hdr.classList.remove("away"); setHover(null); L.focus(block || null, null, 420); L.lines(0, 300); L.areas(0, 300); L.route(0, 200); flight = onFrame; await L.flyTo(onStage(view, win), ms, via && onStage(via, win)); if (flight === onFrame) flight = null; }  // the way back can start before the way in is over: then the signal belongs to it
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
 // the page comes back from the plan. On a phone the words can hide most of the land (the keyboard moved the page): then the page
 // goes so far down that the land is open above the words and the search still stands on the screen

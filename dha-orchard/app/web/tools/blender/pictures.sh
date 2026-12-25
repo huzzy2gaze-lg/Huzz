@@ -29,9 +29,9 @@ shot gate-p  gold   2348 18 --near
 shot A-p     gold   2348 14
 shot B-p     gold   2348 14
 shot C-p     gold   2348 14
-# the living light of the first picture: five lights from one camera. The night gets the shape of the land from the soft daylight ("dim")
+# the living light of the first picture: six lights from one camera. "early" is the first sun, from the east. The night gets the shape of the land from the soft daylight ("dim")
 for v in $FRAMES; do want hero-$v "${NAMES[@]}" || continue; [ $v = w ] && z="${WIDE:-2592}" || z="960"; x=$([ $v = p ] && echo --px)
-  for s in lit dim low dusk; do render hero-$v-$s hero-$v $s $z $(few 14) $x; finish hero-$v-$s hero-$v $s out/light/$v-$s.png & done
+  for s in lit dim low dusk early; do render hero-$v-$s hero-$v $s $z $(few 14) $x; finish hero-$v-$s hero-$v $s out/light/$v-$s.png & done
   render hero-$v-late hero-$v late $z $(few 20) $x; wait; finish hero-$v-late hero-$v late out/light/$v-late.png --moon exr/hero-$v-dim.exr
 done
 for v in $FRAMES; do want night-$v "${NAMES[@]}" || continue; z=$([ $v = w ] && echo ${WIDE:-2592} || echo 2348)

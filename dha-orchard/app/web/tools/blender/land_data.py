@@ -111,10 +111,20 @@ def noise(h, w, mpx, parts):                                                    
     for m_, a_ in parts:
         n = rng.normal(0, 1, (max(3, int(h * mpx / m_)) + 2, max(3, int(w * mpx / m_)) + 2)).astype(np.float32); o += cv2.resize(n, (w, h), interpolation=cv2.INTER_CUBIC) * a_
     return o
+CELL = 74.                                                                       # fields around the villages (illustration): parcels of about 70 m with a low green edge, each a little different. The places hang on the land, not on the tile
+def parcels(k, xa, za, st, w, h):                                              # -> tone of the parcel (-1..1), its edge (0..1), scrub (0..1: only for the tiles far away, near the camera real bushes stand there)
+    mp = st * M; q = max(1, int(round(1.4 / mp))); w_, h_, s_ = w // q, h // q, st * q; r = np.random.default_rng(71); nx, nz = int(110 * M / CELL), int(140 * M / CELL); ju, jv, tn = r.uniform(.08, .92, (nz, nx)), r.uniform(.08, .92, (nz, nx)), np.clip(r.normal(0, .52, nz * nx), -1, 1).astype(np.float32)
+    pad = int(2.2 * CELL / (s_ * M)); gi, gj = np.meshgrid(np.arange(nx), np.arange(nz)); px_, pz = ((gi + ju) * CELL / M - 26 - xa) / s_ + pad, ((gj + jv) * CELL / M - 66 - za) / s_ + pad; ok = (px_ >= 0) & (px_ < w_ + 2 * pad - 1) & (pz >= 0) & (pz < h_ + 2 * pad - 1)
+    m_ = np.ones((h_ + 2 * pad, w_ + 2 * pad), np.uint8); iy, ix = pz[ok].astype(int), px_[ok].astype(int); m_[iy, ix] = 0; _, lab = cv2.distanceTransformWithLabels(m_, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); of = np.zeros(lab.max() + 1, np.float32); of[lab[iy, ix]] = tn[(gj * nx + gi)[ok]]; lot = of[lab][pad:pad + h_, pad:pad + w_]; del lab, m_
+    e_ = (cv2.dilate(lot, np.ones((3, 3))) != cv2.erode(lot, np.ones((3, 3)))).astype(np.float32); rim = cv2.GaussianBlur(e_, (0, 0), max(.6, 1.6 / (s_ * M))); lot = cv2.GaussianBlur(lot, (0, 0), max(.5, 1.2 / (s_ * M)))
+    X_, Z_ = np.meshgrid(xa + (np.arange(0, w_, 16) + 8) * s_, za + (np.arange(0, h_, 16) + 8) * s_); flat = cv2.resize(np.clip(1.25 - (ground(X_, Z_, .8) + .006) / .28, 0, 1).astype(np.float32), (w_, h_), interpolation=cv2.INTER_LINEAR); lot, rim = lot * flat, np.clip(rim * 1.1, 0, 1) * flat       # not on the hills
+    big = lambda a: a if q == 1 else cv2.resize(a, (w, h), interpolation=cv2.INTER_LINEAR); rs = np.random.default_rng(72); f_ = lambda m0: cv2.resize(rs.normal(0, 1, (max(3, int(h_ * s_ * M / m0)) + 2, max(3, int(w_ * s_ * M / m0)) + 2)).astype(np.float32), (w_, h_), interpolation=cv2.INTER_CUBIC)
+    if k in ('core', 'near'): return big(lot), big(rim), np.zeros((h, w), np.float32)
+    p_ = np.clip(.05 + .16 * f_(60) + .15 * f_(210) + .10 * f_(700), .01, .55) * flat; return big(lot), big(rim), big((rs.random(p_.shape) < p_ * (1. if k == 'mid' else .8)).astype(np.float32) * (.72 if k == 'mid' else .42))
 LUTN = 4096; _l = np.linspace(0, 1, LUTN); LUT = np.round(np.where(_l <= .0031308, _l * 12.92, 1.055 * _l ** (1 / 2.4) - .055) * 255).astype(np.uint8)       # linear -> sRGB
 def enc8(l): return LUT[(np.clip(l, 0, 1) * (LUTN - 1)).astype(np.uint16)]
 def G8(*l): return tuple(int(enc8(np.float32(v))) for v in l)                    # a reflectance as an 8 bit colour
-ASPH, ASPH2, DIRT, KERB = G8(.050, .051, .054), G8(.088, .085, .082), G8(.27, .215, .155), G8(.42, .405, .37)
+ASPH, ASPH2, DIRT, KERB = G8(.050, .051, .054), G8(.078, .077, .076), G8(.225, .190, .140), G8(.42, .405, .37)
 SH = 3                                                                          # cv2 draws with 1/8 dot precision
 def ip(l, xa, za, st): return np.round((l - (xa, za)) / st * (1 << SH)).astype(np.int32)
 if want('paint'):
@@ -125,9 +135,11 @@ if want('paint'):
         c = sat(xa, xb, za, zb, w)
         if k == 'far': c = np.clip(c + .55 * (c - cv2.GaussianBlur(c, (0, 0), 2.2)), .008, 1)                              # a little sharper
         # the photo tells what grows there; the colours are those of real soil, dry grass and leaves
-        l = c.mean(2); t = np.clip(((c[..., 1] - c[..., 0]) / (c[..., 1] + c[..., 0] + 1e-4) + .115) / .20, 0, 1); t += noise(h, w, mpx, ((14, .05), (50, .06), (160, .05))); t = np.clip(t, 0, 1)[..., None]
-        so, dg, gn = np.float32((.272, .204, .138)), np.float32((.186, .176, .090)), np.float32((.068, .108, .034)); n_ = np.where(t < .5, so + (dg - so) * t * 2, dg + (gn - dg) * (t * 2 - 1))
-        n_ *= np.clip(l / (n_.mean(2) + 1e-4), .45, 1.75)[..., None] ** (.62 if k != 'far' else .85); c = n_ * .66 + (l[..., None] + (c - l[..., None]) * 1.05) * .34; del n_, t, l
+        l = c.mean(2); t = np.clip(((c[..., 1] - c[..., 0]) / (c[..., 1] + c[..., 0] + 1e-4) + .115) / .20, 0, 1); t += .16 + noise(h, w, mpx, ((14, .05), (50, .06), (160, .05), (900, .07)))
+        lot, rim, scrub = parcels(k, xa, za, st, w, h); t = np.clip(t + lot * .36, 0, 1)[..., None]
+        so, dg, gn = np.float32((.172, .140, .092)), np.float32((.130, .128, .058)), np.float32((.054, .098, .027)); n_ = np.where(t < .5, so + (dg - so) * t * 2, dg + (gn - dg) * (t * 2 - 1))
+        n_ *= np.clip(l * .74 / (n_.mean(2) + 1e-4), .45, 1.6)[..., None] ** (.62 if k != 'far' else .85); c = n_ * .85 + (l[..., None] + (c - l[..., None]) * .90) * np.float32((.92, 1., .96)) * .15; c *= (1 + lot * .06)[..., None]; del n_, t, l, lot
+        c += (np.float32((.078, .098, .038)) - c) * (rim * .55)[..., None]; c += (np.float32((.040, .060, .021)) - c) * scrub[..., None]; del rim, scrub
         c *= (1.06 + noise(h, w, mpx, ((2.4, .07), (7, .08), (24, .07), (90, .05))))[..., None]; img = enc8(c); del c
         wet = np.zeros((h, w), np.uint8); RIV = []
         for g in GREEN:
@@ -146,7 +158,7 @@ if want('paint'):
             img = img.astype(np.uint8); wet = np.maximum(wet, (a_(7.6, 1.4)[..., 0] * 255).astype(np.uint8)); del m_, d_
         for e in (3.4, 0):                                                                                                   # dusty shoulder, then asphalt
             for wd, g in ROADS:
-                if X(g) and (mpx < 4 or wd > 6): cv2.polylines(img, [P(g)], False, G8(.235, .195, .15) if e else ASPH if wd > 9 else ASPH2 if wd > 3.6 else DIRT, th(wd + e * (wd > 5)), cv2.LINE_AA, SH)
+                if X(g) and (mpx < 4 or wd > 6): cv2.polylines(img, [P(g)], False, G8(.205, .182, .142) if e else ASPH if wd > 9 else ASPH2 if wd > 3.6 else DIRT, th(wd + e * (wd > 5)), cv2.LINE_AA, SH)
         if mpx < 3:
             for wd, g in ROADS:
                 if wd >= 17 and X(g): cv2.polylines(img, [P(g)], False, G8(.10, .135, .06), th(2.8), cv2.LINE_AA, SH)              # the green strip in the middle of the big roads
@@ -320,18 +332,36 @@ if want('town'):
         fa, fb = free_[1] - free_[0], free_[3] - free_[2]
         if full > .74 and min(fa, fb) > 4.6 and fa * fb > 34 and bd[i] < 6 and rt.random() < .30: ce = u * (free_[0] + free_[1]) / 2 + g * (free_[2] + free_[3]) / 2; r_ = min(fa, fb) / 2; SUN.append((*(ce / M + (xa, za)), rt.uniform(.62, .92) * r_, int(min(3, 1 + r_ // 2.4)), H_, n))   # ---- solar panels, they look to the south
         if n % 20000 == 0: say('  house', n)
+    rg = np.random.default_rng(41); gr = lambda m0, a=rg: cv2.resize(a.normal(0, 1, (int(h * mp / m0) + 3, int(w * mp / m0) + 3)).astype(np.float32), (w // 4, h // 4), interpolation=cv2.INTER_CUBIC); far0 = np.hypot(*np.meshgrid(np.linspace(xa, xb, w // 4) + 1, np.linspace(za, zb, h // 4) + 1)); thin = np.clip(1.5 - far0 / 15, .25, 1).astype(np.float32)
+    leafy = np.clip(.5 + .30 * gr(260) + .22 * gr(80), .04, 1); at = lambda a, x, z: a[np.clip(((z - za) / st / 4).astype(int), 0, a.shape[0] - 1), np.clip(((x - xa) / st / 4).astype(int), 0, a.shape[1] - 1)]; cell = lambda x, z: occ[np.clip(((z - za) / st).astype(int), 0, h - 1), np.clip(((x - xa) / st).astype(int), 0, w - 1)]
+    def ring(x, z, r, ok): return np.all([ok(cell(x + a * r / M, z + b * r / M)) for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))], 0)
+    y_ = np.array(YARD)[:, :8].reshape(-1, 4, 2); n_ = len(y_); X1, Z1 = [], []                                                                       # in the yards: up to three more
+    for _ in range(9): a, b = rg.uniform(.06, .94, (2, n_, 1)); q = (y_[:, 0] * (1 - a) + y_[:, 1] * a) * (1 - b) + (y_[:, 3] * (1 - a) + y_[:, 2] * a) * b; ok = ring(q[:, 0], q[:, 1], .6, lambda c: c == 3) & (rg.random(n_) < .30 + .6 * at(leafy, q[:, 0], q[:, 1])); X1.append(q[ok, 0]); Z1.append(q[ok, 1])
+    x, z = np.concatenate(X1), np.concatenate(Z1); MORE = [np.column_stack([x, z, rg.uniform(4.8, 11.5, len(x)), np.where(rg.random(len(x)) < .88, rg.integers(0, 6, len(x)), 6)])]; n1 = len(x); X1, Z1, S1 = [], [], []
+    for wd, g in ROADS:                                                                                                                              # along the streets, on both sides
+        if wd < 4 or wd > 24 or not X_(g): continue
+        ln = shapely.LineString(g); Lm = ln.length * M
+        for side in (-1, 1):
+            d_ = np.cumsum(rg.uniform(7, 15, int(Lm / 11) + 2)); d_ = d_[d_ < Lm - 1]
+            if not len(d_): continue
+            p0, p1 = shapely.get_coordinates(shapely.line_interpolate_point(ln, d_ / M)), shapely.get_coordinates(shapely.line_interpolate_point(ln, (d_ + 1) / M)); u_ = p1 - p0; u_ /= np.hypot(*u_.T)[:, None] + 1e-12; q = p0 + np.stack([-u_[:, 1], u_[:, 0]], 1) * side * (wd / 2 + rg.uniform(2.0, 3.4, (len(d_), 1))) / M; X1.append(q[:, 0]); Z1.append(q[:, 1]); S1.append(np.full(len(q), 1. if wd > 9 else .85))
+    x, z, s_ = map(np.concatenate, (X1, Z1, S1)); ok = ring(x, z, .7, lambda c: (c == 0) | (c == 3)) & (rg.random(len(x)) < .30 + .75 * at(leafy, x, z)); x, z, s_ = x[ok], z[ok], s_[ok]; MORE.append(np.column_stack([x, z, rg.uniform(5.2, 11., len(x)) * s_, rg.integers(0, 6, len(x))])); n2 = len(x)
+    lot, rim, _ = parcels('near', xa, za, st, w, h); del lot; j_ = 8.5; nx_, nz_ = int(w * mp / j_), int(h * mp / j_); gx_, gz_ = np.meshgrid(np.arange(nx_), np.arange(nz_)); x, z = xa + (gx_ + rg.random(gx_.shape)).ravel() * j_ / M, za + (gz_ + rg.random(gx_.shape)).ravel() * j_ / M   # on the open land: groups, and rows on the edges of the fields
+    clump = np.clip(.02 + .17 * gr(48) + .16 * gr(170) + .14 * gr(520), 0, .75) * thin; e_ = cv2.resize(cv2.dilate(rim, np.ones((5, 5))), (w // 4, h // 4), interpolation=cv2.INTER_AREA); hedge = np.clip(e_ * 1.4, 0, 1) * np.clip(.18 + .22 * gr(300), .02, .7) * thin; del rim
+    ok = rg.random(len(x)) < np.maximum(at(clump, x, z), at(hedge, x, z)); x, z = x[ok], z[ok]; ok = ring(x, z, 2.2, lambda c: c == 0); x, z = x[ok], z[ok]; b_ = rg.random(len(x)) < .42; MORE.append(np.column_stack([x, z, np.where(b_, rg.uniform(1.6, 3.6, len(x)), rg.uniform(3.6, 9.2, len(x))), np.where(b_, 6, rg.integers(0, 6, len(x)))]))
+    say('town: more trees in yards', n1, 'on streets', n2, 'on open land', len(x)); TREE = np.vstack([np.array(TREE, np.float64), *MORE]); del far0, thin, leafy, clump, hedge, e_
     YARD, WALL, TREE, UP, SUN = (np.array(q, np.float64) for q in (YARD, WALL, TREE, UP, SUN)); gy = lambda q, a=0: ground(q[:, a], q[:, a + 1], .8).astype(np.float32)
     np.savez_compressed(OUT + '/town.npz', wall=WALL.astype(np.float32), wy=np.stack([gy(WALL), gy(WALL, 2)], 1), tree=TREE.astype(np.float32), ty=gy(TREE), up=UP.astype(np.float32), sun=SUN.astype(np.float32), uy=by[own[UP[:, -1].astype(int)]], sy=by[own[SUN[:, -1].astype(int)]], own=own)
     say('town: yards', len(YARD), 'walls', len(WALL), 'trees', len(TREE), 'upper floors', len(UP), 'roofs with solar panels', len(SUN))
     # the ground of the town: every yard its own (concrete, earth, bricks, green), and worn lanes between the yards
     built = ((occ == 1) | (occ == 3)).astype(np.uint8); dens = cv2.resize(cv2.GaussianBlur(cv2.resize(built.astype(np.float32), (w // 8, h // 8), interpolation=cv2.INTER_AREA), (0, 0), 28 / mp / 8), (w, h), interpolation=cv2.INTER_LINEAR); D_ = cv2.distanceTransform(1 - built, cv2.DIST_L2, 5) * mp
     ss = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); lane = ss(dens, .16, .34) * ss(D_, 6.5, 2.8) * (occ == 0); worn = ss(dens, .10, .30) * (occ == 0) * .45; del D_, built
-    COL = [(.330, .310, .270), (.255, .205, .145), (.255, .165, .115), (.088, .122, .042)]; rc = np.random.default_rng(22); tn = rc.uniform(.80, 1.20, len(YARD))
+    COL = [(.300, .292, .270), (.205, .178, .132), (.225, .150, .110), (.074, .112, .036)]; rc = np.random.default_rng(22); tn = rc.uniform(.80, 1.20, len(YARD))
     for k in ('core', 'near'):
         f = f'{OUT}/alb-{k}.png'; img = cv2.imread(f)[..., ::-1].copy(); xk, xl, zk, zl = REG[k][:4]; W_ = img.shape[1]; sk = (xl - xk) / W_; H_ = img.shape[0]; mx_, my_ = np.meshgrid((((np.arange(W_) + .5) * sk + xk - xa) / st - .5).astype(np.float32), (((np.arange(H_) + .5) * sk + zk - za) / st - .5).astype(np.float32))
-        n_ = 1 + noise(H_, W_, sk * M, ((2.5, .06), (8, .07), (30, .07))); la_ = cv2.remap(lane.astype(np.float32), mx_, my_, cv2.INTER_LINEAR) * .82; wo_ = cv2.remap(worn.astype(np.float32), mx_, my_, cv2.INTER_LINEAR); del mx_, my_
+        n_ = 1 + noise(H_, W_, sk * M, ((2.5, .06), (8, .07), (30, .07))); la_ = cv2.remap(lane.astype(np.float32), mx_, my_, cv2.INTER_LINEAR) * .90; lk_ = np.clip(.42 + noise(H_, W_, sk * M, ((26, .16), (110, .20), (330, .20))), 0, 1)[..., None]; wo_ = cv2.remap(worn.astype(np.float32), mx_, my_, cv2.INTER_LINEAR); del mx_, my_
         for y0_ in range(0, H_, 1024):
-            q = slice(y0_, y0_ + 1024); a_ = img[q].astype(np.float32); a_ += (np.float32(G8(.262, .222, .166)) - a_) * wo_[q][..., None]; a_ += (np.clip(np.float32(G8(.285, .262, .222)) * n_[q][..., None], 0, 255) - a_) * la_[q][..., None]; img[q] = np.clip(a_, 0, 255).astype(np.uint8)
+            q = slice(y0_, y0_ + 1024); a_ = img[q].astype(np.float32); a_ += (np.float32(G8(.205, .182, .140)) - a_) * wo_[q][..., None]; lc_ = np.float32(G8(.092, .090, .086)) * (1 - lk_[q]) + np.float32(G8(.215, .202, .178)) * lk_[q]; a_ += (np.clip(lc_ * n_[q][..., None], 0, 255) - a_) * la_[q][..., None]; img[q] = np.clip(a_, 0, 255).astype(np.uint8)
         for q, t_ in zip(YARD, tn):
             g_ = q[:8].reshape(4, 2)
             if g_[:, 0].max() > xk and g_[:, 0].min() < xl and g_[:, 1].max() > zk and g_[:, 1].min() < zl: cv2.fillPoly(img, [ip(g_, xk, zk, sk)], G8(*(np.array(COL[int(q[8])]) * t_)), cv2.LINE_AA, SH)

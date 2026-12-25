@@ -50,7 +50,7 @@ function seen(m, w, h) { // the part of the plan that a window shows through the
   const x0 = min(...x), y0 = min(...y); return [x0, y0, max(...x) - x0, max(...y) - y0];
 }
 const underWay = (m, w, h) => { const v = seen(m, w, h); if (!v) return null; const q = tilesOf(min(1, levelOf(sqrt((w * h) / (v[2] * v[3])))), v); return q.length > 26 ? null : q; };   // the land that a moving camera sees, not sharper than it needs to be. null: too much land
-export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76], WAY2 = [0.25, 0.3, 0.36, 0.42, 0.5, 0.6, 0.7, 0.8, 0.88];   // at these moments of a flight the land under the camera must be there. WAY2: a flight that stops for a moment over the whole block
+export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76], WAY2 = [0.1, 0.17, 0.25, 0.3, 0.36, 0.42, 0.5, 0.6, 0.7, 0.8, 0.88];   // at these moments of a flight the land under the camera must be there. WAY2: a flight that stops for a moment over the whole block
 const boxes = {}, boxOf = (b) => (boxes[b] = boxes[b] || RIMS[b].reduce((q, f) => { for (let i = 0; i < f.length; i += 2) q = [min(q[0], f[i]), min(q[1], f[i + 1]), max(q[2], f[i]), max(q[3], f[i + 1])]; return q; }, [1e9, 1e9, -1e9, -1e9]));
 function wholeBlock(b, w, h, top, goal) { // on the way to a plot: the whole block in the free part of the window under the bar (top). null: the goal shows nearly as much
   const [x0, y0, x1, y1] = boxOf(b), k = min(w / ((x1 - x0) * 1.1), (h - top) / ((y1 - y0) * 1.1)); return w / k > goal[2] * 1.5 ? [(x0 + x1) / 2 - w / (2 * k), (y0 + y1) / 2 - (top + h) / (2 * k), w / k, h / k] : null;
@@ -83,7 +83,7 @@ function busiest(b, ex, ey) {
   return (fullest[key] = q);
 }
 // the border of a block as a calm line, the same as on the live land and in the pictures of the blocks
-const rings = {}, ring = (b) => (rings[b] = rings[b] || RIMS[b].map((f) => "M" + calmRim(f).map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z").join(""));
+const calm_ = {}, calmOf = (b) => (calm_[b] = calm_[b] || RIMS[b].map(calmRim)), rings = {}, ring = (b) => (rings[b] = rings[b] || calmOf(b).map((l) => "M" + l.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z").join(""));
 const SHADE = [-700, -700, 3500, 3116];
 function shade(b) { // dark land with a hole for the block. At its far edges it ends softly
   const c = document.createElement("canvas"), g = c.getContext("2d"), w = (c.width = 1600), k = w / SHADE[2], h = (c.height = round(SHADE[3] * k)), e = round(380 * k);
@@ -146,6 +146,13 @@ export function makePlan(layer, o) {
 
   // ---- one sharp drawing
   const isFar = (v) => TEXT * (ww / v[2]) < 6.4 || (min(v[2], W()) * min(v[3], H())) / (W() * H()) > 0.55;                                // too far out to read a plot number: then only the blocks answer a tap
+  // the border of the block during a flight: one line, always as rose and as wide on the window. (The line in a sheet gets thinner and wider with its sheet.) near: 0 = as on the live land, 1 = as on the plan at rest
+  let cord = null; const uncord = () => { if (cord) cord.remove(); cord = null; box.classList.remove("flying"); };
+  function rope(on, near) {
+    if (!chosen || !cur) return uncord(); if (!cord) { cord = document.createElementNS("http://www.w3.org/2000/svg", "svg"); cord.setAttribute("class", "cord"); cord.setAttribute("aria-hidden", "true"); cord.innerHTML = '<path class="under"/><path/>'; box.append(cord); box.classList.add("flying"); }
+    let d = ""; for (const l of calmOf(chosen)) { const q = l.map((p) => put(cur, p[0], p[1])); if (q.every(Boolean)) d += "M" + q.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z"; }
+    const [u, r] = cord.children; u.setAttribute("d", d); r.setAttribute("d", d); r.style.strokeWidth = (2.8 + 1.2 * near).toFixed(2); u.style.strokeWidth = (5 + 4 * near).toFixed(2); u.style.strokeOpacity = (0.18 + 0.32 * near).toFixed(3); cord.style.opacity = on;
+  }
   const parts = (v) => { const a = W() / PX, b = H() / PY, l = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = max(0, round((PX * i) / N) - EDGE) * a, y0 = max(0, round((PY * j) / N) - EDGE) * b, x1 = min(PX, round((PX * (i + 1)) / N) + EDGE) * a, y1 = min(PY, round((PY * (j + 1)) / N) + EDGE) * b; if (x1 > v[0] && y1 > v[1] && x0 < v[0] + v[2] && y0 < v[1] + v[3]) l.push([`${j}${i}`, x0, y0, x1 - x0, y1 - y0]); } return l; };
   const number = (p, on) => `<text class="pn${on ? " on" : ""}" x="${p.cx.toFixed(1)}" y="${p.cy.toFixed(1)}" font-size="${(on ? min(max(1.4, p.sh * 0.62), max(1.4, p.ph * 0.3)) : fontOf(p)).toFixed(2)}" dominant-baseline="central" text-anchor="middle">${p.num != null ? p.num : "?"}</text>`;
   function named([t, x, y, a, turn], k) { // a name of the official plan, 13 to 18 dots high, only where its area has room for it
@@ -243,7 +250,7 @@ export function makePlan(layer, o) {
   const api = {
     get view() { return view.slice(); }, get moving() { return !!ended; }, get chosen() { return chosen; }, whole, blockView, plotView, over, go, choose,
     set(v, how = "") { // the first view. how: "bare" = only the land and the outline of the block; "fly" = the camera of the live land brings it, and the outline is there on all the way
-      view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && first) for (const n of first.soft.length ? first.soft : first.list) n.held = first.soft.length > 0; if (how === "fly" && chosen) sheet(grown(view, FAR), true); const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
+      view = shaped(v); cur = flat(view); first = pave(view, true); if (how === "fly" && first) for (const n of first.soft.length ? first.soft : first.list) n.held = first.soft.length > 0; const n = sheet(view, how === "bare"); if (how !== "fly") only(n); place(); return n.ready;
     },
     async photo(src, [x, y, side]) { const i = await load(src); if (!i || dead) return; const c = i.cloneNode(); lay(c, i.naturalWidth, i.naturalHeight, x, y, side / i.naturalWidth); still.append(c); },   // the picture of the block page, over the land until the sharp land is there
     async paved(ms) { if (first) { await within(ms, first.all); first.open(); } for (const [id, n] of tiles) if (!n.on) { n.el.remove(); tiles.delete(id); } },                                 // the land of this view is there. A slow connection: it does not wait, and loads only the land of the next view
@@ -251,10 +258,10 @@ export function makePlan(layer, o) {
     follow(m, a) { // the camera of the live land holds the plan: m = its matrix, a = how much of the plan shows. The land of the plan comes in the fast part of the flight, when it is there for all of the window: until then the 3D land is better. Its sharpest level comes at the end, all at once
       const now = performance.now(), s = sheets[sheets.length - 1], near = s ? size(m, s.v[0] + s.v[2] / 2, s.v[1] + s.v[3] / 2) * (s.at[2] / ww) : 0, on = smooth(0.4, 0.85, near); cur = m; box.style.opacity = ""; if (!live && !tick) firm = 0; // near = 1: the window shows the goal
       const all = first && first.soft.length > 0 && first.soft.every((n) => n.on); if (all && first === closed) first.show(first.soft); if (firm < 1 && a > 0 && ((all && near * FAR > 1.04) || covered(m))) firm = min(1, firm + clamp(now - tick, 8, 50) / 240); tick = now; if (first && first === closed && near > 0.86 && first.there()) first.open();
-      for (const q of sheets) q.on = a * (q === s ? on : 1 - on); for (const e of [ground, veil]) e.classList.remove("soft"); ground.style.opacity = veil.style.opacity = a * firm; paper.style.opacity = a; place();       // the shade around the block comes with the land: the 3D land has its own
+      for (const q of sheets) q.on = a * (q === s ? on : 1 - on); for (const e of [ground, veil]) e.classList.remove("soft"); ground.style.opacity = veil.style.opacity = a * firm; paper.style.opacity = a; place(); rope(a * (look === "land" ? firm : 1), clamp(near));       // the shade around the block comes with the land: the 3D land has its own
     },
     land() { // the flight is over: the plan stands still and answers. It resolves when the land of the plan lies over the 3D land
-      cur = flat(view); box.style.opacity = paper.style.opacity = ""; if (firm === 1) veil.style.opacity = ""; only(sheets[sheets.length - 1]); live = true; place(); tell(); if (firm === 1 && (!first || first !== closed)) { ground.style.opacity = 1; return Promise.resolve(); }
+      uncord(); cur = flat(view); box.style.opacity = paper.style.opacity = ""; if (firm === 1) veil.style.opacity = ""; only(sheets[sheets.length - 1]); live = true; place(); tell(); if (firm === 1 && (!first || first !== closed)) { ground.style.opacity = 1; return Promise.resolve(); }
       return within(2600, first ? first.all : null).then(() => { if (dead) return; cover(); if (first) first.open(); return new Promise((r) => setTimeout(r, 240)); });
     },
     get look() { return look; },

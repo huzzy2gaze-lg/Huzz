@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The finished pictures of the land in the sizes of the page, as webp.
   python3 to_web.py <work>/out <public/land>            shot-*.png, base-*.png, round-*.png, sky.png
-  python3 to_web.py <work>/acc <public/land>            <w|p>-<lit|dim|low|dusk|late>.png (accent.py) -> light-<state>-<w|p>.webp
+  python3 to_web.py <work>/acc <public/land>            <w|p>-<lit|dim|low|dusk|late|early>.png (accent.py) -> light-<state>-<w|p>.webp
   ... fine                                              only the wide ones, as -x: 3456 dots, for laptops with a fine screen
 A phone gets smaller views (-p, 900 dots) and smaller grounds (-s). A picture all around (round-A.png) becomes one small file (-s), four
 sharp quarters from left to right (-1 to -4), and the same quarters with 1.5 times the dots for a fine screen (-x1 to -x4). Each quarter has
@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 import cv2, numpy as np
 from PIL import Image
 SIZE = {'base-core': (3072, 1536), 'base-near': (2304, 1152)}                    # ground pictures: laptop, phone
-STATE = {'lit': 70, 'dim': 66, 'low': 66, 'dusk': 66, 'late': 66}                # the living light: quality of each picture
+STATE = {'lit': 70, 'dim': 66, 'low': 66, 'dusk': 66, 'late': 66, 'early': 66}                # the living light: quality of each picture
 
 def jobs(src, fine):                                                             # (file, name on the site, width, quality)
     for f in sorted(os.listdir(src)):

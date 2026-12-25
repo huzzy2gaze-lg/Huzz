@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """A little more light and colour on the scheme in the pictures of the first view, a little less on the town around it: from so far
-away the haze makes both the same. As a photographer does it in the dark room: no form changes, and all five lights get the same.
-  python3 accent.py <in folder> <out folder> <hero-<v>-lit.exr> <v: w|p> [strength 1.0]      reads and writes <v>-<lit|dim|low|dusk|late>.png"""
+away the haze makes both the same. As a photographer does it in the dark room: no form changes, and all six lights get the same.
+  python3 accent.py <in folder> <out folder> <hero-<v>-lit.exr> <v: w|p> [strength 1.0]      reads and writes <v>-<lit|dim|low|dusk|late|early>.png"""
 import sys, os, json
 import numpy as np, cv2, OpenEXR
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 HERE = os.path.dirname(os.path.abspath(__file__)); WEB = HERE + '/../..'; SRC, OUT, EXR, v = sys.argv[1:5]; K = float(sys.argv[5]) if len(sys.argv) > 5 else 1.; M = 337.3143; os.makedirs(OUT, exist_ok=True)
 #             light on the scheme, its contrast, its colour, turned (degrees, to the green); the town: light, colour
-HOW = {'lit': (.044, 1.22, 1.24, 7, -.016, .90), 'dim': (.036, 1.24, 1.10, -16, -.014, .92), 'low': (.032, 1.20, 1.14, 5, -.014, .92), 'dusk': (.022, 1.22, 1.08, -8, -.006, .96), 'late': (.012, 1.06, 1.04, 0, -.008, .96)}
+HOW = {'lit': (.044, 1.22, 1.24, 7, -.016, .90), 'dim': (.036, 1.24, 1.10, -16, -.014, .92), 'low': (.032, 1.20, 1.14, 5, -.014, .92), 'early': (.032, 1.20, 1.14, 3, -.014, .92), 'dusk': (.022, 1.22, 1.08, -8, -.006, .96), 'late': (.012, 1.06, 1.04, 0, -.008, .96)}
 G = json.load(open(WEB + '/public/plotdata.json')); s = 10 / G['w']; H = G['h'] * s / 2; J = json.load(open(WEB + '/public/land/land.json'))
 orch = unary_union([Polygon([(x * s - 5, y * s - H) for x, y in zip(r[0][0::2], r[0][1::2])]).buffer(.03) for r in J['rims'].values()]).buffer(.12).buffer(-.12)
 N, R = 1400, 7.; plan = np.zeros((N, N), np.float32)                                # the scheme from above, 14 x 14 units

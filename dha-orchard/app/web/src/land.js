@@ -32,8 +32,8 @@ export async function makeLand(o) {
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
-  const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v) }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uCloud: [0, 0, 0, 0] };
+  const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0], uCloud: [0, 0, 0, 0] };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -232,10 +232,10 @@ export async function makeLand(o) {
     set(p) { p = clamp(+p || 0, 0, last); if (p === way.goal) return; life.poke(); way.goal = p; if (reduced) way.set(p); wake(); feed(); },          // progress on the path, followed softly
     jump(p) { p = clamp(+p || 0, 0, last); if (p === way.goal && p === way.x) return; way.set(p); look(); wake(); feed(); },              // progress without the soft way
     pointer(x, y) { if (reduced || (x === px.goal && y === py.goal)) return; life.poke(); px.goal = clamp(x, -1, 1); py.goal = clamp(y, -1, 1); wake(); }, // a very small move of the camera with the pointer
-    focus(b, colour) { // one block stays bright, with an outline; null: none
+    focus(b, colour, draw = 700) { // one block stays bright, with an outline; null: none. draw: how long the line needs
       const k = plan ? plan.names.indexOf(b) : geo ? Object.keys(geo.blocks).indexOf(b) : -1, ms = reduced ? 0 : 450;
       foci.forEach((q, i) => { const on = i === k ? 1 : 0; if (q.goal !== on) q.to(on, ms); });
-      rims.forEach((q, i) => { if (i === k) { if (colour) q.col = hex(colour); if (q.on.goal !== 1) { q.draw.set(0); q.draw.to(1, reduced ? 0 : 700); q.on.set(1); } } else if (q.on.goal !== 0) q.on.to(0, reduced ? 0 : 280); }); wake();
+      rims.forEach((q, i) => { if (i === k) { if (colour) q.col = hex(colour); if (q.on.goal !== 1) { q.draw.set(0); q.draw.to(1, reduced ? 0 : draw); q.on.set(1); } } else if (q.on.goal !== 0) q.on.to(0, reduced ? 0 : 280); }); wake();
     },
     lines(v, ms = 400) { v = clamp(+v || 0); if (v !== lines.goal) { lines.to(v, reduced ? 0 : ms); wake(); } },                          // strength of all plot lines
     words(a, b) { if ((words ? words[1] : 0) !== (b || 0)) { words = b ? [a, b] : null; wake(); } },                                      // the words stand left of a..b (css px): lines on the land fade out there

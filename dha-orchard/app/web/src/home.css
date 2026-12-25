@@ -39,8 +39,7 @@
 @keyframes o-pegs{from{transform:translateY(8%);opacity:0}}
 @keyframes o-key{0%{transform:translateY(-34%);opacity:0;animation-timing-function:cubic-bezier(.5,0,.9,.5)}16%{opacity:1}58%{transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}78%{transform:translateY(-4%);animation-timing-function:cubic-bezier(.5,0,.9,.4)}100%{transform:none}}
 /* <pages-motion */
-@keyframes a-wide{from{clip-path:inset(9% 4.6vw 0 round 10px)}to{clip-path:inset(0 round 0)}} /* the photo of the work opens to the edges of the screen, */
-@keyframes a-drift{from{transform:translateY(-15.2%)}to{transform:none}} /* and moves a little slower than the page */
+@keyframes a-near{from{transform:scale(1.09)}} /* the photos of the work settle in their frames */
 
 /* Every rule is inside "only on the website", so nothing of it can change the sales system (both have a ".stage", for example). */
 :where(body[data-tab="site"]){
@@ -170,8 +169,17 @@
 .hm.living .ridge{opacity:0}.hm .mega{transition:color .2s ease,opacity .3s ease}.hm.nightsky .mega{color:var(--mist)}
 .hm .sun{opacity:0;visibility:hidden}.hm .sun.in{opacity:1;visibility:visible;transition:background-color .16s ease,transform .12s ease,opacity .6s ease}
 .sun svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sun .day,.nightsky .sun .moon{display:none}.nightsky .sun .day{display:block}
-.heroend .lead{max-width:24.5em}.heroend .ask{display:block;margin-top:.35em;text-wrap:balance}.heroend .ask b{font-weight:600}.heroend .when{white-space:nowrap}
+.heroend .lead{max-width:20.5em}.heroend .ask{display:block;margin-top:.35em;text-wrap:balance}.heroend .ask b{font-weight:600}.heroend .when{white-space:nowrap}
 .hm .truth{font-size:15px;line-height:1.45;color:#D8E4E2;max-width:25em;text-wrap:balance}
+.hm .heroend .btn.line{background:rgba(6,37,42,.62);border-color:rgba(234,241,238,.72)}@media (hover:hover){.hm .heroend .btn.line:hover{background:rgba(6,37,42,.86)}} /* a ground of their own: bright land lies behind them */
+.hm .heroend .btn.line.how{background:none;border-color:transparent;padding:0 14px 0 10px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px;text-decoration-color:rgba(234,241,238,.55)}@media (hover:hover){.hm .heroend .btn.how:hover{background:none;text-decoration-color:currentColor}}
+.hm .heroend .sun{width:56px;padding:0;border-radius:50%}.sun span{display:none}.sun svg{flex:none}
+/* wide screens: the shade has the size of the words and goes with them. Two soft edges, to the right and to the top (one mask for each), so the land beside them stays clear */
+@media (min-width:761px) and (min-height:481px) and (min-aspect-ratio:19/20){
+  .stage .shade::before{background:none}
+  .heroend{width:max-content;max-width:calc(100% - 2*var(--m))}
+  .heroend::before{--r:clamp(130px,13vw,280px);--u:clamp(84px,13vh,170px);content:"";position:absolute;z-index:-1;inset:calc(-1*var(--u)) auto -12vh calc(-1*var(--m));width:calc(var(--m) + max(380px,25vw) + var(--r));pointer-events:none;background:rgba(6,37,42,.82);-webkit-mask:linear-gradient(270deg,rgba(0,0,0,0),rgba(0,0,0,.02) calc(var(--r)*.1),rgba(0,0,0,.09) calc(var(--r)*.24),rgba(0,0,0,.24) calc(var(--r)*.42),rgba(0,0,0,.46) calc(var(--r)*.62),rgba(0,0,0,.72) calc(var(--r)*.86),rgba(0,0,0,.92) calc(var(--r)*1.16),#000 calc(var(--r)*1.5)),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.02) calc(var(--u)*.1),rgba(0,0,0,.09) calc(var(--u)*.24),rgba(0,0,0,.24) calc(var(--u)*.42),rgba(0,0,0,.46) calc(var(--u)*.62),rgba(0,0,0,.72) calc(var(--u)*.86),rgba(0,0,0,.92) calc(var(--u)*1.16),#000 calc(var(--u)*1.5));-webkit-mask-composite:source-in;mask-composite:intersect}
+}
 
 /* 2 the film opens from the gate */
 .film{position:relative;height:212vh;height:212svh;margin-top:-100vh;margin-top:-100svh;z-index:4;pointer-events:none}
@@ -216,9 +224,11 @@
 /* wide screens: the finder is a screen of its own. The title stands above the scheme, the finder is one bar below it, and between them the whole
    scheme lies in full daylight. The words stay in their place while the camera rests; src/home.js fades them in and out */
 @media (min-width:761px) and (min-aspect-ratio:19/20){
-  .numwrap{height:250vh;height:250svh;margin-top:-60vh;margin-top:-60svh} /* it begins while the words before it still go: so the title fades in at its place, and does not travel over the scheme */
+  .a-where > .col{position:sticky;top:0}
+  .numwrap{height:260vh;height:260svh;margin-top:-60vh;margin-top:-60svh} /* it begins while the words before it still go: so the title fades in at its place, and does not travel over the scheme */
   #numbers{position:sticky;top:0;height:100vh;height:100svh;min-height:0;width:auto;margin:0;padding:calc(var(--hdr) + clamp(4px,1.8svh,20px)) var(--m) clamp(10px,1.7svh,22px);justify-content:space-between;gap:16px;pointer-events:none}
   #numbers > *{pointer-events:auto}#numbers.faint > *{pointer-events:none}
+  .a-prices{margin-top:-45vh;margin-top:-45svh}
   .numhead{display:grid;justify-items:start;gap:clamp(2px,.7svh,8px)}
   .hm #numbers h2{font-size:min(4.4vw,7vh,76px);font-size:min(4.4vw,7svh,76px);white-space:nowrap}
   .numhead .lead{font-size:clamp(17px,min(1.45vw,2.5svh),23px);line-height:1.4;color:#fff}.numhead .src,.numbar .facts .size{display:none}.numbar .src{display:inline}.numbar .sale .link{display:block}
@@ -330,7 +340,7 @@
 /* the plot sizes */
 /* the three plot sizes: a picture from above, the words lie on it */
 .szpic{position:relative;border-radius:8px;overflow:hidden;background:#7d7a4c;color:#fff}.szpic img{display:block;width:100%;height:auto}
-.szpic::after{content:"";position:absolute;inset:0 0 66%;background:linear-gradient(180deg,rgba(24,18,10,.44),rgba(24,18,10,.32) 55%,rgba(24,18,10,0))}
+.szpic::after{content:"";position:absolute;inset:0 0 60%;background:linear-gradient(180deg,rgba(24,18,10,.46),rgba(24,18,10,.4) 62%,rgba(24,18,10,0))}
 .szpic p{position:absolute;z-index:1;margin:0;padding:0 0 clamp(5px,.75vw,11px) 1px;white-space:nowrap;font:600 clamp(15px,1.12vw,19px)/1.15 var(--body);text-shadow:0 1px 8px rgba(24,18,10,.7)}.szpic p b{display:block;font:400 clamp(21px,1.9vw,34px)/1.12 var(--disp)}
 .sizes th,.sizes td{padding:12px 0 11px;border-top:1px solid rgba(6,37,42,.2);font-size:18px;line-height:1.3}
 .sizes thead th{border:0;font-size:15px;color:var(--slate);padding:0 0 8px}
@@ -362,30 +372,27 @@
 
 /* ---------------------------------------------------------------- dates */
 /* pages-dates> */
-.tl{--ah:clamp(104px,12.4vw,196px);--top:calc(var(--ah) + 14px);position:relative;margin-top:clamp(26px,4vh,46px);height:calc(var(--top) + 196px)}
+/* four columns of one width: drawing, dot, date, title and text of a date have one left edge. --now: 2.3 is a third of the way from the third date to the fourth. After the last date the line goes on softly */
+.tl{--ah:clamp(104px,12.4vw,196px);--g:clamp(20px,3vw,60px);--top:calc(var(--ah) + 24px);position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:var(--g);margin-top:clamp(26px,4vh,46px)}
 .tl::before,.tl::after{content:"";position:absolute;left:0;top:calc(var(--top) + 8px);height:3px;border-radius:2px}
-.tl::before{right:0;background:#BFD0CD}.tl::after{width:var(--now);background:var(--gold-ink);transform-origin:0 50%}
-.tl li{position:absolute;left:var(--at);top:var(--top);width:min(250px,21vw);padding-top:36px}
-.tl li::before{content:"";box-sizing:border-box;position:absolute;left:0;top:0;width:19px;height:19px;border-radius:50%;background:var(--mist);border:3px solid #7E9A97;z-index:1}
+.tl::before{right:0;background:linear-gradient(90deg,#BFD0CD calc(100%*(var(--n) - 1)/var(--n)),rgba(191,208,205,0))}.tl::after{width:calc((100% + var(--g))*var(--now)/var(--n));background:var(--gold-ink);transform-origin:0 50%}
+.tl li{position:relative;padding-top:calc(var(--top) + 36px)}
+.tl li::before{content:"";box-sizing:border-box;position:absolute;left:0;top:var(--top);width:19px;height:19px;border-radius:50%;background:var(--mist);border:3px solid #7E9A97;z-index:1}
 .tl li.done::before{background:var(--gold-ink);border-color:var(--gold-ink)}
-.tl li.last{left:auto;right:0;text-align:right}.tl li.last::before{left:auto;right:0}
-.tl .art{position:absolute;left:calc(var(--ah)*-.12);bottom:calc(100% + 10px);height:var(--ah);width:auto}.tl li.last .art{left:auto;right:calc(var(--ah)*-.12)}.tl li:nth-child(3) .art{left:calc(var(--ah)*-.48)}
+.tl .art{position:absolute;left:calc(var(--ah)*-1.333*var(--x,.1));top:4px;height:var(--ah);width:auto}.o-deal{--x:.165}.o-ballot{--x:.21}.o-half{--x:.08}.o-plot{--x:.096}
 .tl time{display:block;font-weight:600;font-size:17px;color:var(--gold-ink)}.tl li.next time{color:var(--slate)}
-.tl b{display:block;font:400 23px/1.2 var(--disp);margin:5px 0 6px;text-wrap:balance}
-.tl span{color:var(--slate);font-size:16px;line-height:1.4;display:block;text-wrap:pretty}
-.tl .now{width:auto;padding:0;transform:translateX(-50%);z-index:2}
+.tl b{display:block;font:400 clamp(21px,1.75vw,28px)/1.2 var(--disp);margin:5px 0 6px;text-wrap:balance}
+.tl span:not(.art,.slit){color:var(--slate);font-size:16px;line-height:1.4;display:block;text-wrap:pretty}
+.tl .now{position:absolute;left:calc((100% + var(--g))*var(--now)/var(--n));top:var(--top);padding:0;transform:translateX(-50%);z-index:2}
 .tl .now::before{left:calc(50% - 7px);top:2.5px;width:14px;height:14px;background:var(--rose);border:0;box-shadow:0 0 0 4px var(--mist)}
 .tl .now b{font:600 16px/1 var(--body);color:var(--rose);margin:0;position:absolute;left:50%;top:-24px;transform:translateX(-50%)}
 /* <pages-dates */
-/* our own photo of the work, from edge to edge: the light part of the page ends on the real ground. It moves a little slower than the page */
-.paper.p-dates{padding-bottom:0}
-.work{position:relative;height:clamp(300px,30vw,46vh);height:clamp(300px,30vw,46svh);margin-top:clamp(30px,5vh,60px);overflow:hidden;background:#9a8b78}
-.work img{display:block;width:100%;height:100%;object-fit:cover;object-position:30% 60%}
-.work::after{content:"";position:absolute;inset:auto 0 0;height:124px;background:linear-gradient(0deg,rgba(6,20,24,.78),rgba(6,20,24,.5) 34%,rgba(6,20,24,.16) 72%,rgba(6,20,24,0))}
-.work.play{animation:a-wide 1.2s var(--enter) both}.work.wait img{animation-play-state:running!important}
-.work figcaption{position:absolute;z-index:1;left:var(--m);right:var(--m);bottom:clamp(20px,3.6vh,34px);color:#fff;font-weight:600;font-size:18px}
-@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.work img{height:118%;animation:a-drift linear both;animation-timeline:view()}}}
-@media (max-width:1180px){.tl{height:calc(var(--top) + 246px)}.tl li{width:18vw}.tl li.last{width:15.5vw}.tl b{font-size:21px}}@media (max-width:920px){.tl{height:calc(var(--top) + 288px)}}
+/* our own photos stand under the dates, in the same four columns: the earthwork takes two of them */
+.work{--g:clamp(20px,3vw,60px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px var(--g);margin-top:clamp(34px,5.4vh,64px)}
+.work .ph{height:clamp(190px,20.5vw,400px);border-radius:12px;overflow:hidden;background:#9a8b78}.work .ph-work{grid-column:span 2}
+.work img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(1.14) sepia(.1) contrast(1.05)}.work .ph-work img{object-position:34% 60%}.work .ph-asphalt img{object-position:52% 60%}.work .ph-lamps img{object-position:40% 50%}
+.work figcaption{grid-column:1/-1;color:var(--slate);font-size:16px;line-height:1.4}
+.work.play img{animation:a-near 1.5s var(--out) both}
 /* steps */
 /* pages-steps> */
 .st5{counter-reset:s}
@@ -449,7 +456,7 @@
 .faq2 summary::-webkit-details-marker{display:none}
 .faq2 summary::before,.faq2 summary::after{content:"";position:absolute;right:6px;top:50%;width:17px;height:2px;background:currentColor;transition:transform .24s var(--out)}
 .faq2 summary::after{transform:rotate(90deg)}.faq2 details[open] summary::after{transform:none}
-.faq2 :is(p,ul){padding:0 44px 0 0;margin:0;color:#1F4448;font-size:18px;max-width:62ch;text-wrap:pretty}.faq2 summary ~ * + *{margin-top:10px}.faq2 details > :last-child{padding-bottom:22px}.faq2 .dots{padding-left:1.2em}.faq2 .dots li + li{margin-top:3px}
+.faq2 :is(p,ul){padding:0 44px 0 0;margin:0;color:#1F4448;font-size:18px;max-width:62ch;text-wrap:pretty}.faq2 summary ~ * + *{margin-top:10px}.faq2 details > :last-child{padding-bottom:22px}.faq2 .dots{padding-left:1.2em;list-style:disc}.faq2 .dots li + li{margin-top:3px}
 @supports (interpolate-size:allow-keywords){.faq2{interpolate-size:allow-keywords}.faq2 details::details-content{block-size:0;overflow:clip;transition:block-size .3s var(--out),content-visibility .3s allow-discrete}.faq2 details[open]::details-content{block-size:auto}}
 
 /* ---------------------------------------------------------------- night, and the form */
@@ -476,6 +483,7 @@
 .hm .enq input:focus,.hm .enq textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(11,58,64,.25)}
 .hm .enq .bad input{border-color:#A3243B}.hm .enq .err{color:#A3243B;font-size:15px;font-weight:600}
 .hm .enq .note{color:var(--slate)}.hm .enq .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;min-height:0}
+#checks{scroll-margin-top:calc(var(--hdr) + clamp(12px, 2vw, 26px))}
 .hm .oops{scroll-margin:24px;display:grid;gap:12px;padding:16px;border-radius:8px;background:#F8ECEE;color:#7A1C2E;font-weight:600}
 .hm .about{font-weight:600;color:var(--gold-ink);margin-top:-8px}
 .hm .bkmore{border-top:1px solid #C6D5D2}
@@ -528,6 +536,7 @@
 .sheet .nm,.sheet .labels{transition:opacity .14s linear}.sheet.old :is(.nm,.labels){opacity:0} /* two drawings lie on each other for a moment: the names have other sizes there, so only the new ones show */
 /* on the land: white numbers with a dark edge (17:1 against the edge). On the official drawing: dark ink (14:1) */
 .hm .sheet .ring path{fill:none;stroke:#F2A0B2;stroke-width:4px;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}.hm .sheet .ring .under{stroke:#06252A;stroke-opacity:.5;stroke-width:9px}.xmaplayer[data-look="paper"] .sheet .ring path:not(.under){stroke:#B04761}.xmaplayer[data-look="paper"] .sheet .ring .under{stroke:#fff;stroke-opacity:.8}
+.cord{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.cord path{fill:none;stroke:#F2A0B2;stroke-linejoin:round}.cord .under{stroke:#06252A}.planmap.flying .ring{display:none}.xmaplayer[data-look="paper"] .cord path:not(.under){stroke:#B04761}.xmaplayer[data-look="paper"] .cord .under{stroke:#fff}
 .hm .sheet .edges{fill:none;stroke:#FFF8E4;stroke-opacity:.5;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
 .hm .sheet .pn{font-family:var(--body);fill:#fff;stroke:#04181A;stroke-opacity:.74;stroke-width:1.1;stroke-linejoin:round;paint-order:stroke;font-weight:600}
 .hm .sheet .nm{font-family:var(--body);fill:#FFEFC2;stroke:#04181A;stroke-opacity:.72;stroke-width:.24em;stroke-linejoin:round;paint-order:stroke;font-weight:600;pointer-events:none}
@@ -614,7 +623,7 @@
   .a-hero{height:240vh;height:240svh}
   /* --k: 0 in a low window (640 px, with the bars of the browser), 100 px in a high one. From the height that stays the same when the bars hide */
   .heroend{--k:60px;bottom:calc(76px + var(--k)*.06 + env(safe-area-inset-bottom,0px));gap:calc(10px + var(--k)*.04);width:auto;right:20px}@supports (height:1svh){.heroend{--k:clamp(0px,100svh - 640px,100px)}}
-  .hm .heroend .lead{font-size:calc(16px + var(--k)*.01);line-height:1.42}.hm .heroend .btn{min-height:calc(44px + var(--k)*.08);padding-inline:calc(16px + var(--k)*.1)}.heroend .row{gap:8px}.hm .truth{font-size:calc(14px + var(--k)*.01);line-height:1.35}@media (max-width:340px){.hm .heroend .lead{font-size:15px}}
+  .hm .heroend .lead{font-size:calc(16px + var(--k)*.01);line-height:1.42}.hm .heroend .btn{min-height:calc(44px + var(--k)*.08);padding-inline:calc(16px + var(--k)*.1)}.heroend .row{gap:8px;flex-wrap:nowrap}.hm .heroend .sun{flex:none;width:calc(44px + var(--k)*.08)}.hm .heroend .btn.line.how{background:rgba(6,37,42,.62);border-color:rgba(234,241,238,.72);text-decoration:none}.hm .heroend .row .btn.line:not(.sun){flex:1 1 auto;padding-inline:8px}@media (max-width:350px){.hm .heroend .btn{font-size:16px}}.hm .truth{font-size:calc(14px + var(--k)*.01);line-height:1.35}@media (max-width:340px){.hm .heroend .lead{font-size:15px}}
   .tiny & .heroend .full{display:none}.tiny & .heroend .short{display:inline}.tiny & .heroend .ask{margin-top:.2em} /* a very low window (up to 600 px: an old phone with the bars of its browser): two lines of words, so the green scheme stays free. index.html sets the class before the first picture */
   .stage .shade::before{background:none}
   .heroend::before{--e:calc(78px + var(--k)*.4);content:"";position:absolute;z-index:-1;inset:calc(-1*var(--e)) -20px -240px;pointer-events:none;background:linear-gradient(180deg,rgba(6,37,42,0),rgba(6,37,42,.04) calc(var(--e)*.2),rgba(6,37,42,.16) calc(var(--e)*.46),rgba(6,37,42,.38) calc(var(--e)*.74),rgba(6,37,42,.64) var(--e),rgba(6,37,42,.8) calc(var(--e) + 46px),rgba(6,37,42,.91) calc(var(--e) + 106px),rgba(6,37,42,.97) calc(var(--e) + 180px))} /* --e: so far above the first line; there it is dark enough for it */
@@ -670,16 +679,16 @@
   .hm .wipesay h2{font-size:clamp(27px,8.7vw,38px)}.wipepin img{object-position:50% 100%} /* two lines, and the whole home over them, also on a low phone */
   /* dates: from top to bottom, still at the true distance in time */
 /* pages-dates-tall> */
-  .tl{height:auto;display:grid;gap:30px;margin-top:30px;padding-left:34px}@media (max-width:350px){.tl{--aw:100px}}
+  .tl{grid-template-columns:minmax(0,1fr);gap:30px;margin-top:30px;padding-left:34px}@media (max-width:350px){.tl{--aw:100px}}
   .tl::before,.tl::after{display:none}
-  .tl li,.tl li.last{--d:0s!important;position:relative;left:auto;right:auto;top:auto;width:auto;padding:0 var(--aw,138px) 0 0;text-align:left;min-height:calc(var(--aw,138px)*.7)}.tl li::before,.tl li.last::before{left:-34px;right:auto;top:2px}
+  .tl li{--d:0s!important;padding:0 var(--aw,138px) 0 0;min-height:calc(var(--aw,138px)*.7)}.tl li::before{left:-34px;top:2px}
   .tl li::after{content:"";position:absolute;left:-26px;top:10px;bottom:-42px;width:3px;background:var(--gold-ink);transform-origin:50% 0}.tl li.now::after{background:#BFD0CD;bottom:-31px}.tl li.next::after{content:none}
-  .tl .art,.tl li.last .art,.tl li:nth-child(3) .art{left:auto;right:-10px;top:-14px;bottom:auto;height:auto;width:calc(var(--aw,138px) + 8px)}
-  .tl .now{order:1;transform:none;min-height:20px}.tl li.next{order:2}
+  .tl .art{left:auto;right:-10px;top:-14px;height:auto;width:calc(var(--aw,138px) + 8px)}
+  .tl .now{order:1;position:relative;left:auto;top:auto;transform:none;min-height:20px}.tl li.next{order:2}
   .tl .now::before{left:-31.5px;top:3px}.tl .now b{position:static;transform:none;font-size:17px;line-height:20px}
   .play.tl li::after,.tl .play::after{animation:a-down .8s cubic-bezier(.45,0,.3,1) both}
 /* <pages-dates-tall */
-  .work{height:min(75vw,78vh);height:min(75vw,78svh)}.work img{object-position:50% 50%}.work figcaption{font-size:16px}
+  .work{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:40px}.work .ph{height:44vw}.work .ph-work{height:56vw}
 /* pages-steps-small> */
   .st5 > li{grid-template-columns:minmax(0,1fr) 158px;grid-template-rows:auto 1fr auto;padding:16px 0 24px}.st5 > li::before{font-size:46px;grid-area:1 / 1;align-self:end}.st5 > li::after{width:40px}
   .st5 b{grid-area:2 / 1;margin-top:6px}.st5 > li > div{grid-area:3 / 1 / 4 / 3;padding:0;margin-top:8px}.st5 .art{grid-area:1 / 2 / 3 / 3;align-self:end;width:172px;margin:-4px -12px 0 -2px}
@@ -735,8 +744,8 @@
   .dist th,.dist td{font-size:22px;padding:14px 0 13px}.find label span,.facts dt{font-size:17px}.facts dd{font-size:22px}.hm .find select,.hm .find input,.hm .find .btn{height:60px;font-size:21px}
   .hm .col h2{font-size:min(4vw,70px)}.pcol h2{font-size:46px}.hm .tabs3 button{font-size:20px;min-height:54px}.fig b{font-size:min(17vh,172px)}.fig span{font-size:22px}.fig small{font-size:18px}
   .outl th{width:180px;font-size:19px}.outl th small{font-size:17px}.outl td{height:52px}.outl b{font-size:23px}.outl em{font-size:18px;left:calc((100% - 132px)*var(--v) + 80px)}.say{font-size:19px}
-  .sizes th,.sizes td{font-size:21px;padding:15px 0 14px}.sizes thead th{font-size:17px}.hm .plain{font-size:22px}.work figcaption{font-size:21px}.ways .wab{font-size:18px;min-height:50px}.ways svg{width:23px;height:23px}
-  .tag{font-size:17px}.tag.blk{font-size:26px}.tl b{font-size:26px}.tl time{font-size:19px}.tl{height:calc(var(--top) + 212px)}.tl li{width:min(320px,21vw)}
+  .sizes th,.sizes td{font-size:21px;padding:15px 0 14px}.sizes thead th{font-size:17px}.hm .plain{font-size:22px}.work figcaption{font-size:20px}.ways .wab{font-size:18px;min-height:50px}.ways svg{width:23px;height:23px}
+  .tag{font-size:17px}.tag.blk{font-size:26px}.tl time{font-size:19px}.tl span:not(.art,.slit){font-size:18px}
 }
 /* low laptop screens */
 @media (min-width:761px) and (max-height:760px){.hm{--hdr:68px}.outl td{height:38px}.pan .say{font-size:16px}.pcol{padding-top:calc(var(--hdr) - 4px)}.pcol h2{font-size:30px}.col{gap:16px}.dist th,.dist td{padding:9px 0 8px;font-size:18px}}

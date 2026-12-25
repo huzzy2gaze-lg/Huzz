@@ -30,11 +30,12 @@ export const MILESTONES = [
 // An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }. A point is one text, or [first words, text]
 export const FAQ = [
   ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."]], then: "Ask us before you book the flight." }],
+  ["Who holds my token money?", { p: "The token agreement names that person in writing. Do not pay before our five checks are done and both sides have signed it. The agreement must also say:", list: ["when you get the money back", "what happens if FGEHA does not approve the NDC (the paper which shows that nothing is owed on the plot)"], then: "Ask for a signed receipt when you pay, and keep it." }],
   ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
   ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
   ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
-  ["Which plot sizes are there?", "1 Kanal (50 × 90 ft, 500 sq yd), 14 Marla (40 × 80 ft, 356 sq yd) and 10 Marla (32 × 70 ft, 249 sq yd)."],
+  ["Which plot sizes are there?", "1 Kanal (50\u00a0×\u00a090\u00a0ft, 500\u00a0sq\u00a0yd), 14 Marla (40\u00a0×\u00a080\u00a0ft, 356\u00a0sq\u00a0yd) and 10 Marla (32\u00a0×\u00a070\u00a0ft, 249\u00a0sq\u00a0yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
 ];
 export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${Array.isArray(a.list[0]) ? a.list.map((x) => x.join(": ")).join(" ") : a.list.join(", ") + "."} ${a.then}`);
@@ -42,7 +43,7 @@ export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${
 
 // the questions on the home page: only those that the page itself does not answer. The buying guide has them all. Who develops
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
-export const HOME_FAQ = FAQ.slice(0, 5);
+export const HOME_FAQ = FAQ.slice(0, 6);
 
 // [name, text, words before the list and the list itself (only where a step has one)]. The buying guide has all of it; the home page has STEPS_BRIEF, and the two lists below the six steps
 export const STEPS_BRIEF = ["We help you choose a plot.", "Five checks of the plot and the seller.", "You pay the first part of the price and get a signed receipt.", "The No Demand Certificate: nothing is owed on the plot.", "You and the seller go to FGEHA. You pay the rest.", "FGEHA gives it to you, in your name."];

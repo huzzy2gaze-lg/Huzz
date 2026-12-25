@@ -29,7 +29,7 @@ const wa = (m, msg, num) => waHref(num || m.whatsapp, m.company, msg);
 
 // ---------------------------------------------------------------- small icons (one weight, 24 px grid)
 const I = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON = {
+export const ICON = {
   phone: I('<path d="M6.5 3.5h3l1.5 4-2 1.5a12 12 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/>'),
   chat: I('<path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.4-4.3a8.5 8.5 0 1 1 15.6-4.6z"/><path d="M9 9.2c0 3.2 2.6 5.8 5.8 5.8l1-1.6-2-1-.9.8a4.4 4.4 0 0 1-2.1-2.1l.8-.9-1-2z"/>'),
   play: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z" fill="currentColor"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>',
@@ -59,7 +59,7 @@ function hero(m) {
       <h1 class="mega"><span class="ln">Your plot in</span> <span class="l2"><span class="ln">DHA<i class="br"></i> Margalla</span> <span class="ln">Orchard.</span></span></h1>
       <div class="heroend">
         <p class="lead"><span class="hidep">${esc(m.company)} is a private company, not DHA. We help you find, check and buy a plot on Park Road, Islamabad.</span><span class="onlyp"><span class="full">We are a private company, not DHA. </span>We help you find, check and buy a plot.</span> <span class="ask"><span class="full">1 Kanal in Blocks A to C: asking price <b>${f2(Math.min(...all))} to ${f2(Math.max(...all))} crore</b> <span class="when">(Oct and Nov 2026).</span></span><span class="short">1 Kanal in Blocks A to C from <b>${f2(Math.min(...all))} crore</b>.</span></span></p>
-        <div class="row"><a href="#book" class="btn rose big hidep">Book a call</a><button type="button" class="btn line big" data-mapopen="all">See the plan</button><button type="button" class="btn line big sun" data-daynight aria-label="Show the land at night">${SUN}<span>Night</span></button></div>
+        <div class="row"><a href="#book" class="btn rose big hidep">Book a call</a><button type="button" class="btn line big" data-mapopen="all">See the plan</button><a class="btn line big how" href="#checks">How we check</a><button type="button" class="btn line big sun" data-daynight aria-label="Show the land at night">${SUN}<span>Night</span></button></div>
         <p class="truth">3D picture of the <span class="hidep">finished </span>plan<span class="hidep"> on the real land</span>. Site work is in progress.</p>
       </div>
     </div></section>`;
@@ -100,7 +100,7 @@ export function pricePanel(b, m) {
   const bar = (label, v, cls, extra = "") => `<tr class="${cls}" style="--v:${(v / max).toFixed(4)}"><th scope="row">${label}</th><td><i></i><b>${f2(v)}</b>${extra}</td></tr>`;
   return `<div class="pan" id="pr-${b}" role="tabpanel" aria-labelledby="tab-${b}" data-panel="${b}">
       <h3 class="sr">Block ${b}</h3>
-      <p class="fig"><b>${f2(o.mid)}</b><span>crore for 1 Kanal<small>${range ? `Middle price. Asking prices ${range},` : "Asking price,"} ${o.asOf}</small></span></p>
+      <p class="fig"><b>${f2(o.mid)}</b><span>crore for 1 Kanal<small>Asking price,${range ? ` middle of ${range},` : ""} ${o.asOf}</small></span></p>
       <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus transfer fee, taxes and unpaid charges</a></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
       <p class="poss"><b>Possession:</b> ${b === "A" ? "July 2027, FGEHA's target" : `after Block A<span>. FGEHA's target for Block A is July 2027</span>`}.</p>
@@ -218,19 +218,20 @@ const SITE = {
   asphalt: [1400, 787, 700, "A new asphalt road in the scheme, with kerb stones on both sides"],
 };
 export const shot = (n, sizes) => { const [w, h, s, alt] = SITE[n]; return `<div class="ph ph-${n}"><img src="site/${n}-l.webp${fv()}" srcset="site/${n}-s.webp${fv()} ${s}w, site/${n}-l.webp${fv()} ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`; };
-// one photo from edge to edge: a frame of our own film, in its full size (3840 dots wide)
-const work = () => `<figure class="work"><picture><source media="(max-width: 760px)" srcset="site/work-p.webp${fv()}"><img src="site/work-w.webp${fv()}" srcset="site/work-w.webp${fv()} 1760w, site/work-x.webp${fv()} 2640w" sizes="100vw" width="2640" height="940" loading="lazy" decoding="async" alt="A yellow roller on the base of a new road. Behind it stand a dump truck and excavators, and far away the houses of the town"></picture><figcaption>Our photo from the site, 17\u00a0November 2026.</figcaption></figure>`;
+// three photos: a frame of our own film in its full size (3840 dots wide), the new road and the lamps
+const work = () => `<figure class="work"><div class="ph ph-work"><picture><source media="(max-width: 760px)" srcset="site/work-p.webp${fv()}"><img src="site/work-w.webp${fv()}" srcset="site/work-w.webp${fv()} 1760w, site/work-x.webp${fv()} 2640w" sizes="60vw" width="2640" height="940" loading="lazy" decoding="async" alt="A yellow roller on the base of a new road. Behind it stand a dump truck and excavators, and far away the houses of the town"></picture></div>${shot("asphalt", "(max-width: 760px) 46vw, 34vw")}${shot("lamps", "(max-width: 760px) 46vw, 34vw")}<figcaption>Our photos from the site, 17\u00a0November 2026: earthwork, a new road and street lamps.</figcaption></figure>`;
 export function timeline(m) { // the buying guide has it too (tools/static-pages.js)
-  const t0 = T(MILESTONES[0][0]), t1 = T(MILESTONES[MILESTONES.length - 1][0]), pos = (t) => Math.min(100, Math.max(0, ((t - t0) / (t1 - t0)) * 100));
+  const days = MILESTONES.map(([d]) => T(d)), last = days.length - 1, i0 = Math.max(0, days.filter((d) => d <= m.now).length - 1), now = Math.min(last, i0 + (i0 < last ? Math.max(0, (m.now - days[i0]) / (days[i0 + 1] - days[i0])) : 0)); // now: 2.3 is a third of the way from the third date to the fourth
   const mon = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-  const now = pos(m.now), pics = dateArt(), at = (p) => `--at:${p.toFixed(1)}%;--d:${(0.15 + 1.6 * Math.min(1, p / Math.max(now, 1))).toFixed(2)}s`; // --d: the line reaches this date
-  return `<ol class="tl" style="--now:${now.toFixed(1)}%">${MILESTONES.map(([d, t, s], i) => { const done = T(d) <= m.now, p = pos(T(d)); return `<li class="${done ? "done" : "next"}${p > 99 ? " last" : ""}" style="${at(p)}">${pics[i] || ""}<time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`; }).join("")}${now < 99 ? `<li class="now" aria-hidden="true" style="${at(now)}"><b>Today</b></li>` : ""}</ol>`;
+  const pics = dateArt(), at = (p) => `--d:${(0.15 + 1.6 * Math.min(1, p / Math.max(now, 0.01))).toFixed(2)}s`; // --d: the line reaches this date
+  return `<ol class="tl" style="--n:${last + 1};--now:${now.toFixed(3)}">${MILESTONES.map(([d, t, s], i) => `<li class="${days[i] <= m.now ? "done" : "next"}" style="${at(i)}">${pics[i] || ""}<time datetime="${d}">${mon(d)}</time><b>${esc(t)}</b><span>${esc(s)}</span></li>`).join("")}${now < last ? `<li class="now" aria-hidden="true" style="${at(now)}"><b>Today</b></li>` : ""}</ol>`;
 }
 function dates(m) {
   return `<section class="paper p-dates" id="dates" data-tone="ink"><div class="wrap">
       <h2>From development to possession.</h2>
       ${timeline(m)}
-    </div>${work()}</section>`;
+      ${work()}
+    </div></section>`;
 }
 const ticks = (list) => `<ul class="ticks">${list.map((q) => `<li>${q}</li>`).join("")}</ul>`;
 export const stepList = (pics = stepArt()) => `<ol class="st5">${STEPS.map(([t, d, say, list], i) => `<li><b>${t}</b><div><p>${d}</p>${list ? `<div class="chk"><p>${say}</p>${ticks(list)}</div>` : ""}</div>${pics[i] || ""}</li>`).join("")}</ol>`;
@@ -239,14 +240,14 @@ function steps() {
   return `<section class="paper p-steps" id="steps" data-tone="dark"><div class="wrap">
       <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><p class="lead">Six steps. We do them with you.</p></div>
       ${stepsBrief()}
-      <div class="stepend"><div><h3>Do not pay before we check the papers.</h3><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
-        <div><p>Our five checks:</p>${ticks(STEPS[1][3])}</div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}</div></div>
+      <div class="stepend" id="checks"><div><h3>Do not pay before we check the papers.</h3><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
+        <div><p>Our five checks:</p>${ticks(STEPS[1][3])}</div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}<p class="to"><a class="link" href="#questions" data-open="token">Who holds my token money?</a></p></div></div>
     </div></section>`;
 }
 function questions(m) {
   return `<section class="paper p-faq" id="questions" data-tone="ink"><div class="wrap two">
       <div class="say2 stick"><h2>What buyers ask us.</h2><div class="other"><p>Do you have a different question?</p><a class="btn line" href="${wa(m, "I have a question about plots in DHA Margalla Orchard: ")}" target="_blank" rel="noopener">Ask us on WhatsApp</a></div></div>
-      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a)}</details>`).join("")}</div>
+      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : /token money/.test(q) ? ' id="token"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a)}</details>`).join("")}</div>
     </div></section>`;
 }
 
@@ -264,10 +265,10 @@ export function bookCard(m) {
   return `<form class="enq" id="bookForm" novalidate><h3>Your name and number</h3>
     ${about ? `<p class="about">About ${esc(about)}</p>` : ""}
     <label><span>Your name</span><input id="bk_name" autocomplete="name" required value="${esc(f.name || "")}"></label>
-    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, add your country code.</small></label>
+    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, start with your country code, for example +971.</small></label>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${send("top")}
-    <p class="when2">We call between 9 am and 9 pm, Pakistan&nbsp;time.</p>${meet(m, "btn line wide")}
+    <p class="when2">We call between 9 am and 9 pm in&nbsp;Pakistan. That is 8 am to 8 pm in&nbsp;Dubai.</p>${meet(m, "btn line wide")}
     <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
     <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
       <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}

@@ -71,7 +71,7 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
   }
 
   // links: a page that is there, or a place on the home page
-  const PLACE = /^\/(#(home|site|where|numbers|prices|dates|steps|questions|book(-[a-h])?|plan(-[a-h])?))?$/, seen = new Set();
+  const PLACE = /^\/(#(home|site|where|numbers|prices|dates|steps|checks|questions|book(-[a-h])?|plan(-[a-h])?))?$/, seen = new Set();
   for (const p of PAGES) { await page.at(p); for (const h of await page.$$eval('a[href]', (l) => l.map((a) => a.getAttribute('href')))) seen.add(h.startsWith('#') ? p + h : h); }
   for (const h of seen) {
     if (/^(https:|tel:|mailto:)/.test(h) || PLACE.test(h)) continue;

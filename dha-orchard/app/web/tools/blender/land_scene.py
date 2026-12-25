@@ -105,8 +105,8 @@ def terrain(k, fine):                                                           
 def buildings():
     B = np.load(LAND + '/buildings.npz'); P, S, H, C, Y, DS, L = B['pts'], B['start'], B['h'], B['c'], B['y'], B['ds'], B['lum']; rng = np.random.default_rng(11)
     keep = np.flatnonzero(DS > .012); n = len(keep); cnt = (S[1:] - S[:-1])[keep]; say('buildings', n)
-    roofs = np.float32([(.40, .375, .325), (.56, .54, .49), (.30, .165, .105), (.38, .315, .235), (.29, .29, .285), (.17, .165, .155)]); walls = np.float32([(.42, .38, .31), (.50, .46, .39), (.36, .31, .24), (.30, .18, .12), (.44, .42, .38), (.40, .33, .24)])
-    ri, wi = rng.choice(6, n, p=(.30, .22, .13, .19, .08, .08)), rng.choice(6, n, p=(.26, .24, .16, .08, .14, .12)); tone = .86 * np.clip(rng.normal(1, .16, n), .6, 1.4) * np.clip(.72 + L[keep] * 1.9, .7, 1.15)
+    roofs = np.float32([(.215, .209, .197), (.37, .368, .352), (.185, .083, .052), (.215, .176, .125), (.105, .105, .104), (.140, .116, .091)]); walls = np.float32([(.43, .418, .392), (.345, .303, .240), (.235, .233, .226), (.22, .116, .075), (.290, .247, .187), (.245, .286, .283)])
+    ri, wi = rng.choice(6, n, p=(.34, .12, .15, .13, .14, .12)), rng.choice(6, n, p=(.24, .22, .22, .13, .14, .05)); tone = .86 * np.clip(rng.normal(1, .17, n), .6, 1.4) * np.clip(.72 + L[keep] * 1.9, .7, 1.15)
     rc, wc = roofs[ri] * tone[:, None], walls[wi] * tone[:, None]; near = (DS[keep] < 5.5)
     vs, ls, st, cc, uu, rr, nv, nl = [], [], [0], [], [], [], 0, 0
     def add(v, f, col, uv, r):                                                   # v: (k,3), f: list of index lists (as an array of equal length)
@@ -133,7 +133,7 @@ def buildings():
     me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.vstack(uu).astype(np.float32).ravel()); me.attributes.new('rnd', 'FLOAT', 'CORNER').data.foreach_set('value', np.concatenate(rr)); obj('buildings', me); say('building mesh', len(st) - 1, 'faces')
 
 def town():                                                                       # what makes the houses a town (land_data.py --town): walls around the yards, upper floors, solar panels, trees in the yards. Illustration only
-    T = np.load(LAND + '/town.npz'); rng = np.random.default_rng(31); cols = np.float32([(.42, .38, .31), (.50, .46, .39), (.36, .31, .24), (.30, .18, .12), (.44, .42, .38), (.40, .33, .24)]); roofs = np.float32([(.40, .375, .325), (.56, .54, .49), (.38, .315, .235), (.29, .29, .285)])
+    T = np.load(LAND + '/town.npz'); rng = np.random.default_rng(31); cols = np.float32([(.41, .402, .378), (.335, .297, .234), (.238, .235, .227), (.22, .120, .078), (.290, .247, .187), (.262, .240, .202)]); roofs = np.float32([(.215, .209, .197), (.355, .353, .337), (.215, .176, .125), (.108, .108, .107)])
     V, C_, U_ = [], [], []                                                       # faces with four corners, their colour (alpha 0: a wall with windows, 1: without), their place on the wall in metres
     def quads(v, col, uv=None): V.append(np.asarray(v, np.float32)); C_.append(np.repeat(np.asarray(col, np.float32)[:, None], 4, 1)); U_.append(np.zeros((len(v), 4, 2), np.float32) if uv is None else np.asarray(uv, np.float32))
     def block(c, u, a, b, z0, z1, side, top):                                    # boxes: c middle, u long side, a and b half sizes
@@ -308,7 +308,8 @@ def sharp(n_, r_, mp, out, air=None):                                           
     else: SCH = SCH or Scheme(LAND); a, al = (SCH.paint_large if air else SCH.paint)(xa, xb, za, zb, int((xb - xa) * M / mp), air); low = al.min(); cv2.imwrite(f, np.dstack([a[..., ::-1], (al * 255).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 1])
     m, n = mat('sharp'); im_ = img(f); im_.name = 'sharp'; im_.alpha_mode = 'CHANNEL_PACKED'; t = n('ShaderNodeTexImage', None, image=im_, i_0=n('ShaderNodeUVMap'), interpolation='Cubic', extension='EXTEND'); pos = n('ShaderNodeNewGeometry')
     g = [n('ShaderNodeTexNoise', i_Vector=pos, i_Scale=s, i_Detail=2.) for s in (4.2, .55, .09)]; h_ = n.math('ADD', n.math('MULTIPLY', g[0], .16), n.math('ADD', n.math('MULTIPLY', g[1], .30), n.math('MULTIPLY', g[2], 1.2)))
-    dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=.55, i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if low > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
+    soft = n('ShaderNodeSeparateColor', None, mode='HSV', i_0=t.outputs[0]).outputs[1]      # asphalt, kerbs and paths are grey (little colour): they are smooth, only grass and earth are rough
+    dif = n('ShaderNodeBsdfDiffuse', i_0=t.outputs[0], i_1=.6, i_2=n('ShaderNodeBump', i_Strength=n.ramp(soft, .22, .40, .05, .55), i_Distance=1., i_Height=h_)); n('ShaderNodeOutputMaterial', None, i_0=dif if low > .99 else n('ShaderNodeMixShader', i_0=t.outputs[1], i_1=n('ShaderNodeBsdfTransparent'), i_2=dif))
     z = -.006 * M + .05; me = mesh('sharp', [(xa * M, -zb * M, z), (xb * M, -zb * M, z), (xb * M, -za * M, z), (xa * M, -za * M, z)], [0, 4], [0, 1, 2, 3], m); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.float32([0, 0, 1, 0, 1, 1, 0, 1])); obj('sharp', me); return f
 def shoot(name, out):
     if SKY: c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); rx, ry = W, W // 2      # the middle of the picture looks north (+X), west is on the left

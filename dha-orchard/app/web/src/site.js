@@ -6,13 +6,13 @@ import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML, WAY, WAY2 } from "./plan.js";
-import { head, foot, waHref } from "./home-view.js";
+import { head, foot, waHref, ICON } from "./home-view.js";
 import SQUARE from "./block-views.json";
 import { setHome, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
-export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
+export const HOME_SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "checks", "questions", "book", "plan", ..."abcdefgh"].map((h) => (h.length > 1 ? h : "plan-" + h)); // #plan-a opens the numbered plan at Block A
 const SITE_PAGES = [...HOME_SECTIONS, ...Object.keys(OLD), "account", "signin"];
 export const isPlace = (h) => SITE_PAGES.includes(h) || /^(plan-[a-h]-\d{1,4}|book-[a-h])$/.test(h); // #plan-b-310 opens the plan at that plot (the link of the button "Share"). #book-a opens the form, and the form knows the block (the links of the block pages)
 export const sectionOf = (h) => OLD[h] || (/^book-/.test(h) ? "book" : h) || "home";
@@ -71,8 +71,8 @@ function cardHTML(id) {
   const p = G.geo.plots[id], sz = SIZES[p.size], no = plotNo(), o = PRICED.includes(p.block) && p.size === "1K" ? outlook(p.block) : null, cr = (v) => String(+v.toFixed(2));
   const name = no ? "Plot " + esc(id) : "A plot in Block " + p.block, price = o ? `${sz.label} plots in Block ${p.block} ask ${o.today[1] > o.today[0] ? cr(o.today[0]) + " to " + cr(o.today[1]) : cr(o.mid)} crore (${o.asOf.replace("Oct", "October").replace("Nov", "November")}).` : "Ask us for the price today.";
   const what = no ? "plot " + id : "a plot in Block " + p.block, send = share(`${what[0].toUpperCase() + what.slice(1)} (${sz.label}) in DHA Margalla Orchard, on the official plan:`, "#plan-" + (no || p.block).toLowerCase());
-  return `<div class="plotcard"><button type="button" class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><a class="x send" target="_blank" rel="noopener" href="${send}" aria-label="Send this plot to a person on WhatsApp" title="Send this plot to a person">${SVG('<path d="M12 15V4M8 7.6 12 4l4 3.6M6 12.5V19h12v-6.5"/>')}</a><h3>${name}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${no ? "" : ". Its number is not clear on the plan: ask us."}</p><p>${price} The plan does not show which plots are for sale.</p>
-    <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${p.block}">Book a call<span class="sr"> about this plot</span></a><a class="btn line" target="_blank" rel="noopener" href="${wa(`I want to know about ${what} (${sz.label}) in DHA Margalla Orchard.`)}">WhatsApp</a>${S.user && !S.me && no && S.mode !== "artifact" ? `<button type="button" class="btn line" data-saveplot="${esc(id)}">${saved().includes(id) ? "Saved" : "Save plot"}</button>` : ""}</div></div>`;
+  return `<div class="plotcard"><button type="button" class="x" data-act="closePlot" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6 6 18"/>')}</button><a class="x send" target="_blank" rel="noopener" href="${send}" aria-label="Send this plot to a person on WhatsApp" title="Send this plot to a person">${SVG('<path d="M12 15V4M8 7.6 12 4l4 3.6M6 12.5V19h12v-6.5"/>')}</a><h3>${name}</h3><p>${sz.label}, ${sz.dims}${sz.sqyd ? `, ${sz.sqyd} sq yd` : ""}${no ? "" : ". Its number is not clear on the plan: ask us."}</p><p>${price} Not every plot is for sale. Ask us about ${no ? "this one" : "it"}.</p>
+    <div class="row"><a class="btn rose" target="_blank" rel="noopener" href="${wa(`is ${what} (${sz.label}) in DHA Margalla Orchard for sale, and for how much?`)}">${ICON.chat}Ask if it is for sale<span class="sr">, on WhatsApp</span></a><a href="#book" class="btn line" data-act="askPlot" data-block="${p.block}">Book a call<span class="sr"> about this plot</span></a>${S.user && !S.me && no && S.mode !== "artifact" ? `<button type="button" class="btn line" data-saveplot="${esc(id)}">${saved().includes(id) ? "Saved" : "Save plot"}</button>` : ""}</div></div>`;
 }
 let shown = "";
 function drawCard() {
@@ -143,7 +143,7 @@ export async function openMap(b, pt, plot) {
     P.set(first, calm() ? "" : "bare"); pics.style.opacity = 0; if (src) await P.photo(src[1], SQUARE[b]); await P.paved(700); if (my !== turn) return;
     layer.classList.add("fade"); P.land(); if (plot) P.aim(plot); await wait(calm() ? 0 : 300); if (my !== turn) return; uncover(); setTimeout(come, plot ? 900 : 620); await P.go(view, plot ? 1500 : 1200); if (my !== turn) return;
   } else if (canFly()) {
-    const via = own && P.over(own, view); part = via ? [0.22, 0.42] : [0.36, 0.66]; P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead((via ? WAY2 : WAY).map((f) => landSheet(f, view, win, via))); await frame();   // via: first over the whole block, then down
+    const via = own && P.over(own, view); part = via ? [0.09, 0.42] : [0.26, 0.64]; P.set(view, "fly"); P.follow(landSheet(), 0); if (plot) P.aim(plot); P.ahead((via ? WAY2 : WAY).map((f) => landSheet(f, view, win, via))); await frame();   // via: first over the whole block, then down
     if (my === turn) await flyIn(view, win, (m, f) => { if (P && my === turn) { P.follow(m, soft(...part, f)); if (f > (via ? 0.975 : 0.94)) come(); } }, via ? (plot ? 2200 : 1900) : plot ? 1750 : 1500, own, via);
     if (my !== turn) return;
   } else { // without the live land the plan comes in over the page, a little wider, and settles

@@ -14,8 +14,8 @@ def C(*l): return np.float32(l)
 class Scheme:
     def __init__(s, land):
         Q = np.load(land + '/scheme.npz'); s.use, dr, s.dsch, ins, s.hw = (Q[k] for k in ('use', 'dr', 'dsch', 'inside', 'hw'))
-        s.dr = cv2.GaussianBlur(dr.astype(np.float32), (0, 0), 1.1)                # soft: a line at a fixed distance has no steps
-        s.ins = cv2.GaussianBlur(ins.astype(np.float32), (0, 0), 5 / MU); s.masks = [cv2.GaussianBlur((s.use == u).astype(np.float32), (0, 0), 1.3) for u in range(7)]
+        s.dr = cv2.GaussianBlur(dr.astype(np.float32), (0, 0), 1.7)                # soft: a line at a fixed distance has no steps
+        s.ins = cv2.GaussianBlur(ins.astype(np.float32), (0, 0), 5 / MU); s.masks = [cv2.GaussianBlur((s.use == u).astype(np.float32), (0, 0), 1.6) for u in range(7)]
         s.park = nd.distance_transform_edt(s.use == 3).astype(np.float32) * MU
         g = json.load(open(PUB + '/plotdata.json')); k = PW / g['w']; r = np.random.default_rng(17)
         s.plots = [(np.array(q[3], float).reshape(-1, 2) * k, q[1]) for q in g['plots']]; s.tone = np.clip(r.normal(.72, .21, len(s.plots)), .12, 1); s.val = 1 + r.uniform(-.09, .09, len(s.plots)); r = np.random.default_rng(23); s.earth = np.where(r.random(len(s.plots)) < .30, r.uniform(.25, 1., len(s.plots)), 0).astype(np.float32); s.dark = r.uniform(.84, 1.10, len(s.plots)).astype(np.float32)
@@ -46,9 +46,10 @@ class Scheme:
         med = road & wide & (ds > 18.6); c[med] = (.058, .106, .026); c[road & wide & (ds > 18.0) & (ds <= 18.6)] = (.46, .45, .42); lane = road & ~med & (ds > e1)
         if air:                                                                    # only the dots of the lanes are touched: the picture is large
             q = np.flatnonzero(lane & ~line); jz, ix = np.divmod(q, w); f = np.float32; far_ = np.clip((np.hypot(f(xs)[ix] - f(air[0]), f(zs)[jz] - f(air[1])) / f(air[2]) - .70) / .26, 0, 1)[:, None]; W_ = wide.ravel()[q]; e_ = e1.ravel()[q].astype(f)
-            wear = np.cos((ds.ravel()[q] - np.where(W_, f(7.5), e_)) / np.where(W_, f(3.27), np.maximum(hw.ravel()[q] - e_, f(2.8))) * f(4 * np.pi)); old = C(.120, .119, .115) * (1 + .07 * big.ravel()[q] - .07 * wear)[:, None]
+            wear = np.cos((ds.ravel()[q] - np.where(W_, f(7.5), e_)) / np.where(W_, f(3.27), np.maximum(hw.ravel()[q] - e_, f(2.8))) * f(4 * np.pi)); old = C(.078, .081, .082) * (1 + .035 * big.ravel()[q] - .09 * wear)[:, None]
             c = c.reshape(-1, 3); c[q] = old * (1 - far_) + c[q] * far_; c = c.reshape(h, w, 3); del q, jz, ix, far_, W_, e_, wear, old      # wheel tracks a little lighter than the middle of the lane; far away the asphalt is as dark as on the land around
-        c *= (1 + fine * np.where(lane, .45, 1.))[..., None]
+        if air: k_ = road & (ds >= e1) & (ds < e1 + .42); c[k_] = (.52, .515, .49)
+        c *= (1 + fine * np.where(lane, .28 if air else .45, 1.))[..., None]
         P = lambda p: np.round(((p - (PW / 2, PH / 2)) / U - (xa, za)) / st * 8).astype(np.int32); x0, x1, y0, y1 = xa * U + PW / 2, xb * U + PW / 2, za * U + PH / 2, zb * U + PH / 2
         see = np.flatnonzero((s.box[:, 2] > x0 - 4) & (s.box[:, 0] < x1 + 4) & (s.box[:, 3] > y0 - 4) & (s.box[:, 1] < y1 + 4)); id_ = np.zeros((h, w), np.int32)
         for j, i in enumerate(see): cv2.fillPoly(id_, [P(s.plots[i][0])], j + 1, cv2.LINE_8, 3)
@@ -56,7 +57,7 @@ class Scheme:
             t = np.concatenate([[0], s.tone[see]])[id_] + big * .10 + n(((5, .10), (2.2, .07))); t = np.clip(t, 0, 1)[..., None]; v = np.concatenate([[1], s.val[see]])[id_][..., None]
             pk = id_ > 0; c[pk] = ((C(.204, .200, .096) * (1 - t) + C(.078, .134, .038) * t) * v * (1 + fine * 1.15)[..., None])[pk]
             if air:                                                                # near the camera: calmer green, more difference between two plots, and open earth on some of them
-                e = np.concatenate([[0], s.earth[see]])[id_]; e = e * np.clip((n(((7, .55), (19, .5), (2.6, .25))) + 1.5 * e - .55) / .7, 0, 1); q = pk; far_ = np.clip((np.hypot(*np.meshgrid(np.float32(xs - air[0]), np.float32(zs - air[1]))) / np.float32(air[2]) - .70) / .26, 0, 1)
+                e = np.concatenate([[0], s.earth[see] * .8])[id_]; e = e * np.clip((n(((7, .55), (19, .5), (2.6, .25))) + 1.5 * e - .55) / .7, 0, 1); q = pk; far_ = np.clip((np.hypot(*np.meshgrid(np.float32(xs - air[0]), np.float32(zs - air[1]))) / np.float32(air[2]) - .70) / .26, 0, 1)
                 lum = (c @ C(.2126, .7152, .0722))[..., None]; w1 = np.concatenate([[1], s.dark[see]])[id_][..., None]; a_ = (c * .86 + lum * .14) * w1; a_ = a_ * (1 - e[..., None]) + (C(.226, .196, .132) * (1 + fine * 1.3 + .06 * big)[..., None]) * e[..., None]; c[q] = (a_ * (1 - far_[..., None]) + c * far_[..., None])[q]; del a_, lum, w1, e, far_
             _, lab = cv2.distanceTransformWithLabels((~pk).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); near = np.zeros(lab.max() + 1, np.int32); near[lab[pk]] = id_[pk]; full = np.where((us == 2) | pk, near[lab], -1)   # the narrow strip between two plots belongs to the nearest plot
             gap = (us == 2) & ~pk; t2 = np.concatenate([[0], s.tone[see]])[near[lab]][..., None]; c[gap] = ((C(.204, .200, .096) * (1 - t2) + C(.078, .134, .038) * t2) * (1 + fine * 1.15)[..., None])[gap]

@@ -62,10 +62,12 @@ float sunlit(vec3 l) { return clamp(1. - .7 * l.b / max(l.r, 1e-3), 0., 1.); }
 
 uniform vec4 uMist;                                                               // on the way to the plan: colour of land that has no picture yet, and how much of the light of the plan is there
 #define PLANLIGHT smoothstep(.08, .46, uMist.a)
+uniform vec4 uLife;                                                               // how much of the living light; way from tS0 to tS1; way from tU0 to tU1; how strong the sun is
+uniform vec4 uLamp;                                                               // height under which the last sun is gone; the night comes: 0..1, or -1; how dark the day pictures get; how much cloud
 struct Look { vec2 uv; float in_; float w; };                                     // where a point lies in a still
 Look find(mat4 M, vec4 p, float hold) {
   vec4 c = M * p; float w = max(c.w, 1e-3); vec2 n = c.xy / w, e = 1. - abs(n);
-  float lo = mix(0., -.05, hold), far = (p.w < .5 ? 1. : smoothstep(5., 16., w)) * (1. - smoothstep(0., .02, uMist.a)); // between two stills: far land and sky get a wide soft edge to the sides, so that the air of both meets without a line
+  float lo = mix(0., -.05, hold), way = smoothstep(0., .02, uMist.a), far = mix(p.w < .5 ? 1. : smoothstep(5., 16., w), uLife.x * min(1., 3. * uLamp.z), way); // between two stills: far land and sky get a wide soft edge to the sides, so that the air of both meets without a line. On the way to the plan only at night: beside the picture there is no light
   return Look(vec2(.5 + .5 * n.x, .5 - .5 * n.y), c.w > .02 ? smoothstep(lo, mix(.1, 0., hold), e.y) * smoothstep(lo, mix(mix(.1, .55, far), 0., hold), e.x) : 0., w);
 }
 // what the model of light and air misses at this place, as a soft difference of colours: it makes the base and the still meet without a
@@ -90,13 +92,12 @@ vec2 turnOver(float t, float a, float b) { float c = .5 + clamp(.15 * log2((a + 
 // ---- the living light of the first picture (src/land-life.js): five pictures from one camera, mixed for every dot
 const LIFE = `
 uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from (day) and to (dusk); the land in the sun, from (high) and to (low), and while the lamps are on tU0 is the night; clouds: four soft noises that repeat
-uniform vec4 uLife;                                                               // how much of the living light; way from tS0 to tS1; way from tU0 to tU1; how strong the sun is
 uniform vec4 uWind;                                                               // where the wind has carried the clouds: over the land (north, east), in the sky (north, east)
-uniform vec4 uLamp;                                                               // height under which the last sun is gone; the night comes: 0..1, or -1; how dark the day pictures get; how much cloud
 uniform float uLit;                                                               // the lamps come on: 0..1
 uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
+uniform vec2 uSide;                                                               // where that glow is (north, east): in the west in the evening, in the east in the morning
 #define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
-vec3 beside(vec2 uv) { uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, 4.5).rgb, textureLod(tU0, uv, 4.5).rgb, uLamp.y) : textureLod(tS1, uv, 4.5).rgb; } // evening and night beside the picture: the soft colours of its edge
+vec3 beside(vec2 uv) { vec2 u = max(abs(uv - .5) - .5, 0.); float l = 4.5 + 3. * smoothstep(0., .3, u.x + u.y); uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, l).rgb, textureLod(tU0, uv, l).rgb, uLamp.y) : textureLod(tS1, uv, l).rgb; } // evening and night beside the picture: the soft colours of its edge, softer with the distance, or they show as stripes
 float sunAt(vec2 p) {                                                             // sunlight that comes through the clouds above this place
   vec2 q = p - uWind.xy; float n = texture(tCloud, q / 23.).r * .72 + texture(tCloud, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006).g * .28;
   float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
@@ -120,7 +121,7 @@ float lampAt(vec3 p) {
 // when the sun is gone, the sky over the hills is gold, then rose, before it gets blue: the long way through the air takes the blue out of the light.
 // l: the light of the picture, h: height over the horizon (radians), d: direction from above, k: how much of it
 vec3 glow(vec3 l, float h, vec2 d, float k, float more) {
-  k *= uCloud.w * exp(-pow(max(h - .04, 0.) / .13, 2.)) * mix(.6, 1.15, smoothstep(-.5, .8, dot(d, vec2(.27066, -.96267)))); float u = smoothstep(0., .12, h);
+  k *= uCloud.w * exp(-pow(max(h - .04, 0.) / .13, 2.)) * mix(.6, 1.15, smoothstep(-.5, .8, dot(d, uSide))); float u = smoothstep(0., .12, h);
   return l * exp(-k * mix(vec3(0., .62, 1.25), vec3(0., .46, .26), u)) + k * more * mix(vec3(1.6, .42, .03), vec3(.5, .1, .14), u);
 }
 vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
@@ -296,7 +297,7 @@ float streaks(vec3 d) {                                                         
 vec3 heaven(vec2 uv, vec3 d) {
   vec3 a = mix(texture(tS0, uv).rgb, texture(tS1, uv).rgb, uLife.y), u = texture(tU0, uv).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, texture(tU1, uv).rgb, uLife.z), uLife.w);
   if (uCloud.w > 0.) a = toShow(glow(toLight(a), asin(clamp(d.y, -1., 1.)), normalize(d.xz), 1., 1.));
-  float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), vec2(.27066, -.96267)), 0.), 3.)); return toShow(mix(l, sun, n));
+  float n = streaks(d) * .66; if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + uCloud.rgb * (.72 + .7 * pow(max(dot(normalize(d.xz), uSide), 0.), 3.)); return toShow(mix(l, sun, n));
 }
 `;
 export const skyFS = VERSION + PRECISION + PICTURES + LIFE + HEAVEN + `
