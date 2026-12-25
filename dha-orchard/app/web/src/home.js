@@ -21,11 +21,12 @@ const FV = typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : "";
 const touch = matchMedia("(pointer: coarse)").matches; // a finger scrolls the page on another thread than this script: there the headline stays normal text
 const UNIT = 4367 / 2096.1, plan2 = (x, y) => [(x * UNIT - 2183.5) / 436.7, (y * UNIT - 1787.5) / 436.7]; // a point of the traced plan (plotdata.json, 2096 units wide) on the land
 
-// names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right, what is different on phones and upright tablets].
-// under: the plate hangs so far under its point. tall: a longer line on tablets, in parts of the width. There the names at the gate stand close together: so each one is near its own point, and none lies on the yellow road
+// names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right, more].
+// under: the plate hangs so far under its point. stem: the line on phones. tall and wide: the line on upright tablets and on wide screens, in parts of the width.
+// The names at the gate stand close together: so each one is near its own point, and none lies on the yellow road
 const GATE = [-3.862, 0.03, -3.898];
 const PLACES = [
-  ["Main gate", ...GATE, 1, { under: 12 }], ["COMSATS University", -4.35, 0.03, -4.95, 1, { stem: 40, tall: 0.128 }], ["Park Road", 0.6, 0.03, -5.97, 1, { a: -1 }], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
+  ["Main gate", ...GATE, 1, { under: 12 }], ["COMSATS University", -4.35, 0.03, -4.95, 1, { stem: 40, tall: 0.128, wide: 0.046 }], ["Park Road", 0.6, 0.03, -5.97, -1], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
   ["Rawal Lake", 12.2, 0.1, -12.6, 0],
 ];
 const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
@@ -374,7 +375,7 @@ function middles(i) {
 function names(s) {
   const want = new Map();
   if (s.act === "gate") want.set("Main gate", { html: "Main gate", p: GATE });
-  if (s.act === "where") { for (const [t, x, h, z, a, near] of PLACES) want.set(t, { html: H.m.phone && a ? t.replace(" University", "") : t, p: [x, h, z], a, ...(H.m.stack && near), ...(H.m.stack && !H.m.phone && near && near.tall && { stem: Math.round(near.tall * innerWidth) }) }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
+  if (s.act === "where") { const short = H.m.phone || (!H.m.stack && innerWidth < 1440); for (const [t, x, h, z, a, near] of PLACES) want.set(t, { html: short ? t.replace(" University", "") : t, p: [x, h, z], a, ...near, ...(near && near.tall && !H.m.phone && { stem: Math.round((H.m.stack ? near.tall : near.wide) * innerWidth) }) }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
   const letters = s.act === "numbers" ? (G.geo ? Object.keys(G.geo.blocks) : []) : s.block ? [s.block] : [];
   for (const b of letters) { if (G.geo && G.geo.blocks[b]) { const [x, z] = middles(s.block ? FIRST + PRICED.indexOf(b) : PLAN)[b]; want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);
