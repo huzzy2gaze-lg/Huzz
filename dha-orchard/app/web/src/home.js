@@ -546,7 +546,7 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.proof,.bothpic")];
+  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.work,.bothpic")];
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);

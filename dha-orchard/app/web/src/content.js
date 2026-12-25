@@ -28,7 +28,7 @@ export const MILESTONES = [
 
 // An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }. A point is one text, or [first words, text]
 export const FAQ = [
-  ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). The transfer is the same.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA."]], then: "Ask us about your case before you book a flight." }],
+  ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."]], then: "Ask us before you book the flight." }],
   ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
   ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
@@ -43,7 +43,8 @@ export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
 export const HOME_FAQ = FAQ.slice(0, 5);
 
-// [name, text, words before the list and the list itself (only where a step has one)]
+// [name, text, words before the list and the list itself (only where a step has one)]. The buying guide has all of it; the home page has STEPS_BRIEF
+export const STEPS_BRIEF = ["We answer your questions and help you choose a plot.", "We check the plot and the seller, and tell you what we find.", "You agree the price, pay the first part of it and get a signed receipt.", "The No Demand Certificate shows that nothing is owed on the plot.", "You and the seller go to FGEHA in Islamabad. You pay the rest.", "FGEHA gives you the allotment letter in your name."];
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
   ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],

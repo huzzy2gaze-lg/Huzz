@@ -8,9 +8,9 @@ const PLOTS = JSON.parse(fs.readFileSync(path.join(W, 'public/plotdata.json'))).
 const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', '/404'];
 (async () => {
   const b = await chromium.launch(), errs = [];
-  const open = async (w, h, more = {}) => {
+  const open = async (w, h, { gl, ...more } = {}) => { // gl: the page finds 3D (then it has the button "Look around from the air")
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 600, hasTouch: w < 600, serviceWorkers: 'block', ...more });
-    await ctx.route('https://wa.me/**', (r) => r.fulfill({ body: 'wa' })); await ctx.addInitScript(() => { delete window.WebGL2RenderingContext; });
+    await ctx.route('https://wa.me/**', (r) => r.fulfill({ body: 'wa' })); if (!gl) await ctx.addInitScript(() => { delete window.WebGL2RenderingContext; });
     const page = await ctx.newPage(); page.on('pageerror', (e) => errs.push(page.url() + ' ' + e.message)); page.on('response', (r) => { if (r.status() > 399 && r.url().startsWith(URL0)) errs.push(r.status() + ' ' + r.url()); });
     page.at = (p) => page.goto(URL0 + p + '.html', { waitUntil: 'load' }); page.done = () => ctx.close(); return page;
   };
@@ -45,13 +45,29 @@ const PAGES = ['/block-a', '/block-b', '/block-c', '/buying-guide', '/privacy', 
     const p = await open(w, h, { reducedMotion: 'reduce' }), bad = [];
     for (const k of 'abc') {
       await p.at('/block-' + k); bad.push(...(await p.evaluate(() => {
-        const R = (e) => e.getBoundingClientRect(), L = R(document.querySelector('.land')), names = [...document.querySelectorAll('.nm b')].filter((e) => e.offsetParent), out = [], hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
+        const R = (e) => e.getBoundingClientRect(), L = R(document.querySelector('.land')), names = [...document.querySelectorAll('.land .nm b')].filter((e) => e.offsetParent), out = [], hit = (a, b, m = 1) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
         const words = [...document.querySelectorAll('.spotsay > *')].map(R); if (names.length < 5) out.push('names ' + names.length);
         names.forEach((e, i) => { const r = R(e), d = R(e.parentElement); if (r.left < 4 || r.right > innerWidth - 4 || r.top < L.top + 4 || d.top > L.bottom - 8) out.push(e.textContent + ' is cut'); if (words.some((q) => hit(r, q))) out.push(e.textContent + ' lies on the words'); for (const f of names.slice(i + 1)) if (hit(r, R(f))) out.push(e.textContent + ' lies on ' + f.textContent); });
         const lines = [...document.querySelectorAll('.land svg')].filter((e) => getComputedStyle(e).display !== 'none'); if (lines.length !== 1 || lines[0].querySelectorAll('path').length !== 4) out.push('lines'); return out;
       })).map((t) => k + ': ' + t));
     }
     must(!bad.length, `the picture of the place at ${w}x${h}: ${bad.join(', ') || 'every name is free'}`); await p.done();
+  }
+
+  // the first screen of a block page: the name stands in its block and not on the line, the button lies on nothing, the price is there without a scroll
+  for (const [w, h] of [[2560, 1440], [1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [820, 1180], [768, 1024], [430, 932], [390, 844], [390, 664], [360, 640], [320, 568]]) {
+    const p = await open(w, h, { gl: true, reducedMotion: 'reduce' }), bad = [];
+    for (const k of 'abc') {
+      await p.at('/block-' + k); bad.push(...(await p.evaluate(() => {
+        const R = (e) => e.getBoundingClientRect(), out = [], on = (r, x, y, m) => x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m, foot = document.querySelector('.cbar') && document.querySelector('.cbar').offsetHeight ? R(document.querySelector('.cbar')).top : innerHeight;
+        const names = [...document.querySelectorAll('.fit .nm')].filter((e) => e.offsetParent), lines = [...document.querySelectorAll('.fit svg')].filter((e) => getComputedStyle(e).display !== 'none'); if (names.length !== 1 || lines.length !== 1) return [`${names.length} names, ${lines.length} drawings`];
+        const name = R(names[0].querySelector('b')), pin = R(names[0]), road = R(document.querySelector('.lookair')), path = lines[0].querySelector('path'), M = path.getScreenCTM(), L = path.getTotalLength(), P = Array.from({ length: 600 }, (_, i) => { const q = path.getPointAtLength((L * i) / 600).matrixTransform(M); return [q.x, q.y]; });
+        if (P.some(([x, y]) => on(name, x, y, 2))) out.push('the name lies on the line'); if (road.height && P.some(([x, y]) => on(road, x, y, 2))) out.push('the button lies on the line'); if (!road.height) out.push('no button'); if (on(road, name.left, name.bottom, 4) || on(road, name.right, name.bottom, 4)) out.push('the name lies on the button');
+        const q = new DOMPoint(pin.left, pin.top).matrixTransform(M.inverse()); if (!path.isPointInFill(q)) out.push('the point is not in the block'); if (name.top < R(document.querySelector('header')).bottom || name.left < 4 || name.right > innerWidth - 4) out.push('the name is cut');
+        for (const [n, e] of [['the headline', document.querySelector('h1')], ['the price', document.querySelector('.facts dd')], ['the button', document.querySelector('.lookair')]]) if (R(e).bottom > foot) out.push(`${n} ends ${Math.round(R(e).bottom - foot)} px below the screen`); return out;
+      })).map((t) => k + ': ' + t));
+    }
+    must(!bad.length, `the first screen of a block page at ${w}x${h}: ${bad.join(', ') || 'name, line, button and price are all right'}`); await p.done();
   }
 
   // links: a page that is there, or a place on the home page

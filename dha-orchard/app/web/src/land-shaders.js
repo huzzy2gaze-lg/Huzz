@@ -91,7 +91,8 @@ const LIFE = `
 uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from (day) and to (dusk); the land in the sun, from (high) and to (low), and while the lamps are on tU0 is the night; clouds: four soft noises that repeat
 uniform vec4 uLife;                                                               // how much of the living light; way from tS0 to tS1; way from tU0 to tU1; how strong the sun is
 uniform vec4 uWind;                                                               // where the wind has carried the clouds: over the land (north, east), in the sky (north, east)
-uniform vec4 uLamp;                                                               // height under which the last sun is gone; the lamps come on: 0..1, or -1; how dark the day pictures get; how much cloud
+uniform vec4 uLamp;                                                               // height under which the last sun is gone; the night comes: 0..1, or -1; how dark the day pictures get; how much cloud
+uniform float uLit;                                                               // the lamps come on: 0..1
 uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
 float sunAt(vec2 p) {                                                             // sunlight that comes through the clouds above this place
   vec2 q = p - uWind.xy; float n = texture(tCloud, q / 23.).r * .72 + texture(tCloud, vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006).g * .28;
@@ -103,7 +104,7 @@ float sunAt(vec2 p) {                                                           
 const vec2 AVENUE[8] = vec2[8](vec2(-3.86, -3.9), vec2(-1.86, -.5), vec2(-1.41, .17), vec2(-.96, .63), vec2(.39, 1.41), vec2(2.19, 1.61), vec2(3.09, 1.85), vec2(4.15, 2.8));
 vec3 dice(vec2 c) { vec3 q = fract(c.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float lampAt(vec3 p) {
-  float t = uLamp.y; if (t >= .99) return 1.;
+  float t = uLit; if (t >= .99) return 1.; if (t <= 0.) return 0.;
   float in_ = 1. - smoothstep(4.6, 5.6, length(p.xz * vec2(1., 1.18))), n = texture(tCloud, p.xz / 1.7).b, far = smoothstep(6., 17., length(p.xz)), town = .04 + .46 * smoothstep(.2, .8, n);
   town = smoothstep(mix(town, .06, far), mix(town + .3, .84, far), t); if (in_ <= 0.) return town;      // the far plain, seen flat: all of it together, softly
   vec2 q = p.xz / .46, i = floor(q); vec3 near = vec3(9., 9., 0.); float other = 0.;                   // the two nearest switches: between them the light goes over softly
