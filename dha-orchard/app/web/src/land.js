@@ -18,8 +18,9 @@ export async function makeLand(o) {
   if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
   const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "plan", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
   const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
-  const best = (d) => min(d || window.devicePixelRatio || 1, small ? 1.75 : 2), url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
-  const gl = canvas.getContext("webgl2", { alpha: false, antialias: best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
+  const most = !small ? 2 : min(innerWidth, innerHeight) < 600 ? 2.3 : 1.75, best = (d) => min(d || window.devicePixelRatio || 1, most), quick = (f) => (small ? min(f, 1.75) : f); // dots for each css px. A phone gets all dots of its pictures (900 for 390 px) when the page rests, and fewer while it moves
+  const url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : "");
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: small || best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
   if (!gl || gl.isContextLost()) throw new Error("no WebGL2");
   const stop = new AbortController(), trash = [];                                  // trash: what dispose() has to free
   const P = Object.fromEntries(["ground", "house", "sky", "sign", "line", "ribbon", "groundDepth", "houseDepth", "diff"].map((k) => [k, program(gl, SH[(k === "diff" ? "sky" : k) + "VS"], (o.debug ? (s) => s.replace("precision", "#define SHOW\nprecision") : (s) => s)(SH[k.endsWith("Depth") ? "depthFS" : k + "FS"]))]));       // debug (tests only): shows which source each dot uses
@@ -178,7 +179,7 @@ export async function makeLand(o) {
     if (alive) raf = raf || requestAnimationFrame(tick); else clock = 0;
   }
   function tempo(gap) { // the light has to run on a slow device too: fewer dots, or no moving light
-    if (!o.strict || !gap || gap > 1000 || lag.push(gap) < 14) return; const mid = lag.sort((a, b) => a - b)[7], next = [1.5, 1.25, 1].find((d) => d < S.dpr - 0.01); lag = []; if (mid < 55) return;
+    if (!o.strict || !gap || gap > 1000 || lag.push(gap) < 14) return; const mid = lag.sort((a, b) => a - b)[7], next = [1.75, 1.5, 1.25, 1].find((d) => d < S.dpr - 0.01); lag = []; if (mid < (S.dpr > 1.76 && small ? 42 : 55)) return;
     if (next) { S.rest = next; size(next); } else life.tire();
   }
   let rest = 0, ahead = 0, quiet = false, lag = [];                                // quiet: only the living light moves, the camera rests
@@ -244,7 +245,7 @@ export async function makeLand(o) {
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
     // drop, side: how far the picture of each place stands lower, or more to the right, on the screen (css px). Upright tablets show the land in a window above the words, tablets on their side beside the words
-    resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = S.top = f; slow = []; size(f); setPoses(); look(); wake(); },
+    resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = f; S.top = quick(f); slow = []; size(f); setPoses(); look(); wake(); },
     project([x, y, z]) { const n = (strip && strip.names && held()) || at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
     ground: groundAt,
     planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
