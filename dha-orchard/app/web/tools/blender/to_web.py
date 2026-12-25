@@ -3,8 +3,9 @@
   python3 to_web.py <work>/out <public/land>            shot-*.png, base-*.png, round-*.png, sky.png
   python3 to_web.py <work>/acc <public/land>            <w|p>-<lit|dim|low|dusk|late>.png (accent.py) -> light-<state>-<w|p>.webp
   ... fine                                              only the wide ones, as -x: 3456 dots, for laptops with a fine screen
-A phone gets smaller views (-p, 900 dots) and smaller grounds (-s). A picture all around (round-A.png) becomes one small file (-s) and
-four sharp quarters from left to right (-1 to -4); each quarter has a rim of 8 dots from its neighbours (src/around.js: PARTS, RIM)."""
+A phone gets smaller views (-p, 900 dots) and smaller grounds (-s). A picture all around (round-A.png) becomes one small file (-s), four
+sharp quarters from left to right (-1 to -4), and the same quarters with 1.5 times the dots for a fine screen (-x1 to -x4). Each quarter has
+a rim of 8 dots from its neighbours (src/around.js: PARTS, RIM)."""
 import sys, os
 from concurrent.futures import ProcessPoolExecutor
 import cv2, numpy as np
@@ -24,7 +25,7 @@ def jobs(src, fine):                                                            
         elif n == 'sky': yield f, n, None, 78; continue
         elif n.startswith('round-'):
             yield f, n.lower() + '-s', 2048, 62
-            for k in range(4): yield f, f'{n.lower()}-{k + 1}', k, 56
+            for k in range(4): yield f, f'{n.lower()}-{k + 1}', (k, 8192), 56; yield f, f'{n.lower()}-x{k + 1}', (k, 12288), 46
             continue
         else: continue
         if fine and v == 'w': yield f, name + '-x', 3456, q - 18                 # two of its dots lie on one point of the screen: less quality is enough
@@ -32,7 +33,11 @@ def jobs(src, fine):                                                            
 
 def one(src, out, f, name, w, q):
     a = cv2.imread(f'{src}/{f}'); o = f'{out}/{name}.webp'
-    if name.startswith('round-') and w < 4: q_ = a.shape[1] // 4; a = np.concatenate([a[:, -8:], a, a[:, :8]], 1)[:, w * q_:(w + 1) * q_ + 16]; w = None      # one quarter with its rims; the left and the right edge belong together
+    if isinstance(w, tuple):                                                     # one quarter with its rims; the left and the right edge of the picture belong together
+        k, full = w; w = None
+        if a.shape[1] < full and '-x' in name: return f'{name}: the picture has only {a.shape[1]} dots'
+        if a.shape[1] > full: a = cv2.resize(a, (full, round(a.shape[0] * full / a.shape[1])), interpolation=cv2.INTER_AREA)
+        p = a.shape[1] // 4; a = np.concatenate([a[:, -8:], a, a[:, :8]], 1)[:, k * p:(k + 1) * p + 16]
     if w and a.shape[1] < w: raise SystemExit(f'{f} is too small: {a.shape[1]} dots, it needs {w}')
     if w and a.shape[1] > w: a = cv2.resize(a, (w, round(a.shape[0] * w / a.shape[1])), interpolation=cv2.INTER_AREA)
     Image.fromarray(a[..., ::-1]).save(o, 'WEBP', quality=q, method=6); return f'{name} {a.shape[1]} x {a.shape[0]}, {os.path.getsize(o) // 1024} KB'

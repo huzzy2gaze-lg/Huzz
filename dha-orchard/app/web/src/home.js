@@ -85,6 +85,7 @@ function mount(root) {
   on(document, "visibilitychange", () => { if (document.hidden) H.video.pause(); else { H.film.k = -1; if (L && H.live) L.redraw(); ask(); } });
   on(window, "pageshow", (e) => { if (e.persisted && L && H.live) L.redraw(); });
   const ro = new ResizeObserver(() => { if (H) { H.dirty = true; ask(); } }); ro.observe(H.main); H.io.push(ro);
+  root.classList.toggle("noair", !window.WebGL2RenderingContext); on(root, "pointerover", aroundAhead); on(root, "focusin", aroundAhead);
   on(root, "click", click); on(root, "keydown", keys); on(root, "submit", submit, { capture: true });
   on(H.main, "pointermove", hover); on(H.main, "pointerleave", () => { if (L) L.pointer(0, 0); setHover(null); });
   on(root, "focusin", (e) => {
@@ -561,8 +562,9 @@ function stories() {
 // ---------------------------------------------------------------- clicks
 const SECTIONS = ["home", "site", "where", "numbers", "prices", "dates", "steps", "questions", "book"];
 function click(e) {
-  const t = e.target, map = t.closest("[data-mapopen]"), film = t.closest("[data-film]"), tab = t.closest("[data-tab3]"), a = t.closest('a[href^="#"]');
+  const t = e.target, map = t.closest("[data-mapopen]"), air = t.closest("[data-around]"), film = t.closest("[data-film]"), tab = t.closest("[data-tab3]"), a = t.closest('a[href^="#"]');
   if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null); }
+  if (air) return lookAround(air.dataset.around || H.s.block || "A");
   if (film) return filmClick(film.dataset.film);
   if (t.closest("[data-daynight]")) { if (L) L.turn(); return; }
   if (tab) return glide(H.m.rest[tab.dataset.tab3]);
@@ -577,6 +579,20 @@ function click(e) {
   if (!L || !H.live || H.s.covered || !onLand(e) || !(H.s.zone === 1 || H.s.act === "hero")) return;
   const b = L.blockAt(e.clientX, e.clientY); if (b) api.openMap(b, { x: e.clientX, y: e.clientY });
 }
+// "Look around from the air": the view all around from above a block (src/around.js). Its code and its pictures load only now. It has a step in the browser history of its own: Back closes it
+let around = null;
+const aroundCode = () => import("./around.js");
+async function lookAround(b) {
+  if (around) return; around = {}; let view = null; const sorry = () => { around = null; api.toast("The view does not open in this browser."); };
+  const popped = () => view && view.close("back"), then = (to) => { if (/^#plan/.test(to)) api.openMap(to.slice(-1).toUpperCase(), null); else location.hash = to; };
+  const code = await aroundCode().catch(() => null); if (!code || !H) return sorry();
+  view = code.openAround({ block: b, book: (k) => "#book-" + k.toLowerCase(), plan: (k) => "#plan-" + k.toLowerCase(), onClose(how, to) {
+    around = null; removeEventListener("popstate", popped); stageAsleep(false); if (how === "back") return;
+    if (to) addEventListener("popstate", () => then(to), { once: true }); history.back();
+  } });
+  if (!view) return sorry(); around = view; history.pushState({ around: 1 }, ""); addEventListener("popstate", popped); stageAsleep(true);
+}
+const aroundAhead = (e) => { const t = e.target.closest && e.target.closest("[data-around]"); if (t && !around && !t._ahead) { t._ahead = true; aroundCode().then((m) => m.ahead(t.dataset.around || H.s.block || "A")).catch(() => {}); } }; // the pointer is on the button: the first small picture loads already
 function keys(e) {
   const t = e.target.closest && e.target.closest("[data-tab3]"); if (!t) return;
   const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;

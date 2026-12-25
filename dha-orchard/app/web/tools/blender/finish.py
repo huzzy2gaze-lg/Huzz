@@ -2,6 +2,7 @@
 """Turns a render of land_scene.py into a finished picture: sky and thin cloud, air between the camera and the hills,
 light of the street lamps, bloom, tone curve (AgX from Blender's own colour files).
   python3 finish.py <land dir> <in.exr> <out.png|jpg|webp> --view hero-w --state gold [--ev 0.0] [--q 90] [--w 1600] [--moon hero-w-dim.exr]
+--strip 0/4: one part of a view all around (a large one needs too much memory in one piece); lay the parts side by side.
 --moon: a second render of the same view in even light. A night gets the shape of the land from it (state values "moon", "mixed").
 The sky comes from land_scene.py sky (sky-<state>.exr, a full panorama), so the picture and the live scene have one sky."""
 import sys, os, json, math
@@ -46,12 +47,17 @@ if PANO:
     d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1).astype(np.float32); rgb = np.zeros((h, w, 3), np.float32); pos = rgb
 else:
     ch = exr(SRC); rgb = np.stack([pick(ch, 'Combined.' + c) for c in 'RGB'], -1); al = np.clip(pick(ch, 'Combined.A'), 0, 1)[..., None]; pos = rgb if opt('ortho') else np.stack([pick(ch, 'Position.' + c) for c in 'XYZ'], -1); h, w = al.shape[:2]
-rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0)
+rgb = np.nan_to_num(rgb, nan=0, posinf=0, neginf=0); wf, lap, cols, ROUND = w, 0, None, None if opt('ortho') or PANO else V['views'][opt('view', 'hero-w')].get('round')
+if ROUND:                                                                          # all around the land ends at a different distance in every direction (6 km in the south): from there the plain goes on at the height (ze) and in the colour (ce) of that edge
+    row = np.argmax(al[..., 0] > .98, 0); near_ = np.clip(row[None] + np.arange(2, 2 + max(6, h // 90))[:, None], 0, h - 1); at = lambda q: np.take_along_axis(q, near_.reshape(near_.shape + (1,) * (q.ndim - 2)) if q.ndim > 2 else near_, 0)
+    ring = lambda q, s: cv2.GaussianBlur(np.concatenate([q, q, q]).astype(np.float32).reshape(3 * w, -1), (0, 0), sigmaX=.01, sigmaY=s)[w:2 * w].reshape(w, -1)      # smooth along the horizon, over the left and right edge of the picture
+    ze = ring(np.percentile(at(pos[..., 2]), 25, axis=0), w / 90)[:, 0]; ce = ring(np.median(at(rgb) / np.maximum(at(al), 1e-3), 0), w / 60)
+    if opt('strip'): i_, n_ = map(int, opt('strip').split('/')); lap = w // 32; cols = np.arange(i_ * w // n_ - lap, (i_ + 1) * w // n_ + lap); rgb, al, pos = (q[:, cols % wf] for q in (rgb, al, pos)); ze, ce, w = ze[cols % wf], ce[cols % wf], len(cols); ch = None
 if opt('ortho'): full = rgb; dist = None
 elif PANO: bg, hz, cs = sky(d); full = bg + (np.float32((1., .62, .30)) * hz.mean() * ST.get('glow', .35)) * (np.clip(cs, 0, 1) ** 24)[..., None]
 else:
-    v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float); ROUND = v.get('round')
-    b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
+    v = V['views'][opt('view', 'hero-w')]; p = np.array(v['pos'], float)
+    b = [float(t) for t in opt('border', '0,1,0,1').split(',')]; b[:2] = (b[:2] if cols is None else [cols[0] / wf, (cols[-1] + 1) / wf]); X, Y = np.meshgrid(b[0] + (np.arange(w) + .5) / w * (b[1] - b[0]), 1 - (b[3] - (np.arange(h) + .5) / h * (b[3] - b[2])))
     if ROUND: a_, e_ = ((X - .5) * 2 * np.pi).astype(np.float32), np.radians(ROUND[1] - Y * (ROUND[1] - ROUND[0])).astype(np.float32); d = np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1)      # a view all around (land_scene.py)
     else:
         q = np.array(v['look'], float); f = q - p; f /= np.linalg.norm(f); r = np.cross(f, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, f)
@@ -67,10 +73,8 @@ else:
     tau = (dist * mean / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.); T = np.exp(-tau); air = hz * np.float32(ST.get('air_tint', (1, 1, 1))) * ST.get('air_gain', .92)
     land = rgb / np.maximum(al, 1e-3)
     sky_ = bg
-    if ROUND:                                                                      # all around the land ends at a different distance in every direction (6 km in the south): from there the plain goes on at the height and in the colour of that edge
-        row = np.argmax(al[..., 0] > .98, 0); near_ = np.clip(row[None] + np.arange(2, 2 + max(6, h // 90))[:, None], 0, h - 1); at = lambda q: np.take_along_axis(q, near_.reshape(near_.shape + (1,) * (q.ndim - 2)) if q.ndim > 2 else near_, 0)
-        ring = lambda q, s: cv2.GaussianBlur(np.concatenate([q, q, q]).astype(np.float32).reshape(3 * w, -1), (0, 0), sigmaX=.01, sigmaY=s)[w:2 * w].reshape(w, -1)      # smooth along the horizon, over the left and right edge of the picture
-        ze = ring(np.percentile(at(pos[..., 2]), 25, axis=0), w / 90)[:, 0]; ce = ring(np.median(at(land), 0), w / 60); tn = np.maximum(-d[..., 1], 1e-4); t_ = np.clip((cam[2] - ze)[None] / tn, 0, 6e5); on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > ze)[None]
+    if ROUND:                                                                      # the plain behind the edge of the land
+        tn = np.maximum(-d[..., 1], 1e-4); t_ = np.clip((cam[2] - ze)[None] / tn, 0, 6e5); on = (al[..., 0] < .999) & (d[..., 1] < 0) & (cam[2] > ze)[None]
         wx, wy = cam[0] + d[..., 0] * t_, cam[1] - d[..., 2] * t_; tone = (.62 + .76 * fbm(np.clip(wx, -4e5, 4e5) / 700 + 311, np.clip(wy, -4e5, 4e5) / 700 + 97, 41, 5))[..., None].astype(np.float32); hp = ze[None] / EX
         mp = H * (g(hp) - g(h0)) / np.where(np.abs(cam[2] / EX - hp) > 1, cam[2] / EX - hp, 1); tp = np.exp(-(t_ * mp / 1000)[..., None] * np.float32(ST.get('beta', (.050, .060, .078))) * v.get('haze', 1.)); pl = ce[None] * tone * tp + air * (1 - tp)
         k_ = np.clip(-d[..., 1] / .004, 0, 1)[..., None]; k_ = k_ * k_ * (3 - 2 * k_); bg = np.where(on[..., None], bg + (pl - bg) * k_, bg)
@@ -85,7 +89,9 @@ else:
         sm = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); ab = cam[2] > zp
         w_ = (sm(dist, 11000, 19500) * (1 - sm(pos[..., 2], 260, 430)) * (d[..., 1] < 0) * ab * (al[..., 0] > .02))[..., None]; far_ = sky_ + (pl - sky_) * k_; land = land + (far_ - land) * w_
     full = land * al + bg * (1 - al)
-    disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hz.mean() * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
+    if ROUND: a_, e_ = np.meshgrid((np.arange(512) / 512 - .5) * 2 * np.pi, np.radians(ROUND[1] - (np.arange(160) + .5) / 160 * (ROUND[1] - ROUND[0]))); hzm = sky(np.stack([np.cos(a_) * np.cos(e_), np.sin(e_), np.sin(a_) * np.cos(e_)], -1).astype(np.float32), False)[1].mean()      # the same for every strip
+    else: hzm = hz.mean()
+    disc = ST.get('glow', .35); full = full + (np.float32((1., .62, .30)) * hzm * disc) * (np.clip(cs, 0, 1) ** 24)[..., None]
     if opt('moon'):                                                                # moon light: a second render of the same view in soft daylight, very weak and blue, stronger on the scheme
         qm = exr(opt('moon')); mo = np.stack([pick(qm, 'Combined.' + c) for c in 'RGB'], -1); mo = cv2.resize(np.nan_to_num(mo), (w, h), interpolation=cv2.INTER_AREA) if mo.shape[:2] != (h, w) else np.nan_to_num(mo); q_ = np.load(LAND + '/scheme.npz'); U_ = 436.7; ph, pw_ = q_['use'].shape
         ins_ = cv2.remap(cv2.GaussianBlur(q_['inside'].astype(np.float32), (0, 0), 9), (pos[..., 0] / M * U_ + pw_ / 2).astype(np.float32), (-pos[..., 1] / M * U_ + ph / 2).astype(np.float32), cv2.INTER_LINEAR, borderValue=0) * (dist > 0); lu = (mo @ np.float32([.2126, .7152, .0722]))[..., None]
@@ -105,9 +111,10 @@ else:
         k = max(w, h) / 2592; h1, h2, h3 = ST.get('halo', (5, 9, 11)); full = full + (cv2.GaussianBlur(I, (0, 0), 1.0 * max(k, .5)) * h1 + cv2.GaussianBlur(I, (0, 0), 5 * k) * h2 + blur(I, 26 * k) * h3) * ST.get('lampgain', 1.) * v.get('lamp', 1.)   # a small halo only: a wide one hides the lit streets
 
 ev = 2 ** (ST.get('ev', 0) + float(opt('ev', 0))); img = np.maximum(full, 0) * ev * np.float32(ST.get('wb', (1, 1, 1)))
-if not (opt('ortho') or PANO) and ROUND: pad = w // 16; img = np.concatenate([img[:, -pad:], img, img[:, :pad]], 1)     # its left and right edge meet: the glow goes over the edge
+if lap: pad = lap                                                                   # the neighbours are already there
+elif ROUND: pad = w // 16; img = np.concatenate([img[:, -pad:], img, img[:, :pad]], 1)     # its left and right edge meet: the glow goes over the edge
 else: pad = 0
-hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = w / (10900 if pad else 2592); gn, gw = ST.get('bloom', (.06, .05)); img = img + (blur(hi, ST.get('bloom_px', 10) * k) * gn + blur(hi, 60 * k) * gw)
+hi = np.maximum(img - ST.get('bloom_at', 1.2), 0); hi = np.minimum(hi, 12); k = wf / (10900 if pad else 2592); gn, gw = ST.get('bloom', (.06, .05)); img = img + (blur(hi, ST.get('bloom_px', 10) * k) * gn + blur(hi, 60 * k) * gw)
 if pad: img = img[:, pad:-pad]
 cfg = ocio.Config.CreateFromFile('/usr/local/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio'); t = ocio.DisplayViewTransform(src='Linear Rec.709', display='sRGB', view='AgX')
 lv = ocio.LegacyViewingPipeline(); lv.setDisplayViewTransform(t); lv.setLooksOverrideEnabled(True); lv.setLooksOverride(ST.get('look', 'AgX - Medium High Contrast')); pr = lv.getProcessor(cfg).getDefaultCPUProcessor()

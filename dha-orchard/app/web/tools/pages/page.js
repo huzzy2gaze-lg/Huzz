@@ -2,6 +2,23 @@
 // 1. The small drawings play once when they come into view, as on the home page (src/home.js, stories). A pointer or a tap plays them again. In the picture of the place the road is drawn and the names come.
 // 2. The bar on phones goes away where the same buttons stand on the page.
 // 3. The picture of the block grows to the full screen when the visitor opens the plan (index.html, "toplan"), and the files of the plan load in a quiet moment.
+// 4. "Look around from the air" (src/around.js): its code and pictures load only when the visitor wants it. The address /block-a#around opens it at once. Back closes it.
+const air = document.querySelector("[data-around]");
+if (air && !window.WebGL2RenderingContext) document.documentElement.classList.add("noair");
+else if (air) {
+  let view = null, busy = false, ours = false; const code = () => import(air.dataset.code), popped = () => view && view.close("back");
+  const look = async (direct) => {
+    if (busy) return; busy = true;
+    const m = await code().catch(() => null); view = m && m.openAround({ block: air.dataset.around, onClose(how, to) {
+      busy = false; view = null; removeEventListener("popstate", popped); if (to) return location.replace(to); if (how === "back") return;
+      if (ours) history.back(); else history.replaceState(null, "", location.pathname + location.search);
+    } });
+    if (!view) { busy = false; document.documentElement.classList.add("noair"); return; }
+    ours = !direct; if (ours) history.pushState({ around: 1 }, ""); addEventListener("popstate", popped);
+  };
+  air.addEventListener("click", () => look()); const ahead = () => code().then((m) => m.ahead(air.dataset.around)).catch(() => {}); for (const n of ["pointerover", "focus"]) air.addEventListener(n, ahead, { once: true });
+  if (location.hash === "#around") look(true);
+}
 const map = document.querySelector(".map");
 if (map) {
   addEventListener("pageswap", (e) => { const to = e.activation && e.activation.entry && e.activation.entry.url; map.style.viewTransitionName = to && /#plan-[a-h]$/.test(to) ? "land" : ""; });

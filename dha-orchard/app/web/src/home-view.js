@@ -35,6 +35,7 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" d="M8 5.5v13l11-6.5z" fill="currentColor"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>',
   out: I('<path d="M7 17 17 7M9 7h8v8"/>'),
 };
+export const AROUND = I('<path d="M8.6 15.7C5.5 15.1 3.4 13.7 3.4 12c0-2.3 3.8-4.2 8.6-4.2s8.6 1.9 8.6 4.2c0 2-2.9 3.7-6.8 4.1"/><path d="m16.2 13.2-2.8 2.9 2.9 2.8"/>'); // a turn around a point: the view all around (src/around.js)
 
 // ---------------------------------------------------------------- header
 export function head(m) {
@@ -49,7 +50,7 @@ const SUN = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 // ---------------------------------------------------------------- 1 the first screen, and the flight down to the gate
 // (the same rule as in src/home.js: a stage narrower than 19:20 takes the tall pictures)
 // fine: a laptop with a fine screen takes the larger one (-x, 3456 dots). The window shows the middle of a wide picture, so the whole of it is 2.4 times as wide as the window is high. The live land then takes the same files (home.js)
-export const fine = (f, v = ver()) => `<source media="(pointer: fine)" srcset="${f}-w.webp${v} 2592w, ${f}-x.webp${v} 3456w" sizes="max(100vw, 240vh)">`;
+export const fine = (f, v = ver(), w = 2592, x = 3456, high = 240) => `<source media="(pointer: fine)" srcset="${f}-w.webp${v} ${w}w, ${f}-x.webp${v} ${x}w" sizes="max(100vw, ${high}vh)">`;
 export const still = (k, first) => `<picture class="still${first ? " on" : ""}" data-still="${k}"><source media="(max-aspect-ratio: 19/20)" srcset="land/shot-${k}-p.webp${ver()}">${fine("land/shot-" + k)}<img src="land/shot-${k}-w.webp${ver()}" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="2592" height="1080"></picture>`;
 function hero(m) {
   const all = PRICED.flatMap((b) => outlook(b).today);
@@ -103,7 +104,7 @@ export function pricePanel(b, m) {
       <p class="plus"><span class="wide">Plus the transfer fee, taxes and any unpaid development charges. <a href="#questions" data-open="fees">What are these?</a></span><a class="low" href="#questions" data-open="fees">Plus fees and taxes</a></p>
       <table class="outl"><caption class="sr">One 1 Kanal plot in Block ${b}, in crore</caption><tbody>${bar("Today", o.mid, "now")}${bar("Jul 2027 <small>outlook</small>", o.y27, "out")}${bar("Dec 2028 <small>outlook, up to</small>", o.y28, "out", `<em>+${gain}%</em>`)}</tbody></table>
       <p class="say">${esc(x.line)}<span>${x.more ? " " + esc(x.more) : ""} About ${int(Math.round(x.plots / 10) * 10)} plots, ${esc(x.sizes.replace(" · ", " and "))}.</span></p>
-      <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button></div>
+      <div class="row"><a href="#book" class="btn rose" data-act="askPlot" data-block="${b}">Book a call about Block ${b}</a><button type="button" class="btn line" data-mapopen="${b}">See its plots</button><button type="button" class="btn line airp" data-around="${b}">Look around</button></div>
     </div>`;
 }
 function prices(m) {
@@ -112,6 +113,7 @@ function prices(m) {
       <div class="tabs3" role="tablist" aria-label="Blocks">${PRICED.map((b, i) => `<button type="button" role="tab" id="tab-${b}" aria-controls="pr-${b}" aria-selected="${!i}" data-tab3="${b}"${i ? ' tabindex="-1"' : ""}>Block ${b}</button>`).join("")}</div>
       <div class="pans">${PRICED.map((b, i) => pricePanel(b, m).replace('class="pan"', `class="pan${i ? "" : " on"}"`)).join("")}</div>
       <p class="note">Outlook: our team's view, not a promise. <span>Blocks D to H: ask us.</span></p>
+      <button type="button" class="btn lookair" data-around="">${AROUND}Look around from the air</button>
     </div></div></section>`;
 }
 
@@ -197,7 +199,7 @@ function who(m) {
 }
 
 // ---------------------------------------------------------------- 6 the plot, and the home that can stand on it
-const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp${ver()}"><img src="home/${k}-w.webp${ver()}" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2400" height="1350"></picture>`;
+const homePic = (k) => `<picture class="w-${k}"><source media="(max-aspect-ratio: 19/20)" srcset="home/${k}-p.webp${ver()}">${fine("home/" + k, ver(), 2048, 2803, 162)}<img src="home/${k}-w.webp${ver()}" alt="${{ plot: "An empty 1 Kanal plot with grass, street trees and a new road", dusk: "The same plot with a finished modern home, at dusk", night: "The same home at night, with warm light in the rooms" }[k]}" loading="lazy" decoding="async" width="2048" height="1263"></picture>`;
 function wipe() {
   return `<section class="wipe" id="home-film" data-tone="light"><div class="wipepin">${homePic("plot")}${homePic("dusk")}${homePic("night")}
       <div class="wipesay"><h2><span class="h-plot">Your plot today.</span> <span class="h-home">Your home tomorrow.</span></h2><p class="note">Illustration of a home on a 1 Kanal plot (50 × 90 ft). Not a DHA or FGEHA design.</p></div>

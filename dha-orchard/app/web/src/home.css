@@ -246,6 +246,7 @@
 .pans{display:grid}
 .pan{grid-area:1/1;display:grid;gap:clamp(12px,2vh,20px);align-content:start;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s}
 .pan.on{opacity:1;visibility:visible;transition:opacity .34s ease .16s,visibility 0s .16s}
+.hm .btn.lookair{position:absolute;right:var(--m);bottom:clamp(26px,5vh,48px);gap:11px;padding:0 21px 0 17px;background:var(--abyss);color:#fff;border-color:rgba(234,241,238,.34)}.hm .airp,.noair [data-around]{display:none!important} /* the view all around (src/around.js). It stands on the land, not in the price card; phones have a button in the card */
 .fig{display:flex;align-items:flex-end;gap:16px}
 .fig b{font:400 clamp(84px,min(9.6vw,17.5vh),148px)/.8 var(--disp);letter-spacing:-.03em}
 .fig span{font-weight:600;font-size:19px;line-height:1.25;padding-bottom:1px}.fig small{display:block;font-weight:400;font-size:16px;color:var(--sage);max-width:15em}
@@ -589,7 +590,7 @@
 /* ---------------------------------------------------------------- phones: their own layout, the picture above and the text below */
 @media (max-width:760px){
   .hm{--hdr:60px;--m:20px;padding-bottom:0}
-  .hidep{display:none!important}.onlyp{display:inline}
+  .hidep,.hm .btn.lookair{display:none!important}.onlyp{display:inline}.hm:not(.noair) .airp{display:inline-flex!important}
   .hdtel,.hdbook,.hdnav a:nth-child(2),.hdnav a:nth-child(3){display:none!important}
   .hdnav{gap:20px}
   .hm .brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}
@@ -632,7 +633,7 @@
   .outl th small{font-size:15px;display:inline}
   .pan .say{font-size:16px;line-height:1.35;margin-top:10px}.pan .say span{display:none}.pan .row{grid-row:5;align-self:end;margin-top:12px} /* the button has the same place for all three blocks */
   .lowpan .pan .say,.lowpan .pcol .note span{display:none}.lowest .pcol h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lowest .pcol{padding-top:4px;gap:10px} /* the window of a real phone is low (about 660): the land needs the room more than a second title */
-  .pan .row .rose{display:none}.pan .row .btn{flex:1;padding:0 12px;min-height:48px;font-size:16px}
+  .pan .row .rose{display:none}.pan .row{gap:9px;flex-wrap:nowrap}.pan .row .btn{flex:1;padding:0 8px;min-height:48px;font-size:16px}
   .pcol .note{font-size:15px;line-height:1.4}
   /* paper */
   .paper{padding:64px 0}.paper + .paper{padding-top:16px}.p-enc + .paper{padding-top:64px}.p-enc{padding-top:0}
@@ -749,7 +750,7 @@
   .col:has(.dist){grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.dist th,.dist td{font-size:18px}
   .col .dist,.col .find{grid-column:2;grid-row:1/span 2}.col h2,.col .lead,.col .sale,.col .dist + .note{grid-column:1}.numbar > .link{grid-column:2;grid-row:3}.col .facts,.col .facts + .note{grid-column:1/-1}
   .pin{align-items:flex-end}
-  .pcol{width:100%;margin:0;background:var(--abyss);padding:24px var(--m) 30px;gap:16px}
+  .pcol{position:relative;width:100%;margin:0;background:var(--abyss);padding:24px var(--m) 30px;gap:16px}.hm .btn.lookair{bottom:calc(100% + 18px)}
   .pan{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px clamp(32px,6vw,72px)}.pan .fig{grid-area:1/1}.pan .plus{grid-area:2/1}.pan .outl{grid-area:1/2/3/3}.pan .say,.pan .row{grid-column:1/-1}
   .nightgrid{padding-top:34vh;padding-top:34svh}
 }

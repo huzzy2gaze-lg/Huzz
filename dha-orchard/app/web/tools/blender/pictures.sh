@@ -60,8 +60,10 @@ tall() { python3 -c "import json; V = json.load(open('$B/views.json')); $1"; }
 for v in core near; do want base-$v "${NAMES[@]}" || continue; w=$([ $v = core ] && echo 4096 || echo 3072)
   big base-$v $v gold $w $(tall "a, b, c, d = V['ortho']['$v']; print(round($w * (d - c) / (b - a)))") 10; finish base-$v $v gold out/base-$v.png --ortho 1 &
 done
-# all around from the air above a block (src/around.js)
+# all around from the air above a block (src/around.js). The finish works in four strips, or it needs too much memory
 for v in A B C; do want round-$v "${NAMES[@]}" || continue
-  big round-$v round-$v gold 8192 $(tall "a, b = V['around']['$v']['round']; print(round(8192 * (b - a) / 360))") 12; wait; finish round-$v round-$v gold out/round-$v.png &
+  big round-$v round-$v gold 12288 $(tall "a, b = V['around']['$v']['round']; print(round(12288 * (b - a) / 360))") 8; wait; [ -s "exr/round-$v.exr" ] || continue; [ out/round-$v.png -nt exr/round-$v.exr ] && continue
+  for k in 0 1 2 3; do finish round-$v round-$v gold out/round-$v.$k.png --strip $k/4; done
+  python3 -c "import cv2, numpy as np; cv2.imwrite('out/round-$v.png', np.hstack([cv2.imread('out/round-$v.%d.png' % k) for k in range(4)]), [16, 1])" && rm out/round-$v.[0-3].png && say "round-$v finished"
 done
 wait; say "done"

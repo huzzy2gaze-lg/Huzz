@@ -8,7 +8,7 @@
 //   - /404.html (a real "not found"), /llms.txt (a short guide for AI tools) and /sitemap.xml
 // Only facts that are already on the site. No outlook figures, no reviews, no ratings.
 import { SITE_DEFAULTS, BLOCKS, MILESTONES, FAQ, HOME_FAQ, answerText, answerHTML, SOURCES, DISTANCES, PLOT_SIZES, WHO, STEPS } from "../src/content.js";
-import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot, fine } from "../src/home-view.js";
+import { homeHTML, defaultModel, foot, nb, callBar, stepList, timeline, shot, fine, AROUND } from "../src/home-view.js";
 import { stepArt } from "../src/home-art.js";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -78,6 +78,7 @@ h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}a{color:inherit;text-underline-offset:
 .pic{--h:max(320px,min(50vh,40vw));position:relative;height:var(--h);overflow:hidden;background:#1b3036}.fit{position:absolute;left:50%;top:50%;width:max(100%,calc(var(--h)*2.45));aspect-ratio:2592/1080;transform:translate(-50%,-47%)}.fit img,.fit svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fit use{stroke:#F2A0B2;stroke-width:3.5px}.fit use.u{stroke:rgba(6,37,42,.5);stroke-width:9px}.fit .p{display:none}
 .pic.real img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 46%;display:block}
+.btn.lookair{position:absolute;z-index:1;right:var(--m);bottom:clamp(20px,4vh,40px);gap:11px;padding:0 21px 0 17px;background:var(--abyss);color:#fff;border-color:rgba(234,241,238,.34);cursor:pointer;transition:background-color .16s ease,transform .12s ease}.noair .lookair{display:none}
 .pic::after{content:"";position:absolute;inset:auto 0 0;height:27%;background:linear-gradient(rgba(6,37,42,0),rgba(6,37,42,.42) 52%,rgba(6,37,42,.8) 80%,#06252A)}
 .lead{padding:clamp(34px,5.4vh,60px) var(--m) clamp(40px,7vh,76px)}.pic + .lead{padding-top:14px}
 h1{font:400 clamp(44px,6.1vw,100px)/1 var(--disp);letter-spacing:-.018em;word-spacing:.07em;text-wrap:balance}.lead > p{max-width:44em;margin-top:18px;font-size:clamp(18px,1.4vw,21px);line-height:1.5;color:#D8E4E2;text-wrap:balance}
@@ -117,13 +118,13 @@ ${shared("steps")}.qa dt{display:block;font-weight:600;font-size:19px;line-heigh
 @media (min-width:761px) and (max-width:1180px){.talk picture::after{background:linear-gradient(90deg,rgba(6,37,42,.95) 36%,rgba(6,37,42,.88) 52%,rgba(6,37,42,.64) 66%,rgba(6,37,42,.24) 80%,rgba(6,37,42,0) 94%),linear-gradient(0deg,#06252A,rgba(6,37,42,0) 26%)}}
 @media (max-width:760px){.land{height:126vw}.fitw{left:0;right:auto;top:-17vw;width:100cqw;aspect-ratio:1080/2481;transform:none}.spot .w{display:none}.spot .p{display:block}.spotsay h2{font-size:32px}.talk{padding:84vw var(--m) clamp(52px,8vh,84px)}.talk picture{height:116vw;overflow:hidden}.talk img{position:absolute;left:0;top:-42vw;height:auto}.talk picture::after{background:linear-gradient(0deg,#06252A 3%,rgba(6,37,42,.8) 22%,rgba(6,37,42,.2) 40%,rgba(6,37,42,0) 56%)}}
 footer{padding:clamp(44px,7vh,72px) var(--m) 40px;color:#D8E4E2}.ftname{font:400 32px/1 var(--disp);word-spacing:.07em;color:#fff}footer nav{display:flex;flex-wrap:wrap;gap:0 30px;margin:20px 0 20px}footer nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff;text-decoration:none}footer p{font-size:15px;line-height:1.55;color:var(--sage);max-width:62em}footer p + p{margin-top:12px}footer .ftnot{font-size:18px;line-height:1.5;color:#fff;max-width:36em}footer p a{white-space:nowrap}
-@media (hover:hover){.map:hover img,.others a:hover img{transform:scale(1.03)}.others a:hover b{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}.btn.rose:hover{background:var(--rose-hi)}.btn.line:hover{background:rgba(255,255,255,.12)}.hd nav a:hover{border-bottom-color:currentColor}footer nav a:hover{text-decoration:underline}}
+@media (hover:hover){.map:hover img,.others a:hover img{transform:scale(1.03)}.others a:hover b{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}.btn.rose:hover{background:var(--rose-hi)}.btn.line:hover{background:rgba(255,255,255,.12)}.btn.lookair:hover{background:var(--teal)}.hd nav a:hover{border-bottom-color:currentColor}footer nav a:hover{text-decoration:underline}}
 @media (max-width:1080px){.hd nav a:not(.k){display:none}}
 @media (max-width:900px){.pair{grid-template-columns:minmax(0,1fr);gap:0}.pair .say{display:contents}.pair .map{order:1;margin-top:26px}.pair .tab{order:2}.pair .tab ~ *{order:3}.body{grid-template-columns:minmax(0,1fr);gap:18px}.body section > div{margin-bottom:38px}.facts{grid-template-columns:1fr 1fr;justify-content:stretch}}
 @media (max-width:640px){body{font-size:17px}.hd{height:66px;gap:18px}.brand{font-size:22px;gap:9px}.brand img{width:36px;height:34px}.hd nav a{font-size:16px}.hd .btn{display:none}.dates li,.who > div{grid-template-columns:1fr;gap:2px}.row .btn{width:100%}.pair .map{margin:26px calc(-1*var(--m)) 0;border-radius:0}.tab .yd{display:none}.others{grid-template-columns:1fr}.others a{grid-template-columns:112px 1fr}
 .tl{--aw:138px}${shared("steps-small")}
 .cbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:var(--abyss);color:#fff;border-top:1px solid rgba(234,241,238,.18);transition:transform .32s var(--sheet);view-transition-name:bar}.cbar.away{transform:translateY(110%);visibility:hidden;transition:transform .32s var(--sheet),visibility 0s .32s}
-.cb{display:grid;justify-items:center;align-content:center;gap:3px;min-width:78px;height:50px;text-decoration:none;font:600 14px/1 var(--body)}.cbar .btn{padding:0 10px}.has-bar footer{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}}
+.cb{display:grid;justify-items:center;align-content:center;gap:3px;min-width:78px;height:50px;text-decoration:none;font:600 14px/1 var(--body)}.cbar .btn{padding:0 10px}.has-bar footer{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}.btn.lookair{min-height:46px;padding:0 16px 0 13px;gap:9px;font-size:16px;bottom:14px}}
 @media (max-width:385px){.hd{gap:14px}.hd nav{gap:12px}.brand{font-size:20px;gap:7px}}
 @media (max-width:350px){.hd nav a:last-child{display:none}.tl{--aw:100px}.facts{gap:26px 20px}.facts dd{font-size:26px}}
 @media (max-aspect-ratio:19/20){.pic{--h:max(300px,46vh)}.fit{top:0;width:100%;aspect-ratio:1080/2481;transform:translateX(-50%)}.fit .p{display:block}.fit .w{display:none}h1 span{display:block}}
@@ -141,9 +142,9 @@ function crumbs(site, path, title) {
 const LINKS = [["/#prices", "Prices", "k"], ["/block-a", "Block A"], ["/block-b", "Block B"], ["/block-c", "Block C"], ["/buying-guide", "Buying guide"], ["/#plan", "Find a plot", "k"]];
 const land = () => (globalThis.__LAND_V__ ? "?v=" + globalThis.__LAND_V__ : ""); // the same address as on the home page, so the picture loads once
 // a still of the live 3D, wide or tall as on the home page. With a block: its outline from tools/block-outlines.json
-function picture(name, alt, b) {
+function picture(name, alt, b, air) {
   const line = (set, w, h) => `<svg class="${set}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><path id="o${set}" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${OUTLINE[`${b}-${set}`]}"/></defs><use href="#o${set}" class="u"/><use href="#o${set}"/></svg>`;
-  return `<div class="pic"><div class="fit"><picture><source media="(max-aspect-ratio: 19/20)" srcset="/land/shot-${name}-p.webp${land()}">${fine("/land/shot-" + name, land())}<img src="/land/shot-${name}-w.webp${land()}" alt="${esc(alt)}" width="2592" height="1080" fetchpriority="high"></picture>${b ? line("w", 2592, 1080) + line("p", 1080, 2481) : ""}</div></div>`;
+  return `<div class="pic"><div class="fit"><picture><source media="(max-aspect-ratio: 19/20)" srcset="/land/shot-${name}-p.webp${land()}">${fine("/land/shot-" + name, land())}<img src="/land/shot-${name}-w.webp${land()}" alt="${esc(alt)}" width="2592" height="1080" fetchpriority="high"></picture>${b ? line("w", 2592, 1080) + line("p", 1080, 2481) : ""}</div>${air ? `<button type="button" class="btn lookair" data-around="${b}" data-code="${air}">${AROUND}Look around from the air</button>` : ""}</div>`; // the view all around (src/around.js); tools/pages/page.js opens it
 }
 // where the block is: Park Road from the lake to the main gate, and the block with its outline. Lines and places come from tools/block-outlines.json, so they fit the picture
 function spot(b) {
@@ -205,7 +206,7 @@ ${part("The scheme", `<p>${esc(INTRO)}</p>`)}</div>
 <section class="way"><div><h2>How to buy a plot in Block ${b}</h2><p>Six steps. We do them with you. <a href="/buying-guide#steps">Read the buying guide</a></p></div><ol class="st6">${STEPS.map(([t], i) => `<li>${pics[i]}<b>${t}</b></li>`).join("")}</ol></section>`;
   const desc = `Block ${b} of DHA Margalla Orchard, Islamabad: about ${tens(x.plots)} plots, ${x.sizes.replace(" · ", " and ")}.${x.price ? ` 1 Kanal asking price ${ask(b)} (${x.asOf || "Oct 2026"}).` : ""} Book a call.`;
   return page(site, `/block-${b.toLowerCase()}`, `Block ${b}, DHA Margalla Orchard: plots and prices | WH Ventures`, desc,
-    { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)}${x.more ? " " + esc(x.more) : ""} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body, book, about: `plots in Block ${b} of DHA Margalla Orchard` }, font);
+    { pic: picture(b, `Block ${b} of DHA Margalla Orchard from the air, with its border marked, and the Margalla Hills behind`, b, font.air), lead: `<h1><span>Block ${b},</span> DHA\u00a0Margalla Orchard</h1><p>${esc(x.line)}${x.more ? " " + esc(x.more) : ""} ${PIC_NOTE}</p><dl class="facts" style="--n:${facts.length}">${facts.join("")}</dl>`, body, book, about: `plots in Block ${b} of DHA Margalla Orchard` }, font);
 }
 
 function guidePage(site, font) {
@@ -294,9 +295,10 @@ export function staticPages(siteUrl) {
         .replace('<div id="app"></div>', () => `<div id="app">${homeHTML(defaultModel(Date.now()))}</div>`);
     },
     generateBundle(_, bundle) {
-      if (real) for (const n of ["plot", "dusk", "night"]) for (const k of ["w", "p"]) if (!existsSync(`public/home/${n}-${k}.webp`)) this.error(`public/home/${n}-${k}.webp is missing: the part "Your plot today. Your home tomorrow." has no picture (tools/blender/home)`);
+      if (real) for (const n of ["plot", "dusk", "night"]) for (const k of ["w", "x", "p"]) if (!existsSync(`public/home/${n}-${k}.webp`)) this.error(`public/home/${n}-${k}.webp is missing: the part "Your plot today. Your home tomorrow." has no picture (tools/blender/home)`);
+      if (real) for (const b of PAGES_BLOCKS) for (const n of ["s", 1, 2, 3, 4, "x1", "x2", "x3", "x4"]) if (!existsSync(`public/land/round-${b.toLowerCase()}-${n}.webp`)) this.error(`public/land/round-${b.toLowerCase()}-${n}.webp is missing: the view all around above Block ${b} has no picture (tools/blender/pictures.sh, to_web.py)`);
       const today = new Date().toISOString().slice(0, 10), file = (re) => Object.keys(bundle).find((f) => re.test(f)), font = { gloock: file(/gloock.*woff2$/), sans: file(/instrument-sans.*woff2$/) };
-      const app = Object.values(bundle).find((c) => c.isEntry); font.ahead = app ? ["/" + app.fileName, ...[...((app.viteMetadata || {}).importedCss || [])].map((f) => "/" + f), "/plotdata.json"].join(" ") : ""; // for the block pages: the files that the plan needs first
+      const app = Object.values(bundle).find((c) => c.isEntry); font.ahead = app ? ["/" + app.fileName, ...[...((app.viteMetadata || {}).importedCss || [])].map((f) => "/" + f), "/plotdata.json"].join(" ") : ""; const air = Object.values(bundle).find((c) => c.type === "chunk" && /src\/around\.js$/.test(c.facadeModuleId || "")); if (!air) this.error("the code of the view all around (src/around.js) is missing"); font.air = "/" + air.fileName; // for the block pages: the files that the plan needs first
       const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
       for (const b of PAGES_BLOCKS) emit(`block-${b.toLowerCase()}.html`, blockPage(site, b, font));
       emit(SCRIPT, readFileSync("tools/pages/page.js", "utf8").replace(/^\/\/.*\n/gm, ""));
