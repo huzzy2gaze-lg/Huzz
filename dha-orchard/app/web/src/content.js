@@ -27,10 +27,10 @@ export const MILESTONES = [
   ["2027-07-01", "Block A possession", "FGEHA's target date to hand over the plots of the first block."],
 ];
 
-// An answer is one text, or { p: first words, list: points, then: last words, link: [words, address] }. A point is one text, or [first words, text]
+// An answer is one text, or { p: first words, say: words before the list, list: points, then: last words, link: [words, address], ask: [words, question for WhatsApp] }. A point is one text, or [first words, text]
 export const FAQ = [
-  ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."]], then: "Ask us before you book the flight." }],
-  ["Who holds my token money?", { p: "The token agreement names that person in writing. Do not pay before our five checks are done and both sides have signed it. The agreement must also say:", list: ["when you get the money back", "what happens if FGEHA does not approve the NDC (the paper which shows that nothing is owed on the plot)"], then: "Ask for a signed receipt when you pay, and keep it." }],
+  ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."], ["If you cannot travel", "ask us if FGEHA accepts a power of attorney in your case. We ask FGEHA before you pay the token."]], then: "Ask us before you book the flight.", ask: ["Ask us about a power of attorney", "I live abroad and cannot travel to Islamabad. Does FGEHA accept a power of attorney for the transfer of a plot?"] }],
+  ["Who holds my token money?", { p: "You and the seller agree on this person before you pay. The token agreement gives the full name and the CNIC number. If the name is missing, do not pay.", say: "The agreement must also say:", list: ["when you get the money back", "what happens if FGEHA does not approve the NDC (the paper which shows that nothing is owed on the plot)"], then: "Do not pay before our five checks are done. Ask for a signed receipt when you pay, and keep it." }],
   ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
   ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
@@ -38,8 +38,8 @@ export const FAQ = [
   ["Which plot sizes are there?", "1 Kanal (50\u00a0×\u00a090\u00a0ft, 500\u00a0sq\u00a0yd), 14 Marla (40\u00a0×\u00a080\u00a0ft, 356\u00a0sq\u00a0yd) and 10 Marla (32\u00a0×\u00a070\u00a0ft, 249\u00a0sq\u00a0yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
 ];
-export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${Array.isArray(a.list[0]) ? a.list.map((x) => x.join(": ")).join(" ") : a.list.join(", ") + "."} ${a.then}`);
-export const answerHTML = (a) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${a.p}</p><ul class="dots">${a.list.map((x) => `<li>${Array.isArray(x) ? `<b>${x[0]}:</b> ${x[1]}` : x}</li>`).join("")}</ul><p>${a.then}</p>${a.link ? `<p><a class="link" href="${a.link[1]}" target="_blank" rel="noopener">${a.link[0]}</a></p>` : ""}`);
+export const answerText = (a) => (typeof a === "string" ? a : `${a.p} ${a.say ? a.say + " " : ""}${Array.isArray(a.list[0]) ? a.list.map((x) => x.join(": ")).join(" ") : a.list.join(", ") + "."} ${a.then}`);
+export const answerHTML = (a, wa) => (typeof a === "string" ? `<p>${a}</p>` : `<p>${a.p}</p>${a.say ? `<p>${a.say}</p>` : ""}<ul class="dots">${a.list.map((x) => `<li>${Array.isArray(x) ? `<b>${x[0]}:</b> ${x[1]}` : x}</li>`).join("")}</ul><p>${a.then}</p>${a.link ? `<p><a class="link" href="${a.link[1]}" target="_blank" rel="noopener">${a.link[0]}</a></p>` : ""}${a.ask ? `<p><a class="link" href="${wa(a.ask[1])}" target="_blank" rel="noopener">${a.ask[0]}</a></p>` : ""}`); // wa: makes the WhatsApp address of a question
 
 // the questions on the home page: only those that the page itself does not answer. The buying guide has them all. Who develops
 // the scheme and how a purchase works are not questions here: they are parts of both pages of their own
@@ -50,7 +50,7 @@ export const STEPS_BRIEF = ["We help you choose a plot.", "Five checks of the pl
 export const STEPS = [
   ["A call with us", "We answer your questions and help you choose a block and a plot."],
   ["We check the papers", "We check the plot and the seller, and tell you what we find. Do not pay before that.", "The five checks:", ["the original allotment letter", "the seller's CNIC", "the plot number on the official plan", "the dues", "court cases"]],
-  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt.", "The token agreement must say:", ["who holds the money", "when you get it back", "what happens if the NDC is not approved"]],
+  ["Token (Bayana)", "You agree the price and the transfer date with the seller, and pay the token, the first part of the price. Ask for a signed receipt.", "The token agreement must say:", ["who holds the money, with the CNIC number", "when you get it back", "what happens if the NDC is not approved"]],
   ["NDC", "The No Demand Certificate. It shows that nothing is owed on the plot. FGEHA must approve it."],
   ["Transfer", "You and the seller go to FGEHA in Islamabad and give your fingerprints. You pay the rest of the price. We go with you."],
   ["Allotment letter", "FGEHA gives you a receipt, then the allotment letter in your name."],
@@ -83,17 +83,17 @@ export const DISTANCES = [
 // The plot sizes of the scheme: [name, wide (ft), deep (ft), square yards]
 export const PLOT_SIZES = [["1 Kanal", 50, 90, 500], ["14 Marla", 40, 80, 356], ["10 Marla", 32, 70, 249]];
 
-// Who does what (facts: FGEHA and DHA Islamabad announcements of September 2025)
+// Who does what (facts: FGEHA and DHA Islamabad announcements of September 2025). The numbers: which of the SOURCES show it
 export const WHO = [
-  ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved layout plan gives every plot its number."],
-  ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025."],
-  ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes from the seller to you."],
-  ["WH Ventures", "helps you buy", "We find the plot with you, help you agree the token with the seller, and go with you to the transfer."],
+  ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved plan gives every plot its number.", [2]],
+  ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025.", [0, 1]],
+  ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes to you.", [3]],
+  ["WH Ventures", "helps you buy", "We find the plot with you, check the papers and go with you to the transfer.", []],
 ];
 
 // Where a visitor can check the facts: [what, from whom, link]. Only official pages.
 export const SOURCES = [
-  ["The agreement", "Government press release, September 2025", "https://pid.gov.pk/site/press_detail/30471"],
+  ["The agreement", "Government press release, 2025", "https://pid.gov.pk/site/press_detail/30471"],
   ["The progress", "FGEHA, October 2026", "https://www.fgeha.gov.pk/margalla-orchards-housing-schema-park-road-development-update/"],
   ["The layout plan", "FGEHA, PDF", "https://www.fgeha.gov.pk/wp-content/uploads/2022/09/LOP-PR.pdf"],
   ["The transfer", "FGEHA, papers and fees", "https://www.fgeha.gov.pk/procedure-for-transfer/"],

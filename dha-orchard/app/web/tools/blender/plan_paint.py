@@ -12,11 +12,32 @@ def enc8(l): return LUT[(np.clip(l, 0, 1) * 4095).astype(np.uint16)]            
 def C(*l): return np.float32(l)
 LUM = C(.2126, .7152, .0722)
 
+def lanes(land):
+    """The wide roads as if no side street opened into them: a smooth middle line, and from it the distance to the edge. The lanes, the green strip, its palms and the cars follow it.
+    -> dm: metres from the edge (on all other roads the same as dr), ed: the edge of the road space, with a straight end at the main gate. Kept in <land dir>/lanes.npz"""
+    f = land + '/lanes.npz'
+    if os.path.exists(f): q = np.load(f); return q['dm'], q['ed']
+    from scipy.spatial import cKDTree
+    Q = np.load(land + '/scheme.npz'); use, dr = Q['use'], Q['dr'].astype(np.float32); d = cv2.GaussianBlur(dr, (0, 0), 1.); gy, gx = np.gradient(d / MU); rid = (np.hypot(gx, gy) < .62) & (d > 19); j, i = np.nonzero(rid)
+    P = np.stack([i, j], 1).astype(float); h = d[j, i]; out, half = P.copy(), h.copy().astype(float); g0 = 20 / MU
+    for k, nb in enumerate(cKDTree(P).query_ball_point(P, 46 / MU)):               # each point moves to a smooth curve through its neighbours; a point that lies far from the curve counts little
+        if len(nb) < 12: continue
+        q = P[nb] - P[k]; base = np.exp(-(q ** 2).sum(1) / (2 * g0 ** 2)); w = base
+        for _ in range(4):
+            m = (q * w[:, None]).sum(0) / w.sum(); a = np.linalg.eigh(((q - m) * w[:, None]).T @ (q - m))[1][:, 1]; b = np.array([-a[1], a[0]]); u, s = q @ a, q @ b; A = np.stack([np.ones_like(u), u, u * u], 1)
+            co = np.linalg.solve(A.T @ (A * w[:, None]) + np.eye(3) * 1e-6, A.T @ (s * w)); res = s - A @ co; w = base / (1 + (res / 1.2) ** 2) ** 2
+        ok = np.abs(res) < 2.5; out[k] = P[k] + b * co[0]; half[k] = np.quantile(h[nb][ok], .35) if ok.sum() > 8 else h[k]
+    gate = np.array([-3.862, -3.898]) * U + (PW / 2, PH / 2); r = np.hypot(*(out - gate).T) * MU; n = (r > 135) & (r < 330); c = out[n].mean(0); a = np.linalg.svd(out[n] - c, full_matrices=False)[2][0]; a *= np.sign((gate - c) @ a); t0 = ((out[(r > 128) & (r < 142)] - c) @ a).mean(); t1 = (gate - c) @ a + 16 / MU
+    t = np.arange(t0, t1, .8); out = np.vstack([out[r >= 135], c + t[:, None] * a]); half = np.concatenate([half[r >= 135], np.full(len(t), np.median(half[n]))])
+    jj, ii = np.nonzero((use == 1) & (nd.distance_transform_edt(~rid) < 62)); D, I = cKDTree(out).query(np.stack([ii, jj], 1)); dm = dr.copy(); dm[jj, ii] = half[I] - D * MU
+    yy, xx = np.ogrid[:PH, :PW]; z = (np.hypot(xx - gate[0], yy - gate[1]) * MU < 135) & (use == 1); ed = np.where(z, np.minimum(dr, np.maximum(dm, 2.2)), dr).astype(np.float32); np.savez_compressed(f, dm=dm.astype(np.float32), ed=ed); return dm.astype(np.float32), ed
+
 class Scheme:
     def __init__(s, land):
-        Q = np.load(land + '/scheme.npz'); s.use, dr, s.dsch, ins, s.hw = (Q[k] for k in ('use', 'dr', 'dsch', 'inside', 'hw'))
+        Q = np.load(land + '/scheme.npz'); s.use, s.dsch, ins, s.hw = (Q[k] for k in ('use', 'dsch', 'inside', 'hw')); dm, dr = lanes(land); s.dm = cv2.GaussianBlur(dm, (0, 0), 1.7)
         s.dr = cv2.GaussianBlur(dr.astype(np.float32), (0, 0), 1.7)                # soft: a line at a fixed distance has no steps
         s.ins = cv2.GaussianBlur(ins.astype(np.float32), (0, 0), 5 / MU); s.masks = [cv2.GaussianBlur((s.use == u).astype(np.float32), (0, 0), 1.6) for u in range(7)]
+        s.wd, s.md = (cv2.GaussianBlur(np.float32(q_), (0, 0), 4.5) for q_ in (s.hw > 19, (s.hw > 10.4) & (s.hw <= 19)))      # wide and middle roads, with a soft change at a junction
         s.park = nd.distance_transform_edt(s.use == 3).astype(np.float32) * MU
         g = json.load(open(PUB + '/plotdata.json')); k = PW / g['w']; r = np.random.default_rng(17)
         s.plots = [(np.array(q[3], float).reshape(-1, 2) * k, q[1]) for q in g['plots']]; s.tone = np.clip(r.normal(.72, .21, len(s.plots)), .12, 1); s.val = 1 + r.uniform(-.09, .09, len(s.plots)); r = np.random.default_rng(23); s.earth = np.where(r.random(len(s.plots)) < .30, r.uniform(.25, 1., len(s.plots)), 0).astype(np.float32); s.dark = r.uniform(.84, 1.10, len(s.plots)).astype(np.float32)
@@ -34,23 +55,23 @@ class Scheme:
         smp = lambda a, o=cv2.INTER_CUBIC: cv2.remap(a, mx, my, o, borderMode=cv2.BORDER_CONSTANT, borderValue=0); n = lambda parts: sum(s.noise(xm, zm, m_, 100 + int(m_ * 10)) * a_ for m_, a_ in parts)
         us = np.zeros((h, w), np.uint8); top = np.full((h, w), -1, np.float32)
         for u in range(7): v = smp(s.masks[u]); b = v > top; us[b] = u; top[b] = v[b]
-        ds, hw, ins, pd = smp(s.dr), smp(s.hw, cv2.INTER_NEAREST), smp(s.ins, cv2.INTER_LINEAR), smp(s.park, cv2.INTER_LINEAR)
+        ds, dm, hw, ins, pd = smp(s.dr), smp(s.dm), smp(s.hw, cv2.INTER_NEAREST), smp(s.ins, cv2.INTER_LINEAR), smp(s.park, cv2.INTER_LINEAR)
         fine = n(((.5, .10), (1.1, .09), (2.4, .07), (6, .06), (17, .07), (55, .05))); big = n(((9, .5), (38, .6), (120, .7)))
         c = np.array([(.27, .215, .155), (.050, .051, .054), (.17, .19, .09), (.052, .098, .024), (.30, .275, .225), (.165, .165, .092), (.13, .145, .068)], np.float32)[us]
         dry = np.clip(.35 + .22 * big, 0, 1)[..., None]; g = us == 3; c[g] = (c * (1 - dry * .5) + C(.115, .135, .05) * dry * .5)[g]                  # lawns: fresh and drier patches
         path = g & (((pd > 9) & (pd < 11.4)) | ((np.abs(np.sin((mx + my * .7) * MU / 46 + np.sin(my * MU / 60))) < .028) & (pd > 11))); c[path] = (.33, .29, .235)
         op = (us == 5) | (us == 4) | (us == 6); dd = np.clip(.42 + .3 * big, 0, 1)[..., None] * .62; c[op] = (C(.225, .205, .125) * dd + C(.085, .125, .040) * (1 - dd))[op]; c[us == 4] = (c * .74 + C(.27, .262, .225) * .26)[us == 4]
-        road = us == 1; wide = hw > 19; midw = (hw > 10.4) & ~wide; e1 = np.where(wide, 6.6, np.where(midw, 4.2, 2.7)); f1 = np.where(wide, 1.9, 1.5)
+        road = us == 1; wide = hw > 19; midw = (hw > 10.4) & ~wide; e1 = 2.7 + 3.9 * smp(s.wd, cv2.INTER_LINEAR) + 1.5 * smp(s.md, cv2.INTER_LINEAR); f1 = np.where(wide, 1.9, 1.5)
         c[road & (ds < e1)] = (.066, .108, .032); c[road & (ds < f1)] = (.33, .315, .285); c[road & (ds >= e1) & (ds < e1 + .34)] = (.46, .45, .42)            # footpath, grass, kerb
         dash = (np.sin(mx * MU * .62) + np.sin(my * MU * .62)) > 0; line = np.zeros_like(road)
-        for q in (10.4, 13.9): line |= wide & (np.abs(ds - q) < .12) & dash
-        line |= wide & ((np.abs(ds - 7.5) < .11) | (np.abs(ds - 17.3) < .11))
+        for q in (10.4, 13.9): line |= wide & (np.abs(dm - q) < .12) & dash
+        line |= wide & (((np.abs(dm - 7.5) < .11) & (ds < 8.6)) | (np.abs(dm - 17.3) < .11))      # no edge line where a side street opens
         if air: line |= midw & (hw - ds < .16) & dash                              # a dashed line in the middle of the middle roads
         c[road & line] = (.55, .55, .53)
-        med = road & wide & (ds > 18.6); c[med] = (.058, .106, .026); c[road & wide & (ds > 18.0) & (ds <= 18.6)] = (.46, .45, .42); lane = road & ~med & (ds > e1)
+        med = road & wide & (dm > 18.6); c[med] = (.058, .106, .026); c[road & wide & (dm > 18.0) & (dm <= 18.6)] = (.46, .45, .42); lane = road & ~med & (ds > e1)
         if air:                                                                    # only the dots of the lanes are touched: the picture is large
             q = np.flatnonzero(lane & ~line); jz, ix = np.divmod(q, w); f = np.float32; far_ = np.clip((np.hypot(f(xs)[ix] - f(air[0]), f(zs)[jz] - f(air[1])) / f(air[2]) - .70) / .26, 0, 1)[:, None]; W_ = wide.ravel()[q]; e_ = e1.ravel()[q].astype(f)
-            wear = np.cos((ds.ravel()[q] - np.where(W_, f(7.5), e_)) / np.where(W_, f(3.27), np.maximum(hw.ravel()[q] - e_, f(2.8))) * f(4 * np.pi)); old = C(.078, .081, .082) * (1 + .035 * big.ravel()[q] - .09 * wear)[:, None]
+            wear = np.cos((np.where(W_, dm.ravel()[q], ds.ravel()[q]) - np.where(W_, f(7.5), e_)) / np.where(W_, f(3.27), np.maximum(hw.ravel()[q] - e_, f(2.8))) * f(4 * np.pi)); old = C(.078, .081, .082) * (1 + .035 * big.ravel()[q] - .09 * wear)[:, None]
             c = c.reshape(-1, 3); c[q] = old * (1 - far_) + c[q] * far_; c = c.reshape(h, w, 3); del q, jz, ix, far_, W_, e_, wear, old      # wheel tracks a little lighter than the middle of the lane; far away the asphalt is as dark as on the land around
         if air: k_ = road & (ds >= e1) & (ds < e1 + .42); c[k_] = (.52, .515, .49)
         c *= (1 + fine * np.where(lane, .28 if air else .45, 1.))[..., None]

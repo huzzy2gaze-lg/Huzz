@@ -18,7 +18,7 @@ from rasterio.transform import Affine
 from rasterio.warp import reproject, Resampling
 from scipy import ndimage as nd
 from PIL import Image, ImageDraw
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from plan_paint import Scheme
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from plan_paint import Scheme, lanes
 Image.MAX_IMAGE_PIXELS = None
 GEO, OV, OUT = sys.argv[1:4]; ONLY = [a[2:] for a in sys.argv[4:] if a.startswith('--')]
 os.makedirs(OUT, exist_ok=True); T0 = time.time()
@@ -169,19 +169,19 @@ if want('paint'):
             smp = lambda a_, o=cv2.INTER_LINEAR: cv2.remap(a_, mx_, my_, o, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
             us = np.zeros((h, w), np.uint8); top = np.full((h, w), -1, np.float32)
             for u in range(7): v_ = smp(cv2.GaussianBlur((use == u).astype(np.float32), (0, 0), .9)); b_ = v_ > top; us[b_] = u; top[b_] = v_[b_]
-            del top, v_, b_; ds = smp(dr); hw_ = smp(hw, cv2.INTER_NEAREST); ins = smp(cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 5 * U / M))
+            del top, v_, b_; dm, ds = (smp(a_) for a_ in lanes(OUT)); hw_ = smp(hw, cv2.INTER_NEAREST); ins = smp(cv2.GaussianBlur(inside.astype(np.float32), (0, 0), 5 * U / M))
             n1 = noise(h, w, mpx, ((1.4, .09), (4, .09), (15, .08), (55, .06))); n2 = noise(h, w, mpx, ((9, .5), (38, .6), (120, .7)))
             pal = np.array([(.27, .215, .155), (.050, .051, .054), (.17, .19, .09), (.055, .098, .024), (.30, .275, .225), (.165, .165, .092), (.13, .145, .068)], np.float32); sc = pal[us]
             dry = np.clip(.35 + .22 * n2, 0, 1)[..., None]; gr = us == 3; sc[gr] = (sc * (1 - dry * .5) + np.float32((.115, .135, .05)) * dry * .5)[gr]                                                          # lawns: fresh and drier patches
             pd = smp((nd.distance_transform_edt(use == 3) * (M / U)).astype(np.float32)); pth = gr & (((pd > 9) & (pd < 11.6)) | ((np.abs(np.sin((mx_ + my_ * .7) * M / U / 46 + np.sin(my_ * M / U / 60))) < .030) & (pd > 11))); sc[pth] = (.33, .29, .235); del pd
             op = (us == 5) | (us == 4) | (us == 6); dd = np.clip(.5 + .3 * n2, 0, 1)[..., None]; dd = dd * .7; sc[op] = (np.float32((.225, .205, .125)) * dd + np.float32((.085, .125, .040)) * (1 - dd))[op]; sc[us == 4] = (sc * .68 + np.float32((.30, .28, .235)) * .32)[us == 4]
-            road = us == 1; wide = hw_ > 19; midw = (hw_ > 10.4) & ~wide; e1 = np.where(wide, 6.6, np.where(midw, 4.2, 2.7)); f1 = np.where(wide, 1.9, 1.5)
+            road = us == 1; wide = hw_ > 19; midw = (hw_ > 10.4) & ~wide; e1 = 2.7 + 3.9 * smp(cv2.GaussianBlur(np.float32(hw > 19), (0, 0), 4.5)) + 1.5 * smp(cv2.GaussianBlur(np.float32((hw > 10.4) & (hw <= 19)), (0, 0), 4.5)); f1 = np.where(wide, 1.9, 1.5)
             sc[road & (ds < e1)] = (.070, .110, .034); sc[road & (ds < f1)] = (.34, .325, .295); sc[road & (ds >= e1) & (ds < e1 + .36)] = (.44, .43, .40)                                                       # footpath, grass, kerb
             line = np.zeros_like(road); dash = (np.sin(mx_ * M / U * .62) + np.sin(my_ * M / U * .62)) > 0
             line |= midw & (np.abs(ds - hw_ + .25) < .24) & dash
-            for q_ in (10.4, 13.9): line |= wide & (np.abs(ds - q_) < .14) & dash
-            line |= wide & ((np.abs(ds - 7.5) < .13) | (np.abs(ds - 17.3) < .13)); sc[road & line] = (.55, .55, .53)
-            med = road & wide & (ds > 18.6); sc[med] = (.062, .108, .028); sc[road & wide & (ds > 18.0) & (ds <= 18.6)] = (.44, .43, .40)
+            for q_ in (10.4, 13.9): line |= wide & (np.abs(dm - q_) < .14) & dash
+            line |= wide & (((np.abs(dm - 7.5) < .13) & (ds < 8.6)) | (np.abs(dm - 17.3) < .13)); sc[road & line] = (.55, .55, .53)
+            med = road & wide & (dm > 18.6); sc[med] = (.062, .108, .028); sc[road & wide & (dm > 18.0) & (dm <= 18.6)] = (.44, .43, .40)
             sc *= (1 + n1 * np.where(road & ~med & (ds > e1), .55, 1.0))[..., None]; si = enc8(sc); del sc
             q2 = lambda p: (p - (PW / 2, PH / 2)) / U; pl = np.zeros((h, w, 3), np.uint8); pm_ = np.zeros((h, w), np.uint8); ed = np.zeros((h, w), np.uint8)
             r_ = np.random.default_rng(17); tone = np.clip(r_.normal(.72, .21, len(PLOTS)), .12, 1); val = 1 + r_.uniform(-.09, .09, len(PLOTS))
@@ -260,9 +260,9 @@ if want('trees'):
             y_, x_ = yy[i] + rng.random(), xx[i] + rng.random(); cy, cx = int(y_ / c_), int(x_ / c_)
             if all((y_ - q_[0]) ** 2 + (x_ - q_[1]) ** 2 >= r2 for dy in (-1, 0, 1) for dx in (-1, 0, 1) for q_ in taken.get((cy + dy, cx + dx), ())): taken.setdefault((cy, cx), []).append((y_, x_)); out.append((x_, y_))
         return np.array(out)
-    road = use == 1; wide = hw > 19; midw = (hw > 10.4) & ~wide; lv = cv2.GaussianBlur(dr, (0, 0), 1.0); tg = np.where(wide, 4.3, np.where(midw, 2.9, 2.15))
+    road = use == 1; wide = hw > 19; midw = (hw > 10.4) & ~wide; lv = cv2.GaussianBlur(dr, (0, 0), 1.0); lm = cv2.GaussianBlur(lanes(OUT)[0], (0, 0), 1.0); tg = np.where(wide, 4.3, np.where(midw, 2.9, 2.15))
     p = along(road & (np.abs(lv - tg) < .5), 9.2); S_.append(np.column_stack([p, rng.uniform(5.2, 8.6, len(p)), rng.integers(0, 6, len(p))]))
-    p = along(road & wide & (np.abs(lv - 21.4) < .5), 9.0); S_.append(np.column_stack([p, rng.uniform(9.0, 11.5, len(p)), np.full(len(p), 8)])); n_street = sum(map(len, S_))
+    p = along(road & wide & (np.abs(lm - 21.4) < .5), 9.0); S_.append(np.column_stack([p, rng.uniform(9.0, 11.5, len(p)), np.full(len(p), 8)])); n_street = sum(map(len, S_))
     grove = nd.gaussian_filter(rng.normal(0, 1, (PH // 8, PW // 8)), 3.2); grove = cv2.resize((grove / grove.std()).astype(np.float32), (PW, PH), interpolation=cv2.INTER_CUBIC)
     edge = nd.distance_transform_edt(use == 3) * mU; pk = np.where(use == 3, np.clip(.22 + .55 * grove, .03, 1) + (edge < 8) * .55, 0) + np.where(use == 6, .42, 0) + np.where(use == 5, np.clip(.05 + .16 * grove, .02, .5), 0) + np.where(use == 4, .03, 0)
     ny, nx = int(PH * mU / 6.5), int(PW * mU / 6.5); jy, jx = np.meshgrid(np.arange(ny), np.arange(nx), indexing='ij'); py, px_ = (jy + rng.random(jy.shape)) * 6.5 / mU, (jx + rng.random(jx.shape)) * 6.5 / mU

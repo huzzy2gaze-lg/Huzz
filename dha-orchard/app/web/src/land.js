@@ -30,7 +30,7 @@ export async function makeLand(o) {
   // ---- the state
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null, side: o.side || null };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
-  const fly = { f: 0, a: null, vb: null, via: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, air: 0, late: 0, fade: 0.36, eve: 0.3, low: 0, side: 0, done: null };
+  const fly = { f: 0, a: null, vb: null, via: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, air: 0, late: 0, soon: 0, fade: 0.36, eve: 0.3, low: 0, side: 0, done: null };
   let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
@@ -123,7 +123,7 @@ export async function makeLand(o) {
     const keep = 1 - smooth(0, via ? MID : 0.5, u); return through(c, { p, i, t, flat, off, low: own * keep, side: aside * keep });
   }
   const look = () => (now = view(fly.f, fly.vb, fly.via));                        // the camera of this moment
-  const light = () => lerp(fly.air, 1, max(fly.via ? min(1, fly.f * 1.6) : fly.f, fly.late * 0.46 * (fly.eve && smooth(0.04, fly.eve, WHEN(fly.f))))); // the light of the plan, 0 to 1. A new flight in the middle of the way back begins with the light of that moment
+  const light = () => lerp(fly.air, 1, max(lerp(fly.via ? min(1, fly.f * 1.6) : fly.f, min(1, 2 * WHEN(fly.f)), fly.soon), fly.late * 0.46 * (fly.eve && smooth(0.04, fly.eve, WHEN(fly.f))))); // the light of the plan, 0 to 1. soon: on the way to the plan it comes at the start, while the page fades away and the camera is still slow. A new flight in the middle of the way back begins with the light of that moment
   const late = () => (stills[min(last, round(way.x))].night ? 1 : way.x < 0.5 ? life.dark : 0); // is it night at this place of the page? Then the day comes at the start of the flight
   function through(c, q) { // the camera with everything that the drawing needs. q.low, q.side: the picture stands lower, or more to the right, on the screen (in half heights and half widths); the camera itself does not turn
     let e = eye(c); const floor_ = groundAt(e.pos[0], e.pos[2]) * (1 - q.flat) + 0.05; if (e.pos[1] < floor_) { c = shift(c, 0, floor_ - e.pos[1], 0); e = eye(c); }
@@ -257,9 +257,9 @@ export async function makeLand(o) {
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
     camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
     flyTo(vb, ms = 1200, via) { // via: a wider view on the way, the whole block
-      if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, ms);
+      if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } fly.soon = 1 - (fly.late || 0); life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, ms);
     },
-    flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, ms * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
+    flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.soon = 0; fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, ms * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb, via) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb
       const to = vb ? onPlan(vb) : fly.vb, n = vb ? view(f, to, via && onPlan(via)) : at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = to ? groundAt(to[0], to[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];

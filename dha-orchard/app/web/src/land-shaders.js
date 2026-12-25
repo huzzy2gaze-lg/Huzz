@@ -120,8 +120,8 @@ float lampAt(vec3 p) {
   town = smoothstep(mix(town, .06, far), mix(town + .3, .84, far), t); if (in_ <= 0.) return town;      // the far plain, seen flat: all of it together, softly
   vec2 q = p.xz / .46, i = floor(q); vec3 near = vec3(9., 9., 0.); float other = 0.;                   // the two nearest switches: between them the light goes over softly
   for (int k = 0; k < 9; k++) { vec2 g = i + vec2(k % 3 - 1, k / 3 - 1); vec3 h = dice(g); vec2 d = g + .1 + .8 * h.xy - q; float e = dot(d, d); if (e < near.x) { other = near.z; near = vec3(e, near.x, h.z); } else if (e < near.y) { near.y = e; other = h.z; } }
-  float go = .08 + .04 * at + .058 * min(way, 4.4), a = go + .08 * near.z, b = go + .08 * other; a = smoothstep(a, a + .07, t); b = smoothstep(b, b + .07, t); a = mix(.5 * (a + b), a, smoothstep(0., .32, near.y - near.x));
-  a = mix(max(a, smoothstep(.01 + .1 * at, .06 + .1 * at, t)), a, smoothstep(.09, .15, way)); return mix(town, a, in_);
+  float go = .03 + .1 * at + .058 * min(way, 4.4), a = go + .08 * near.z, b = go + .08 * other; a = smoothstep(a, a + .07, t); b = smoothstep(b, b + .07, t); a = mix(.5 * (a + b), a, smoothstep(0., .32, near.y - near.x));
+  a = mix(max(a, smoothstep(.01 + .15 * at, .1 + .15 * at, t)), a, smoothstep(.09, .15, way)); return mix(town, a, in_);
 }
 // when the sun is gone, the sky over the hills is gold, then rose, before it gets blue: the long way through the air takes the blue out of the light.
 // l: the light of the picture, h: height over the horizon (radians), d: direction from above, k: how much of it
@@ -134,8 +134,9 @@ vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
   if (uLife.z > 0. && uLife.y < 1.) a = toShow(toLight(a) * mix(vec3(1.), vec3(1.42, 1.02, .66), uLife.z)); // under a low sun the shade gets its light from a yellow sky. Blue shade beside orange land looks like a lake
   if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
   if (lamps) {                                                                    // the dark comes everywhere at the same time, the lamps come on one after the other. Lamp light is warm: that is how it is found in the night picture
-    vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q);
-    a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + (toLight(n) - l) * lampAt(p));
+    vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q), more = toLight(n) - l;
+    more *= mix(.35 * smoothstep(0., .14, max(more.r, more.g)), 1., smoothstep(.12, .75, uLamp.y)) * lampAt(p); // while there is light in the sky a lamp is weak and has a small glow. All of its light comes with the dark blue
+    a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + more);
   }
   if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .12 + .45 * smoothstep(9., 60., r), .3)); } // the haze in front of the hills takes a part of it
   float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); if (s < .004) return a;

@@ -4,3 +4,4 @@ dist-artifact/
 .env.local
 .env.*.local
 tests/*.png
+tools/blender/home/work/

@@ -21,10 +21,11 @@ const FV = typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : "";
 const touch = matchMedia("(pointer: coarse)").matches; // a finger scrolls the page on another thread than this script: there the headline stays normal text
 const UNIT = 4367 / 2096.1, plan2 = (x, y) => [(x * UNIT - 2183.5) / 436.7, (y * UNIT - 1787.5) / 436.7]; // a point of the traced plan (plotdata.json, 2096 units wide) on the land
 
-// names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right]
+// names on the land: [text, x (north), height, z (south), which side of its line the plate stands: -1 left, 0 middle, 1 right, what is different on phones and upright tablets].
+// under: the plate hangs so far under its point. tall: a longer line on tablets, in parts of the width. There the names at the gate stand close together: so each one is near its own point, and none lies on the yellow road
 const GATE = [-3.862, 0.03, -3.898];
 const PLACES = [
-  ["Main gate", ...GATE, 1], ["COMSATS University", -4.35, 0.03, -4.95, 1], ["Park Road", 0.6, 0.03, -5.97, 1], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
+  ["Main gate", ...GATE, 1, { under: 12 }], ["COMSATS University", -4.35, 0.03, -4.95, 1, { stem: 40, tall: 0.128 }], ["Park Road", 0.6, 0.03, -5.97, 1, { a: -1 }], ["DHA Margalla Orchard", 0.9, 0.05, 0.55, 0],
   ["Rawal Lake", 12.2, 0.1, -12.6, 0],
 ];
 const HILLS = { w: [71.8, 3.41, -40.8], p: [62.4, 3.29, -55.0] };                  // "Margalla Hills" stands on the ridge that each picture shows
@@ -373,7 +374,7 @@ function middles(i) {
 function names(s) {
   const want = new Map();
   if (s.act === "gate") want.set("Main gate", { html: "Main gate", p: GATE });
-  if (s.act === "where") { for (const [t, x, h, z, a] of PLACES) want.set(t, { html: H.m.phone && a ? t.replace(" University", "") : t, p: [x, h, z], a }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
+  if (s.act === "where") { for (const [t, x, h, z, a, near] of PLACES) want.set(t, { html: H.m.phone && a ? t.replace(" University", "") : t, p: [x, h, z], a, ...(H.m.stack && near), ...(H.m.stack && !H.m.phone && near && near.tall && { stem: Math.round(near.tall * innerWidth) }) }); want.set("Margalla Hills", { html: "Margalla Hills", p: HILLS[H.m.set], a: 0 }); }
   const letters = s.act === "numbers" ? (G.geo ? Object.keys(G.geo.blocks) : []) : s.block ? [s.block] : [];
   for (const b of letters) { if (G.geo && G.geo.blocks[b]) { const [x, z] = middles(s.block ? FIRST + PRICED.indexOf(b) : PLAN)[b]; want.set("b" + b, { html: s.block ? "Block " + b : b, p: [x, 0.02, z], cls: "blk" + (s.block ? " hot" : "") }); } }
   if (H.hover && !want.has("h")) want.set("h", H.hoverTag);
@@ -381,9 +382,9 @@ function names(s) {
   let n = 0; for (const [k, w] of want) {
     let t = H.tags.get(k);
     if (!t) { const el = document.createElement("div"); H.tagbox.append(el); t = { el }; H.tags.set(k, t); }
-    t.el.className = "tag " + (w.cls || "") + (t.el.classList.contains("on") ? " on" : "");
+    t.el.className = "tag " + (w.cls || "") + (w.under ? "under" : "") + (t.el.classList.contains("on") ? " on" : "");
     if (t.html !== w.html) { t.html = w.html; t.el.innerHTML = `<span>${w.html}</span>`; }
-    const r = t.el.firstElementChild; t.w = r.offsetWidth; t.h = r.offsetHeight; t.stem0 = parseFloat(getComputedStyle(t.el).getPropertyValue("--stem")) || 44;
+    const r = t.el.firstElementChild; t.w = r.offsetWidth; t.h = r.offsetHeight; t.under = !!w.under; t.stem0 = w.under || w.stem || parseFloat(getComputedStyle(t.el).getPropertyValue("--stem")) || 44;
     t.p = w.p; t.a = w.a || 0; t.rank = n++; t.want = true;
   }
   moved();
@@ -396,7 +397,7 @@ function moved() { // after every drawn frame of the land
   for (const t of H.tags.values()) {
     if (!t.want) continue;
     const q = spot(t.p); if (!q) continue;
-    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && q.y - t.h > roof + 13 && q.y < low - 8;
+    t.q = q; const see = rest && !q.behind && q.x > Math.max(8, side) && q.x < W - 8 && (t.under ? q.y > roof + 8 && q.y + t.stem0 + t.h < low - 6 : q.y - t.h > roof + 13 && q.y < low - 8);
     t.el.classList.toggle("on", see); if (see) list.push(t);
   }
   list.sort((a, b) => b.q.y - a.q.y); // from near to far: a plate that would cover another one gets a longer line, or moves a little to the side. It never lies on the menu
@@ -406,6 +407,7 @@ function moved() { // after every drawn frame of the land
     const done = []; out = null;
     for (const t of rows) {
       const { q, w, h } = t, own = t.a > 0 ? -14 : t.a < 0 ? 14 - w : -w / 2, first = Math.min(t.stem0, q.y - h - roof - 4); let x0 = 0, stem = first, free = false; // near the menu: a shorter line
+      if (t.under) { x0 = clamp(q.x + own, Math.max(8, side), W - w - 8); t.x0 = x0; t.up = t.stem0; done.push({ x0, x1: x0 + w, y0: q.y + t.stem0, y1: q.y + t.stem0 + h, x: q.x, y: q.y }); continue; }
       for (const d of [own, own - w * 0.36, own + w * 0.36]) {
         x0 = clamp(q.x + d, Math.max(8, side), W - w - 8);
         for (stem = first; !free && q.y - stem - h >= Math.min(lid, q.y - first - h); stem += free ? 0 : 3) { const y1 = q.y - stem; free = !done.some((d) => (x0 < d.x1 + 5 && x0 + w > d.x0 - 5 && y1 - h < d.y1 + 4 && y1 > d.y0 - 4) || through(q.x, y1, q.y, d) || through(d.x, d.y1, d.y, { x0, x1: x0 + w, y0: y1 - h, y1 })) && !rows.some((o) => o !== t && o.q.x > x0 - 6 && o.q.x < x0 + w + 6 && o.q.y > y1 - h - 6 && o.q.y < y1 + 6); } // it covers no other plate and no other point
@@ -548,17 +550,17 @@ function chart() {
 // ---------------------------------------------------------------- the small drawings, the line of the dates and the photos: each plays once when it comes into view
 function stories() {
   if (reduce()) return;
-  const tl = H.root.querySelector(".tl"), rows = document.documentElement.clientWidth <= 760 ? [...tl.children] : [tl], all = [...rows, ...H.root.querySelectorAll(".st5 > li,.stepend,.work,.bothpic")];
+  const all = H.root.querySelectorAll(".tl > li,.st5 > li,.stepend,.work,.bothpic");
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { io.unobserve(e.target); let k = 0, q = e.target; while ((q = q.previousElementSibling) && q.offsetTop === e.target.offsetTop) k++; setTimeout(() => e.target.classList.remove("wait"), k * 420); } }, { rootMargin: "0px 0px -12% 0px", threshold: 0.2 }); // steps side by side: one after the other
   for (const e of all) if (e.getBoundingClientRect().top > innerHeight * 0.8) { e.classList.add("play", "wait"); io.observe(e); }
   H.io.push(io);
   // a pointer on a drawing (or a tap) plays it again
   const again = (ev) => {
-    const a = ev.target.closest && ev.target.closest(".art"), li = a && a.closest("li"), whole = li && tl.contains(li) && tl.classList.contains("play") ? tl : li;
-    if (!li || li.closest(".wait") || whole.getAnimations({ subtree: true }).some((n) => n.playState === "running")) return;
-    tl.classList.toggle("play", tl.classList.contains("play") && whole !== tl); li.classList.remove("play"); void li.offsetWidth; li.style.setProperty("--d", "0s"); li.classList.add("play");
+    const a = ev.target.closest && ev.target.closest(".art"), li = a && a.closest("li");
+    if (!li || li.closest(".wait") || li.getAnimations({ subtree: true }).some((n) => n.playState === "running")) return;
+    li.classList.remove("play"); void li.offsetWidth; li.classList.add("play");
   };
-  for (const l of [tl, H.root.querySelector(".st5")]) { l.addEventListener("pointerover", again, { signal: H.off.signal }); l.addEventListener("click", again, { signal: H.off.signal }); }
+  for (const l of H.root.querySelectorAll(".tl,.st5")) { l.addEventListener("pointerover", again, { signal: H.off.signal }); l.addEventListener("click", again, { signal: H.off.signal }); }
 }
 
 // ---------------------------------------------------------------- clicks

@@ -4,7 +4,7 @@ import bpy, math, os, sys, time, random
 import numpy as np
 from mathutils import Matrix, Vector, Euler
 
-HOME = os.environ.get('HOME_DIR', '/tmp/claude-0/s/213321867017/scratchpad/home')
+HOME = os.environ.get('HOME_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work'))      # downloads, previews and results; not in git
 LAND = os.environ.get('LAND_DIR', os.path.join(os.path.dirname(HOME), 'land'))
 DL = HOME + '/dl'
 T0 = time.time()

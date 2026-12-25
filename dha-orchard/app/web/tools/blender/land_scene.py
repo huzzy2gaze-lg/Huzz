@@ -320,8 +320,8 @@ def shoot(name, out):
         xa, xb, za, zb = V['ortho'][name]; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = (xb - xa) * M; co.location = ((xa + xb) / 2 * M, -(za + zb) / 2 * M, 12000); co.rotation_euler = (0, 0, 0); c.clip_start, c.clip_end = 10, 20000; rx, ry = W, round(W * (zb - za) / (xb - xa))
     elif 'round' in V['views'].get(name, {}):                                       # all around from one point in the air (the page shows it on the inside of a ball: src/around.js)
         v = V['views'][name]; p, (lo, hi), g = v['pos'], v['round'], v.get('sharp', 0); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; c.latitude_min, c.latitude_max, c.longitude_min, c.longitude_max = h(lo), h(hi), -math.pi, math.pi
-        co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .15, os.path.dirname(out) or '.', (p[0], p[2], g))
-        import life; life.add(globals(), LAND, v)                                # cars and people on the roads (one view for each start)
+        co.location = (p[0] * M, -p[2] * M, p[1] * M); co.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.clip_start, c.clip_end = 1, 90000; rx, ry = W, round(W * (hi - lo) / 360); f = g and sharp(name, [p[0] - g, p[0] + g, p[2] - g, p[2] + g], .15, os.path.dirname(out) or '.', (p[0], p[2], g))
+        import life; life.add(globals(), LAND, v, f)                                # cars and people on the roads (one view for each start)
         thin()
     else:
         v = V['views'][name]; p, q = np.array(v['pos'], float), np.array(v['look'], float); C_ = lambda a: Vector((a[0] * M, -a[2] * M, a[1] * M)); co.location = C_(p); co.rotation_euler = (C_(q) - C_(p)).to_track_quat('-Z', 'Y').to_euler()

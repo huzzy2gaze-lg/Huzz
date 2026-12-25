@@ -53,7 +53,10 @@ const underWay = (m, w, h) => { const v = seen(m, w, h); if (!v) return null; co
 export const WAY = [0.46, 0.52, 0.58, 0.64, 0.7, 0.76], WAY2 = [0.1, 0.17, 0.25, 0.3, 0.36, 0.42, 0.5, 0.6, 0.7, 0.8, 0.88];   // at these moments of a flight the land under the camera must be there. WAY2: a flight that stops for a moment over the whole block
 const boxes = {}, boxOf = (b) => (boxes[b] = boxes[b] || RIMS[b].reduce((q, f) => { for (let i = 0; i < f.length; i += 2) q = [min(q[0], f[i]), min(q[1], f[i + 1]), max(q[2], f[i]), max(q[3], f[i + 1])]; return q; }, [1e9, 1e9, -1e9, -1e9]));
 function wholeBlock(b, w, h, top, goal) { // on the way to a plot: the whole block in the free part of the window under the bar (top). null: the goal shows nearly as much
-  const [x0, y0, x1, y1] = boxOf(b), k = min(w / ((x1 - x0) * 1.1), (h - top) / ((y1 - y0) * 1.1)); return w / k > goal[2] * 1.5 ? [(x0 + x1) / 2 - w / (2 * k), (y0 + y1) / 2 - (top + h) / (2 * k), w / k, h / k] : null;
+  const [x0, y0, x1, y1] = boxOf(b), bw = x1 - x0; let k = min(w / (bw * 1.1), (h - top) / ((y1 - y0) * 1.1)), cx = (x0 + x1) / 2;
+  if (w < h) { // a tall window: the plot stays in its middle part, from 30 to 70 % of the width, and does not run from one side to the other. So the camera is a little higher there, and its aim nearer to the plot
+    const u = clamp((goal[0] + goal[2] / 2 - x0) / bw); k = min(k, (0.655 * w) / (bw * max(u, 1 - u))); const at = 0.5 + ((u - 0.5) * bw * k) / w; cx += ((at - clamp(at, 0.3, 0.7)) * w) / k; }
+  return w / k > goal[2] * 1.5 ? [cx - w / (2 * k), (y0 + y1) / 2 - (top + h) / (2 * k), w / k, h / k] : null;
 }
 export function planAhead(id, at) { // somebody types a plot number: its land is there before the camera arrives. at(f, view, window): the matrix of the camera at a later moment of the flight
   const p = G.geo && G.geo.plots[id]; if (!p || saver()) return; const k = innerWidth <= 760 ? 4.6 : 5.4, w = innerWidth / k, h = innerHeight / k;
