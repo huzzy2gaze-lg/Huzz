@@ -93,7 +93,7 @@ vec2 turnOver(float t, float a, float b) { float c = .5 + clamp(.15 * log2((a + 
 const LIFE = `
 uniform sampler2D tS0, tS1, tU0, tU1, tCloud;                                     // the land in the shade, from (day) and to (dusk); the land in the sun, from (high) and to (low), and while the lamps are on tU0 is the night; clouds: four soft noises that repeat
 uniform vec4 uWind;                                                               // where the wind has carried the clouds: over the land (north, east), in the sky (north, east)
-uniform float uLit;                                                               // the lamps come on: 0..1
+uniform float uLit;                                                               // the lamps come on: 0..1. In the morning: -1..0
 uniform vec4 uCloud;                                                              // colour of the clouds in the sky (light); the glow over the hills when the sun is gone
 uniform vec2 uSide;                                                               // where that glow is (north, east): in the west in the evening, in the east in the morning
 #define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
@@ -103,19 +103,20 @@ float sunAt(vec2 p) {                                                           
   float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
   n = 1. - smoothstep(.485 - .10 * far, .60 + .12 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
 }
-// the street lamps come on as real ones do: every piece of a street has its own switch. The main boulevard is first, from the gate to its end; the
-// other streets follow here and there, each from dark to full light in less than half a second. The first windows of the town light up at the same time
+// the street lamps come on as a line of light: first the main boulevard, from the gate to its end. From there the light goes out to both sides, street
+// by street: every piece of a street has its own switch, a little earlier or later than its neighbour. The first windows of the town light up at the same time
 const vec2 AVENUE[8] = vec2[8](vec2(-3.86, -3.9), vec2(-1.86, -.5), vec2(-1.41, .17), vec2(-.96, .63), vec2(.39, 1.41), vec2(2.19, 1.61), vec2(3.09, 1.85), vec2(4.15, 2.8));
 vec3 dice(vec2 c) { vec3 q = fract(c.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 float lampAt(vec3 p) {
-  float t = uLit; if (t >= .99) return 1.; if (t <= 0.) return 0.;
+  float t = abs(uLit); if (t >= .99) return 1.; if (t <= 0.) return 0.;
+  float way = 9., at = 0.;                                                                             // the boulevard: how far from its middle, and how far along
+  for (int k = 0; k < 7; k++) { vec2 u = AVENUE[k], v = AVENUE[k + 1] - u; float s = clamp(dot(p.xz - u, v) / dot(v, v), 0., 1.), e = length(p.xz - u - v * s); if (e < way) { way = e; at = (float(k) + s) / 7.; } }
+  if (uLit < 0.) return mix(smoothstep(0., .4, t), smoothstep(.42, .95, t), smoothstep(.09, .15, way)); // in the morning one clock switches them off: first all the streets together, then the boulevard. One after the other, dark streets beside bright ones look like missing pieces of the picture
   float in_ = 1. - smoothstep(4.6, 5.6, length(p.xz * vec2(1., 1.18))), n = texture(tCloud, p.xz / 1.7).b, far = smoothstep(6., 17., length(p.xz)), town = .04 + .46 * smoothstep(.2, .8, n);
   town = smoothstep(mix(town, .06, far), mix(town + .3, .84, far), t); if (in_ <= 0.) return town;      // the far plain, seen flat: all of it together, softly
   vec2 q = p.xz / .46, i = floor(q); vec3 near = vec3(9., 9., 0.); float other = 0.;                   // the two nearest switches: between them the light goes over softly
   for (int k = 0; k < 9; k++) { vec2 g = i + vec2(k % 3 - 1, k / 3 - 1); vec3 h = dice(g); vec2 d = g + .1 + .8 * h.xy - q; float e = dot(d, d); if (e < near.x) { other = near.z; near = vec3(e, near.x, h.z); } else if (e < near.y) { near.y = e; other = h.z; } }
-  float a = smoothstep(.13 + .27 * near.z, .18 + .27 * near.z, t), b = smoothstep(.13 + .27 * other, .18 + .27 * other, t); a = mix(.5 * (a + b), a, smoothstep(0., .1, near.y - near.x));
-  float way = 9., at = 0.;                                                                             // the boulevard: how far from its middle, and how far along
-  for (int k = 0; k < 7; k++) { vec2 u = AVENUE[k], v = AVENUE[k + 1] - u; float s = clamp(dot(p.xz - u, v) / dot(v, v), 0., 1.), e = length(p.xz - u - v * s); if (e < way) { way = e; at = (float(k) + s) / 7.; } }
+  float go = .08 + .04 * at + .058 * min(way, 4.4), a = go + .08 * near.z, b = go + .08 * other; a = smoothstep(a, a + .07, t); b = smoothstep(b, b + .07, t); a = mix(.5 * (a + b), a, smoothstep(0., .32, near.y - near.x));
   a = mix(max(a, smoothstep(.01 + .1 * at, .06 + .1 * at, t)), a, smoothstep(.09, .15, way)); return mix(town, a, in_);
 }
 // when the sun is gone, the sky over the hills is gold, then rose, before it gets blue: the long way through the air takes the blue out of the light.
@@ -184,7 +185,8 @@ vec4 take(sampler2D T, sampler2D D, mat4 M, vec3 C, vec3 K, float way0, float su
     for (int n = 1; n < 4; n++) if (depthAt(D, clamp(j + ivec2(0, n), ivec2(0), z - 1)) > 1.25 * k.w + 1.) { up = float(4 - n); break; }
     at.y += up / float(z.y) * (1. - K.y) * smoothstep(7., 10., k.w);
   }
-  vec2 gx = dFdx(k.uv), gy = dFdy(k.uv); vec4 c = vec4(textureGrad(T, at, gx, gy).rgb, k.in_); if (life > 0.) c.rgb = mix(c.rgb, living(at, gx, gy, vP), life);
+  vec2 gx = dFdx(k.uv), gy = dFdy(k.uv), fx = gx * mix(1., .72, K.y), fy = gy * mix(1., .72, K.y); // at its own place the still is read from its finest level: a phone has a little fewer dots than the picture, and would mix in the softer level
+  vec4 c = vec4(textureGrad(T, at, fx, fy).rgb, k.in_); if (life > 0.) c.rgb = mix(c.rgb, living(at, fx, fy, vP), life);
   vec2 z = vec2(textureSize(T, 0)); sharp = sharpness(gx * z, gy * z);
   float b = (M * vec4(vP, 1.)).z / k.w * .5 + .5; vec3 p = vec3(k.uv.x, 1. - k.uv.y, b);
   float trust = 1.; if (K.y < 1.) {                                               // at its own pose the still is the picture: nothing to test (most of the time the camera rests there)
@@ -265,7 +267,7 @@ void main() {
   if (uFocus.x > 0.) {                                                            // the block in focus stays, the rest steps back; far away the air hides it. On the way to the plan: the shade of the plan (src/plan.js, "glass")
     vec2 p = (vP.xz - uPlan.xy) * uPlan.zw; float m = 0.;
     if (min(p.x, p.y) > 0. && max(p.x, p.y) < 1.) { p.y = clamp(p.y, .002, .998) / 3.; m = dot(textureLod(tMask, p, 0.).rgb, uF0) + dot(textureLod(tMask, p + vec2(0., 1. / 3.), 0.).rgb, uF1) + dot(textureLod(tMask, p + vec2(0., 2. / 3.), 0.).rgb, uF2); }
-    float rest = max(uFocus.x - m, 0.), back = rest * exp(-.22 * vS.x); c = mix(mix(c, vec3(dot(c, GREY)), .45 * back) * (1. - uFocus.y * back), mix(c, vec3(.0235, .098, .1137), .46 * rest), all);
+    float rest = max(uFocus.x - m, 0.), back = rest * exp(-.22 * vS.x); c = mix(mix(c, vec3(dot(c, GREY)), .45 * back) * (1. - uFocus.y * back), mix(c * mix(vec3(.875, .935, .835), vec3(.915, .985, .9), rest), vec3(.0235, .098, .1137), .46 * rest), all);
   }
   if (uMist.a > 0.) {                                                             // on the way to the plan: the land around the scheme gets darker and greyer, like in the pictures of the plan (tools/blender/plan_land.py)
     vec3 air = uMix.w > 0. ? uMist.rgb : mix(min(toShow(vAir), uMist.rgb + .3), uMist.rgb, all);

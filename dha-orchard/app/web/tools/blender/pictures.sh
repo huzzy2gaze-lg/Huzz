@@ -5,7 +5,7 @@
 # A finished render (<work>/exr/<name>.exr) is not made again: delete it to repeat it, start again after a stop.
 # Results in <work>/out: shot-<view>.png, base-<core|near>.png, both-<w|p>.png, round-<A|B|C>.png, light/<w|p>-<state>.png; the map pieces in <work>/map/exr
 # Then: 1. python3 web_data.py <land> ../../public/land, python3 to_web.py <work>/out ../../public/land      2. python3 accent.py <work>/out/light <work>/acc <work>/exr/hero-<v>-lit.exr <v>, python3 to_web.py <work>/acc ../../public/land
-#       3. the first moment of the living light: node ../land/first.cjs <p|w|x> -> shot-hero-<v>.webp, ridge.py      4. both-<v>.png -> public/home/both-<v>.webp      5. python3 plan_land.py cut <land> <work>/map
+#       3. the first moment of the living light: node ../land/first.cjs <p|w|x> -> shot-hero-<v>.webp, ridge.py      4. python3 to_web.py <work>/out ../../public/home both      5. python3 plan_land.py cut <land> <work>/map
 B=$(cd "$(dirname "$0")" && pwd); L=$(realpath "$1"); D=$(realpath -m "$2"); shift 2; mkdir -p "$D/exr" "$D/log" "$D/out/light"; cd "$D" || exit 1; V=${VIEWS:+--views $(realpath "$VIEWS")}
 want() { [ $# -eq 1 ] && return 0; local n=$1 q; shift; for q in "$@"; do case "$n" in *$q*) return 0;; esac; done; return 1; }
 say() { echo "$(date -u +%T) $*" >> log/all.log; }

@@ -8,6 +8,7 @@ import { points } from "./rims.js";
 import * as SH from "./land-shaders.js";
 import { program, mesh, texture, picture } from "./land-gl.js";
 import { makeLife } from "./land-life.js";
+import { makeCars } from "./land-cars.js";
 
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
@@ -18,7 +19,8 @@ export async function makeLand(o) {
   if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot unpack the land");
   const { canvas } = o, set = o.set === "p" ? "p" : "w", path = o.path || ["hero", "gate", "where", "plan", "A", "B", "C", "night"], reduced = !!o.reduced, last = path.length - 1;
   const small = set === "p" || (matchMedia("(pointer: coarse)").matches && min(innerWidth, innerHeight) < 600); // a phone: smaller files, fewer pictures in memory
-  const most = !small ? 2 : min(innerWidth, innerHeight) < 600 ? 2.3 : 1.75, best = (d) => min(d || window.devicePixelRatio || 1, most), quick = (f) => (small ? min(f, 1.75) : f); // dots for each css px. A phone gets all dots of its pictures (900 for 390 px) when the page rests, and fewer while it moves
+  // dots for each css px. When the page rests, a phone gets exactly the dots of its pictures (900 x 2068): then each dot of the picture lies on one dot of the canvas and stays sharp. While the page moves it gets fewer
+  const most = (w, h) => (!small ? 2 : min(w, h) >= 600 ? 1.75 : set === "p" ? max(2, min(2.5, 900 / w, 2068 / h)) : 2.3), best = (d, w = innerWidth, h = innerHeight) => min(d || window.devicePixelRatio || 1, most(w, h)), quick = (f) => (small ? min(f, 1.75) : f);
   const url = (f) => (o.baseUrl || "land/") + f + (o.version ? "?v=" + o.version : ""), fine = !!o.fine && set === "w", named = (n) => (fine ? n.replace(/-w$/, "-x") : n); // fine: the same pictures with more dots, for a laptop with a fine screen
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: small || best() < 2, depth: true, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: !!o.strict }); // strict (real visitors): no 3D without a graphics card
   if (!gl || gl.isContextLost()) throw new Error("no WebGL2");
@@ -29,7 +31,7 @@ export async function makeLand(o) {
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null, side: o.side || null };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, via: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, air: 0, late: 0, fade: 0.36, eve: 0.3, low: 0, side: 0, done: null };
-  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
@@ -151,6 +153,7 @@ export async function makeLand(o) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
+    if (cars && n.i === 0 && life.x > 0 && free > 0) count(cars.draw({ uVP: n.vp, uZ: line.uZ, uPx: [H / 2 / n.ty, 0.8 * S.dpr, W / 2, H / 2] }, n.eye.pos, life.drive, life.x * free * (1 - smooth(0, 0.2, n.t))));
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
       gl.bindVertexArray(plan.lines.vao); P.line.use({ ...line, uGo: smooth(0.1, 0.42, fly.f), uLines: lines.x, uWave: [wave.r, wave.t >= 0 ? 1 - smooth(0.7, 1, wave.t) : 0], uB: Float32Array.from(foci, (q) => q.x) }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, plan.count); count(6 * plan.count);
     }
@@ -247,7 +250,7 @@ export async function makeLand(o) {
     wave() { if (reduced || !plan) return; wave.t = 0; wave.r = -0.4; wake(); },                                                         // the plot lines light up once, from the main gate through the scheme
     route(v, ms = 1600) { v = clamp(+v || 0); if (v === road.draw.goal && (v === 0 || road.on.goal === 1)) return; if (v > 0) { road.on.set(1); road.draw.to(v, reduced ? 0 : ms); } else { road.on.to(0, reduced ? 0 : 300); road.draw.to(0, 1); } wake(); }, // Park Road in gold, drawn from the main gate: 0 = off, 1 = the whole road
     // drop, side: how far the picture of each place stands lower, or more to the right, on the screen (css px). Upright tablets show the land in a window above the words, tablets on their side beside the words
-    resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = f; S.top = quick(f); slow = []; size(f); setPoses(); look(); wake(); },
+    resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d, w, h), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = f; S.top = quick(f); slow = []; size(f); setPoses(); look(); wake(); },
     project([x, y, z]) { const n = (strip && strip.names && held()) || at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
     ground: groundAt,
     planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
@@ -283,7 +286,8 @@ export async function makeLand(o) {
       for (const m of [ground, homes, road.mesh]) m && m.free(); for (const k in P) gl.deleteProgram(P[k].p); trash.forEach((f) => f()); stills = []; tiles = [];
     },
   };
-  function setPoses() { if (strip) strip.n = null; poses = stills.map((s, i) => ({ ...pose(s.v, S.w, S.h), low: ((S.drop ? S.drop[i] || 0 : 0) * 2) / S.h, side: ((S.side ? S.side[i] || 0 : 0) * 2) / S.w })); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
+  function setPoses() { const half = round(S.h * S.full) / 2, whole = (v) => (small && set === "p" ? (round(v * S.full + half) - half) / S.full : v); // whole: the picture moves by whole dots
+    if (strip) strip.n = null; poses = stills.map((s, i) => ({ ...pose(s.v, S.w, S.h), low: (whole(S.drop ? S.drop[i] || 0 : 0) * 2) / S.h, side: ((S.side ? S.side[i] || 0 : 0) * 2) / S.w })); stills.forEach((s) => { s.ty = coverTan(s.v, S.w, S.h); }); }
 
   // ---- the start: the still of the first pose, the heights and the houses. The rest comes after the first frame
   try {
@@ -294,7 +298,7 @@ export async function makeLand(o) {
     tiles = readHeights(h, J.terrain[f1], J.hq); const t = terrainMesh(tiles); houses = readHouses(b, J.houses[f2], J.hq); box = boxMesh();
     homes = mesh(gl, box.verts, box.index, [[0, 4, gl.BYTE, false, 4, 0]], { data: houses.data, layout: [[1, 3, gl.FLOAT, false, 24, 0], [2, 2, gl.SHORT, true, 24, 12], [3, 4, gl.UNSIGNED_SHORT, true, 24, 16]] });
     ground = mesh(gl, t.verts, t.index, [[0, 3, gl.FLOAT, false, 16, 0], [1, 4, gl.BYTE, true, 16, 12]]);
-    if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
+    cars = makeCars({ gl, groundAt }); trash.push(() => cars.dispose()); if (J.route) road.mesh = ropeMesh(ribbon(soften(J.route, false, 0.16), false, groundAt, 0.06));
     if (!S.w) land.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight); else setPoses();
     if (o.geo) setGeo(o.geo); for (const k in P) P[k].ready(); cancelAnimationFrame(raf); raf = 0; draw(); if (gl.isContextLost()) throw new Error("graphics context lost");
   } catch (e) { land.dispose(); throw e; }

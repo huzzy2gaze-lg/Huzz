@@ -122,7 +122,7 @@ function prices(m) {
 const T = (d) => Date.parse(d);
 export function enclaveChart(phone) {
   const orch = PRICED.reduce((a, b) => a + outlook(b).mid, 0) / PRICED.length, at = "2026-11-01";
-  const W = phone ? 350 : 760, H = phone ? 430 : 590, L = phone ? 36 : 4, R = phone ? 12 : 232, top = 34, bot = 40, t0 = T(phone ? "2025-02-01" : "2025-01-01"), t1 = T(at), max = 8;
+  const W = phone ? 350 : 760, H = phone ? 430 : 500, L = phone ? 36 : 4, R = phone ? 12 : 232, top = 34, bot = 40, t0 = T(phone ? "2025-02-01" : "2025-01-01"), t1 = T(at), max = 8;
   const x = (d) => L + ((T(d) - t0) / (t1 - t0)) * (W - L - R), y = (v) => top + (1 - v / max) * (H - top - bot);
   const pts = ENCLAVE.map(([d, v]) => [x(d), y(v)]), gap = ENCLAVE[2][1] - orch, gx = x(at);
   const line = `${pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" L")} L${gx.toFixed(1)},${pts[2][1].toFixed(1)}`, under = phone ? "ec-up" : "ec-uw"; // the price fills the chart from zero up to its line
@@ -164,14 +164,15 @@ function enclave() {
       <div class="encside"><div class="lane"><div class="bothsay"><h2>4 km away, Margalla Enclave costs ${f2(ENCLAVE[2][1])} crore.</h2>
         <p class="lead">DHA Margalla Enclave is a different scheme. DHA's price for 1 Kanal there rose from ${f2(ENCLAVE[0][1])} to ${f2(ENCLAVE[2][1])} crore in 18 months. That is 65% more.</p></div></div>
       <div class="say2"><p class="think">We think that the average price in the Orchard can reach today's Enclave price by the end of&nbsp;2028.</p>
+        <p>This is the average of the whole scheme. Blocks A, B and C cost more than this average today, so our outlook for them is higher: up to ${far.map(f2).slice(0, -1).join(", ")} and ${f2(far[far.length - 1])}&nbsp;crore.</p>
         <p class="fall"><b>Prices can also fall.</b> Past prices do not tell you future prices.</p>
         <details class="how"><summary>How we made our outlook</summary>
           <table><caption>One 1 Kanal plot, in crore</caption><tbody><tr><th scope="row">Margalla Enclave<small>DHA's price, September 2026</small></th><td>${f2(ENCLAVE[2][1])}</td></tr><tr><th scope="row">Orchard, Blocks A, B and C<small>middle asking price</small></th><td>${f2(orch)}</td></tr><tr><th scope="row">Orchard, all blocks<small>average of ${LISTINGS_1K} listings, November 2026</small></th><td>about ${TODAY_1K}</td></tr></tbody></table>
-          <ul class="dots"><li><b>July 2027:</b> we expect the average at about 85% of today's Enclave price.</li><li><b>End of 2028:</b> we expect the average at the same price.</li><li>Blocks A, B and C cost more than the average today. So our outlook for them is higher too: ${f2(Math.min(...far))} to ${f2(Math.max(...far))} crore in December 2028.</li><li>The difference between the three blocks is our own estimate.</li></ul></details>
+          <ul class="dots"><li><b>July 2027:</b> we expect the average at about 85% of today's Enclave price.</li><li><b>End of 2028:</b> we expect the average at the same price.</li><li>The difference between Blocks A, B and C is our own estimate.</li></ul></details>
         </div></div>
       ${bothLands(orch)}
-      <figure class="chart" data-chart><figcaption>Price of a 1 Kanal plot</figcaption>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div>
-        <p class="note">Enclave: DHA's prices in its three ballots, before charges and taxes. Orchard: asking prices of October and November 2026. 4 km is the straight line from middle to middle. The area of the Enclave is from OpenStreetMap.</p></figure>
+      <figure class="chart" data-chart><figcaption>Price of a 1 Kanal plot<small>Enclave: what DHA asks in its ballots. Orchard: what sellers ask today.</small></figcaption>${enclaveChart(false)}${enclaveChart(true)}<div class="ctip" hidden></div>
+        <p class="note">DHA's prices are before charges and taxes. The asking prices are from October and November 2026. 4 km is the straight line from middle to middle. The area of the Enclave is from OpenStreetMap.</p></figure>
     </div></section>`;
 }
 
@@ -265,10 +266,10 @@ export function bookCard(m) {
   return `<form class="enq" id="bookForm" novalidate><h3>Your name and number</h3>
     ${about ? `<p class="about">About ${esc(about)}</p>` : ""}
     <label><span>Your name</span><input id="bk_name" autocomplete="name" required value="${esc(f.name || "")}"></label>
-    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, start with your country code, for example +971.</small></label>
+    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, start with your country code, for example&nbsp;+971.</small></label>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${send("top")}
-    <p class="when2">We call between 9 am and 9 pm in&nbsp;Pakistan. That is 8 am to 8 pm in&nbsp;Dubai.</p>${meet(m, "btn line wide")}
+    <p class="when2">We call between 9&nbsp;am and 9&nbsp;pm in&nbsp;Pakistan. That is 8&nbsp;am to 8&nbsp;pm in&nbsp;Dubai.</p>${meet(m, "btn line wide")}
     <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
     <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
       <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}

@@ -12,7 +12,6 @@ export const ROUND = 66, EVENING = 14, LAMPS = 23.6, DARK = 25.4;               
 const BLOWN = 363;                                                                 // the wind blows since so long: at the first moment all the scheme lies in the sun, and the first shadow of a cloud comes over it after 6 seconds
 const REST = 170;                                                                  // so long without a sign of the visitor, then the clouds slow down and stop (battery)
 const WEST = [0.27066, -0.96267], EAST = [0.13917, 0.99027];                         // where the sun goes down, and where it comes up: north, east
-const FIRSTSUN = false;                                                             // are the pictures light-early-* there? Without them the light comes back where it went
 const NAMES = ["lit", "dim", "low", "dusk", "late", "early"], DAY = [6.3, 5.4, 3.9], LOW = [9.5, 3.5, 1.5], DUSK = [0.9, 0.5, 0.42], NIGHT = [0.16, 0.19, 0.27];
 const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
@@ -20,13 +19,14 @@ const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 // down: the one number of the sunset. The sky, its clouds, the hills and the land in the shade all get dark with it, so that no part is in the night
 // while another is still in the day. Before it the last sun leaves the plain and climbs up the hills (line)
 // The morning goes the other way round: the sky gets gold in the east, the first sun lies on the tops of the hills and comes down to the plain, then it is day
+// day, lights: how much one sees of the cars on the roads, and of their lights (src/land-cars.js). The drivers switch them on a moment before the street lamps come on
 // glow: gold and rose over the hills, between the last sun and the blue hour, and before the first sun
 export function lightAt(t) {
   const am = t > 45, low = am ? 1 - smooth(61.5, ROUND, t) : smooth(EVENING, 21, t), down = smooth(22, 29, t), back = smooth(54.5, 61, t), dark = down * (1 - back), sun = 1 - down + smooth(56.6, 61.4, t);
   const lamps = t < LAMPS || t > 60 ? -1 : am ? 1 - smooth(52.5, 57, t) : Math.min(1, Math.max(0, t - DARK) / 8.6);                                            // the night picture: how dark; -1: not needed, its place holds the sunny day
   const lit = lamps < 0 ? 0 : am ? 1 - smooth(55.5, 59.8, t) : Math.min(1, (t - LAMPS) / 9.4);                                                                 // the lamps: in the morning they burn until the light is there, so the land is never dark without them
   let cloud = mix3(DAY, LOW, smooth(EVENING, 21, t)); cloud = mix3(cloud, DUSK, down); cloud = mix3(cloud, NIGHT, smooth(27.5, 36, t)); cloud = mix3(cloud, DUSK, smooth(52, 56, t)); cloud = mix3(cloud, LOW, smooth(56, 60, t)); cloud = mix3(cloud, DAY, smooth(61.5, ROUND, t));
-  return { low, sun, dark, lamps, lit, cloud, shade: dark, line: am ? lerp(3.4, -1.2, smooth(56.8, 61.8, t)) : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (am ? 1 - smooth(60.5, ROUND, t) : 1), night: t > 27.2 && t < 55.6,
+  return { low, sun, dark, lamps, lit, cloud, shade: dark, line: am ? lerp(3.4, -1.2, smooth(56.8, 61.8, t)) : lerp(-1.2, 3.4, smooth(19, 28, t)), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (am ? 1 - smooth(60.5, ROUND, t) : 1), night: t > 27.2 && t < 55.6, day: 1 - smooth(20, 25.5, t) + smooth(57.5, 61.5, t), lights: smooth(LAMPS - 1.6, LAMPS + 1.4, t) * (1 - smooth(57, 60.5, t)),
     glow: smooth(17, 22, t) * (1 - smooth(24.4, 27.6, t)) + 0.9 * smooth(53.8, 58.2, t) * (1 - smooth(60, 64, t)) };
 }
 
@@ -52,8 +52,8 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
   }
   const job = (list) => { const next = () => want && !tired && !dead && list.find((n) => !pics[n]); return next() ? () => { const k = next(); return k ? load(k) : Promise.resolve(); } : null; };
   return {
-    first: () => job(["lit", "dim"]), rest: () => (have("lit", "dim") ? job(FIRSTSUN && (t > EVENING || hold) ? ["low", "dusk", "late", "early"] : ["low", "dusk", "late"]) : null),                     // the next picture to load, or nothing
-    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get pale() { return pale.x; }, get time() { return t; }, get dark() { return on.x * lightAt(t).dark; }, get kept() { return kept ? lightAt(t).dark : 0; },   // kept: how dark will it be at the end of the way back?
+    first: () => job(["lit", "dim"]), rest: () => (have("lit", "dim") ? job(t > EVENING || hold ? ["low", "dusk", "late", "early"] : ["low", "dusk", "late"]) : null),                     // the next picture to load, or nothing
+    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get pale() { return pale.x; }, get time() { return t; }, get dark() { return on.x * lightAt(t).dark; }, get drive() { const q = lightAt(t); return { clock: wind, day: q.day, lights: q.lights, dark: q.dark }; }, get kept() { return kept ? lightAt(t).dark : 0; },   // kept: how dark will it be at the end of the way back?
     leave() { kept = kept || (on.x > 0 && (t > EVENING || k < 1 || !!hold)); },     // a flight to the plan starts here
     want(v) { if (want !== v) { want = v; this.poke(); wake(); } },
     poke() { spent = 0; if (!speed.goal) speed.to(1, 900); },                      // the visitor is still here
@@ -66,19 +66,19 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
       const home = here || (kept && back > 0 && back < 900), goal = want && !tired && home && have("lit", "dim") ? 1 : 0, dark = have("low", "dusk", "late"); if (on.goal !== goal) on.to(goal, goal ? (kept && back ? back : 1400) : 600);
       let moves = on.step(dt); if (goal) moves = speed.step(dt) || speed.x > 0 || moves;
       if (goal && hold && k < 1) { if (hold === "day" || dark) { k = Math.min(1, k + dt / 4.6); t = lerp(from, to, k * k * (3 - 2 * k)) % ROUND; wind += dt; } moves = true; }
-      else if (goal && hold === "night") moves = on.t < 1;                          // the night rests
+      else if (goal && hold === "night") { spent += dt; if (spent > REST && speed.goal) speed.to(0, 3000); } // the night stays, the cars go on
       else if (goal) { const d = dt * speed.x; spent += dt; if (!hold) { t += d; if (t > EVENING && t < 40 && !dark) t = EVENING; if (t >= ROUND) t -= ROUND; } if (spent > REST && speed.goal && t > 3 && t < EVENING) speed.to(0, 3000); } // the evening waits for its pictures
       if (goal) wind += dt * speed.x;
       if (t < 34) dawn = false; else if (t < 56) dawn = have("early");              // later than that it would jump into the light of the morning
       { const e = +(dawn && t < 62); if (e !== east) { east = e ? Math.min(1, east + dt / 3) : Math.max(0, east - dt / 3); moves = true; } } // it goes over in the dark, when nobody sees it
-      if (FIRSTSUN && goal && dark && t > EVENING && !asked && !pics.early) { asked = true; more && more(); }
+      if (goal && dark && t > EVENING && !asked && !pics.early) { asked = true; more && more(); }
       if (!on.x && !goal && (!kept || away)) reset(); if (here && on.x === 1) kept = false;
       const l = lightAt(t), night = goal && l.night ? 1 : 0, now = !goal ? "" : (night ? "night" : "day") + (dark ? " ready" : ""); if (now !== says) { says = now; if (pale.goal !== night) pale.to(night, goal ? 220 : 450); onSky && onSky(now); } // the headline changes at once, when the sky behind it is half dark: on a slow way it takes the colour of the sky
       return pale.step(dt) || moves;
     },
     values() { // for the shader
       if (!cloud) sky(); const q = lightAt(t), T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
-      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: q.lit, uSide: WEST.map((v, i) => lerp(v, EAST[i], east)), uCloud: [...q.cloud, q.glow] };
+      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: WEST.map((v, i) => lerp(v, EAST[i], east)), uCloud: [...q.cloud, q.glow] };
     },
     free() { for (const k in pics) if (pics[k].t || pics[k].state === "ready") { gl.deleteTexture(pics[k].t); delete pics[k]; } on.set(0); asked = dawn = false; east = 0; reset(); },                                              // the camera is far away: give the memory back
     dispose() { dead = true; for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t); if (cloud) gl.deleteTexture(cloud.t); if (prog) gl.deleteProgram(prog.p); },

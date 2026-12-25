@@ -1,9 +1,9 @@
 // Check 8: on a phone the land has all dots of its pictures when the page rests, and fewer dots while it moves. Upright tablets and laptops stay as they were.
-// The detail of the live land is compared with the picture that it comes from: it must not get softer when the live land takes over
+// The detail of the live land is compared with the picture that it comes from: it must not get softer when the live land takes over. A fine phone draws exactly the dots of its picture (900 across), so nearly all detail stays
 const L = require("./lib.cjs"), fs = require("fs"), path = require("path");
 (async () => {
   let bad = 0; const say = (ok, t) => { if (!ok) bad++; console.log(ok ? "ok  " : "BAD ", t); };
-  for (const [set, w, h, dpr, rest, move] of [["p", 390, 844, 3, 2.3, 1.75], ["p", 360, 640, 2, 2, 1.75], ["p", 820, 1180, 2, 1.75, 1.75], ["w", 1280, 720, 2, 2, 2]]) {
+  for (const [set, w, h, dpr, rest, move] of [["p", 390, 844, 3, 2.31, 1.75], ["p", 360, 640, 3, 2.5, 1.75], ["p", 360, 640, 2, 2, 1.75], ["p", 820, 1180, 2, 1.75, 1.75], ["w", 1280, 720, 2, 2, 2]]) {
     const t = await L.open(w, h, `set=${set}&p=2`, { dpr }), name = `${w}x${h}`;
     const r = await t.p.evaluate(async ([w, h, set]) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms)), dots = () => +(document.getElementById("c").width / w).toFixed(2); await settle(["where-" + set]); await wait(700); const out = { rest: dots() };
@@ -16,7 +16,7 @@ const L = require("./lib.cjs"), fs = require("fs"), path = require("path");
     }, [w, h, set]).catch((e) => ({ failed: e.message }));
     if (r.failed) { say(false, `${name}: ${r.failed.slice(0, 300)}`); await t.b.close(); continue; }
     say(Math.abs(r.rest - rest) < 0.02, `${name}: ${r.rest} dots for each px at rest (${rest})`); say(r.move.length === 1 && Math.abs(r.move[0] - move) < 0.02, `${name}: ${r.move} while it moves (${move})`); say(Math.abs(r.after - rest) < 0.02, `${name}: ${r.after} again at the next place`);
-    say(r.live > r.still * (rest > 2.2 ? 0.83 : 0.72), `${name}: detail of the live land ${r.live.toFixed(1)}, of its picture ${r.still.toFixed(1)} (${((100 * r.live) / r.still).toFixed(0)} %)`); say(!t.errors.length, `${name}: no script errors ${t.errors.join(" ").slice(0, 200)}`); await t.b.close();
+    say(r.live > r.still * (rest > 2.2 ? 0.95 : 0.78), `${name}: detail of the live land ${r.live.toFixed(1)}, of its picture ${r.still.toFixed(1)} (${((100 * r.live) / r.still).toFixed(0)} %)`); say(!t.errors.length, `${name}: no script errors ${t.errors.join(" ").slice(0, 200)}`); await t.b.close();
   }
   console.log(bad ? `${bad} BAD` : "sharp at rest, light in motion"); process.exit(bad ? 1 : 0);
 })();
