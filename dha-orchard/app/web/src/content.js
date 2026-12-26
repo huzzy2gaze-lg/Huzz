@@ -29,13 +29,14 @@ export const MILESTONES = [
 
 // An answer is one text, or { p: first words, say: words before the list, list: points, then: last words, link: [words, address], ask: [words, question for WhatsApp] }. A point is one text, or [first words, text]
 export const FAQ = [
+  ["How do I know that the allotment letter is real?", { p: "Do not trust the paper alone. Before you pay, we compare the letter with the seller's CNIC and with the official plan: the same name, the same plot number, the same block and size.", say: "Then the sale goes through FGEHA:", list: ["FGEHA must approve the NDC (the paper which shows that nothing is owed on the plot)", "the transfer is made at FGEHA", "FGEHA gives you the new allotment letter in your name"], then: "You pay the rest of the price at the transfer, not before. The token agreement must say when you get the token back if FGEHA does not approve the NDC." }],
   ["I am not a government employee. Can I buy?", "Yes. The first owners are federal government employees, lawyers of the Supreme Court Bar Association and people who gave land for the scheme. You buy from one of these owners. At the transfer, FGEHA puts the plot in your name."],
   ["I live abroad. Can I buy a plot?", { p: "Yes, with your NICOP (the identity card for overseas Pakistanis). You can do the first steps from abroad, but not the last one.", list: [["From abroad", "we do the first calls by video. We show you the plot on the official plan and tell you what the check of the papers found."], ["In Islamabad", "at the transfer, the buyer gives fingerprints at FGEHA. Plan a trip for that step."], ["If you cannot travel", "ask us if FGEHA accepts a power of attorney in your case. We ask FGEHA before you pay the token."]], then: "Ask us before you book the flight.", ask: ["Ask us about a power of attorney", "I live abroad and cannot travel to Islamabad. Does FGEHA accept a power of attorney for the transfer of a plot?"] }],
   ["Who holds my token money?", { p: "You and the seller agree on this person before you pay. The token agreement gives the full name and the CNIC number. If the name is missing, do not pay.", say: "The agreement must also say:", list: ["when you get the money back", "what happens if FGEHA does not approve the NDC (the paper which shows that nothing is owed on the plot)"], then: "Do not pay before our five checks are done. Ask for a signed receipt when you pay, and keep it." }],
   ["What do I pay on top of the plot price?", { p: "Three costs can come on top:", list: ["FGEHA's transfer fee", "taxes", "development charges that are not paid yet"], then: "The sum is different for each plot. Ask us for it before you pay the token.", link: ["FGEHA: papers and fees for a transfer", "https://www.fgeha.gov.pk/procedure-for-transfer/"] }],
-  ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Can I pay in instalments?", "No. You pay the full price of a residential plot."],
   ["Can I see a plot before I buy?", "Yes. Book a call, and an agent arranges a visit to the site and shows you the plot on the official plan."],
+  ["What do I need for the transfer?", "Your original CNIC or NICOP, and the rest of the price: by pay order, bank transfer or another mode that FGEHA accepts. We tell you the exact list for your plot before the date."],
   ["Which plot sizes are there?", "1 Kanal (50\u00a0×\u00a090\u00a0ft, 500\u00a0sq\u00a0yd), 14 Marla (40\u00a0×\u00a080\u00a0ft, 356\u00a0sq\u00a0yd) and 10 Marla (32\u00a0×\u00a070\u00a0ft, 249\u00a0sq\u00a0yd)."],
   ["When can I get possession?", "Block A is the first block for possession. FGEHA's target is July 2027. The other blocks follow."],
 ];
@@ -71,14 +72,14 @@ export function outlook(b) {
 // DHA's own prices for 1 Kanal in DHA Margalla Enclave (crore)
 export const ENCLAVE = [["2025-03-01", 4.41], ["2025-12-01", 5.6], ["2026-09-01", 7.29]];
 
-// By road from the main gate: the shortest way on OpenStreetMap roads (December 2026), rounded to whole kilometres.
+// By road from the main gate, on OpenStreetMap roads (December 2026): the shortest way, rounded to whole kilometres. To the airport: the fastest way, over the main roads (44.5 km; the shortest way is 38 km, through the old town of Rawalpindi).
 export const DISTANCES = [
   ["COMSATS University", "across the road"],
   ["National Institute of Health", "5 km"],
-  ["Rawal Dam", "6 km"],
   ["Faizabad interchange", "10 km"],
   ["Serena Hotel, Red Zone", "10 km"],
   ["Blue Area, Centaurus", "16 km"],
+  ["Islamabad Airport", "about 45 km"],
 ];
 
 // The plot sizes of the scheme: [name, wide (ft), deep (ft), square yards]
@@ -89,7 +90,7 @@ export const PLOT_SIZES = [["1 Kanal", 50, 90, 500, "1K", 3104], ["14 Marla", 40
 export const WHO = [
   ["FGEHA", "owns the scheme", "The Federal Government Employees Housing Authority. Its approved plan gives every plot its number.", [2]],
   ["DHA Islamabad", "develops it", "Roads, services and earthwork, under the agreement of September 2025.", [0, 1]],
-  ["The seller", "gives you the plot", "The person whose name is on the allotment letter. At the transfer, the plot goes to you.", [3]],
+  ["The seller", "sells you the plot", "The person whose name is on the allotment letter. At the transfer, FGEHA puts the plot in your name.", [3]],
   ["WH Ventures", "helps you buy", "We find the plot with you, check the papers and go with you to the transfer.", []],
 ];
 

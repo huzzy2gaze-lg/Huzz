@@ -81,7 +81,7 @@ function where(m) {
   return `<section class="act a-where" id="where" data-tone="light">
     <div class="col"><h2>On Park Road, opposite COMSATS University.</h2>
       <table class="dist"><caption>By road from the main gate</caption><tbody>${DISTANCES.map(([p, d]) => `<tr><th scope="row">${p}</th><td>${d}</td></tr>`).join("")}</tbody></table>
-      <p class="note">The shortest way on OpenStreetMap roads, in whole kilometres.</p></div>
+      <p class="note">Measured on OpenStreetMap roads. To the airport: over the main roads.</p></div>
     <div class="numwrap"><div class="col" id="numbers"><div class="numhead"><h2>Every plot has a number.</h2>
       <p class="lead"><span class="src">The approved plan has 4,781 residential plots. It comes from FGEHA, the federal housing authority that owns the scheme.</span> <span>Type a number to see that plot on the land.</span></p></div>
       <div class="numbar">
@@ -195,9 +195,8 @@ function sizes(m) {
     </div></section>`;
 }
 const paper = (i) => { const [t, w, u] = SOURCES[i]; return `<span><a class="link" href="${u}" target="_blank" rel="noopener">${t}</a><small>${w}</small></span>`; };
-function who() { // each party in one sentence, with its proof under it. The photo shows the thing itself: the gate, as it stands today
+function who() { // each party in one sentence, with its proof under it
   return `<section class="paper p-who" data-tone="ink"><div class="wrap whohead"><h2>Who does what.</h2><p class="plain">WH Ventures (Private) Limited is a private property company. We are not DHA or FGEHA.</p></div>
-      <figure class="gatepic"><div><picture><source media="(max-width: 760px)" srcset="site/arch-p.webp${fv()}" width="1080" height="720"><img src="site/arch-s.webp${fv()}" srcset="site/arch-s.webp${fv()} 1600w, site/arch-l.webp${fv()} 2880w" sizes="100vw" width="2880" height="825" loading="lazy" decoding="async" alt="The main gate of the scheme with the white letters MARGALLA ORCHARDS on its beam. Scaffolding stands around the right part. A painted truck stands under the beam, and a new street lamp stands beside the road"></picture></div><figcaption>The main gate on 17\u00a0November 2026. Our&nbsp;photo.</figcaption></figure>
       <div class="wrap"><ul class="who4">${WHO.map(([n, v, d, src]) => `<li><p class="wh"><b>${n}</b> <span>${v}.</span></p><p class="wd">${d}</p><p class="wl">${src.length ? src.map(paper).join("") : `<span><a class="link" href="#checks">Our five checks</a><small>before you pay</small></span>`}</p></li>`).join("")}</ul></div>
     </section>`;
 }
@@ -226,8 +225,8 @@ function wipe() {
 const fv = () => (typeof __FILM_V__ === "string" ? "?v=" + __FILM_V__ : globalThis.__FILM_V__ ? "?v=" + globalThis.__FILM_V__ : "");
 // our photos from the site: name: [width and height of the large file, width of the small one, what it shows]
 const SITE = {
-  lamps: [1400, 687, 700, "New street lamps with solar panels along a road of the scheme"],
-  asphalt: [1400, 787, 700, "A new asphalt road in the scheme, with kerb stones on both sides"],
+  lamps: [1240, 712, 700, "New street lamps with solar panels along a road of the scheme"],
+  asphalt: [1400, 784, 700, "A new asphalt road in the scheme, with kerb stones on both sides"],
 };
 export const shot = (n, sizes) => { const [w, h, s, alt] = SITE[n]; return `<div class="ph ph-${n}"><img src="site/${n}-l.webp${fv()}" srcset="site/${n}-s.webp${fv()} ${s}w, site/${n}-l.webp${fv()} ${w}w" sizes="${sizes}" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}"></div>`; };
 // three photos: a frame of our own film in its full size (3840 dots wide), the new road and the lamps
@@ -251,13 +250,13 @@ function steps() {
       <div class="stephead"><h2>From a&nbsp;call to&nbsp;your allotment letter.</h2><div><p class="lead">Six steps. We do them with you.</p><p class="abr">Do you live abroad? <a class="link" href="#questions" data-open="abroad">You can start by video</a></p></div></div>
       ${stepsBrief()}
       <div class="stepend" id="checks"><div><h3>Do not pay before we check the papers.</h3><a class="btn line big" href="/buying-guide">Read the buying guide</a></div>
-        <div><p>Our five checks:</p>${ticks(STEPS[1][3])}</div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}<p class="to"><a class="link" href="#questions" data-open="token">Who holds my token money?</a></p></div></div>
+        <div><p>Our five checks:</p>${ticks(STEPS[1][3])}<p class="to"><a class="link" href="#questions" data-open="letter">Is the letter real?</a></p></div><div><p>${STEPS[2][2]}</p>${ticks(STEPS[2][3])}<p class="to"><a class="link" href="#questions" data-open="token">Who holds my token money?</a></p></div></div>
     </div></section>`;
 }
 function questions(m) {
   return `<section class="paper p-faq" id="questions" data-tone="ink"><div class="wrap two">
       <div class="say2 stick"><h2>What buyers ask us.</h2><div class="other"><p>Do you have a different question?</p><a class="btn line" href="${wa(m, "I have a question about plots in DHA Margalla Orchard: ")}" target="_blank" rel="noopener">Ask us on WhatsApp</a></div></div>
-      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : /token money/.test(q) ? ' id="token"' : /abroad/.test(q) ? ' id="abroad"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a, (t) => wa(m, t))}</details>`).join("")}</div>
+      <div class="faq2">${HOME_FAQ.map(([q, a], i) => `<details${/on top/.test(q) ? ' id="fees"' : /token money/.test(q) ? ' id="token"' : /letter is real/.test(q) ? ' id="letter"' : /abroad/.test(q) ? ' id="abroad"' : ""}${i ? "" : " open"}><summary>${q}</summary>${answerHTML(a, (t) => wa(m, t))}</details>`).join("")}</div>
     </div></section>`;
 }
 
@@ -274,11 +273,11 @@ export function bookCard(m) {
   const send = (at) => `<button class="btn rose big wide" type="submit"${f.busy ? " disabled" : ""}>${f.busy ? "Sending…" : "Book my call"}</button>${f.help && f.help.at === at ? `<div class="oops" role="alert"><p>${esc(f.help.text)}</p><a class="btn wa wide" target="_blank" rel="noopener" href="${esc(f.help.link)}">Send it on WhatsApp</a></div>` : ""}`;
   return `<form class="enq" id="bookForm" novalidate><h3>Your name and number</h3>
     ${about ? `<p class="about">About ${esc(about)}</p>` : ""}
-    <label><span>Your name</span><input id="bk_name" autocomplete="name" required value="${esc(f.name || "")}"></label>
-    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"><small id="bk_abroad">From abroad, start with your country code, for example&nbsp;+971.</small></label>
+    <div class="pairin"><label><span>Your name</span><input id="bk_name" autocomplete="name" required value="${esc(f.name || "")}"></label>
+    <label><span>Phone number</span><input id="bk_phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="${esc(f.placeholder || "0331 1234567")}" value="${esc(f.phone || "")}" aria-describedby="bk_abroad"></label></div><small id="bk_abroad">From abroad, start with your country code, for example&nbsp;+971.</small>
     <input id="bk_web" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     ${send("top")}
-    <p class="when2">We call between 9&nbsp;am and 9&nbsp;pm in&nbsp;Pakistan. That is 8&nbsp;am to 8&nbsp;pm in&nbsp;Dubai.</p>${meet(m, "btn line wide")}
+    <p class="when2">We call between 9&nbsp;am and 9&nbsp;pm in&nbsp;Pakistan. That is 8&nbsp;am to 8&nbsp;pm in&nbsp;Dubai.</p>
     <p class="note">No cost and no commitment. We use your details to call you, and for news only if you agree. <a href="/privacy">Privacy policy</a></p>
     <details class="bkmore"${f.more ? " open" : ""}><summary>Tell us more (optional)</summary><div class="enq">
       <div class="lbl">What is the plot for?</div>${chips("goal", GOALS)}
@@ -294,7 +293,7 @@ export function bookCard(m) {
 }
 export function ways(m) {
   const nums = [m.phone, m.phone2].filter(Boolean);
-  return `<div class="ways"><h3>Call or WhatsApp</h3><ul>${nums.map((n) => `<li><a class="num" href="${telHref(n)}">${ICON.phone}<span>${esc(n)}</span></a><a class="wab" href="${wa(m, "", n)}" target="_blank" rel="noopener" aria-label="WhatsApp to ${esc(n)}">${ICON.chat}<span>WhatsApp</span></a></li>`).join("")}</ul>
+  return `<div class="ways"><h3>Call or WhatsApp</h3><ul>${nums.map((n) => `<li><a class="num" href="${telHref(n)}">${ICON.phone}<span>${esc(n)}</span></a><a class="wab" href="${wa(m, "", n)}" target="_blank" rel="noopener" aria-label="WhatsApp to ${esc(n)}">${ICON.chat}<span>WhatsApp</span></a></li>`).join("")}</ul>${meet(m, "btn line")}
     <p>${[m.email && `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`, m.address && `<span>${esc(m.address)}</span>`, m.hours && `<span>${esc(m.hours)}</span>`].filter(Boolean).join("")}</p></div>`;
 }
 function night(m) {

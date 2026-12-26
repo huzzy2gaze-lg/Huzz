@@ -2,7 +2,7 @@
 // The home page itself is src/home-view.js (its HTML) and src/home.js (its behaviour).
 // It shows the official plan and the blocks, never our stock or our clients.
 import { S, G, esc, hooks, toast, oneTap } from "./core.js";
-import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
+import { SITE_DEFAULTS, PRICED, PLOT_SIZES, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML, WAY, WAY2 } from "./plan.js";
@@ -61,7 +61,7 @@ function layerHTML(at) {
     <div class="xbar"><button type="button" class="xmapback" data-act="mapClose" aria-label="Back to the page">${SVG('<path d="M19 12H5M11 6l-6 6 6 6"/>', 22)}<span>Back</span></button><p>Plots and numbers from FGEHA's official plan</p>
       <form class="mapsearch" id="searchForm" role="search" novalidate><label><span class="sr">Block</span><select id="qb">${ACTIVE.map((b) => `<option value="${b}"${b === at ? " selected" : ""}>Block ${b}</option>`).join("")}</select></label><label class="grow"><span class="sr">Plot number</span><input id="q" type="text" inputmode="numeric" enterkeyhint="search" placeholder="Plot number" autocomplete="off"></label><button class="btn gold">Find</button></form></div>
     <p class="xerr" role="alert" hidden></p>
-    <nav class="xblocks" aria-label="Go to a block"><p>Choose a block, or type a plot number.</p>${ACTIVE.map((b) => `<button type="button" data-goblock="${b}" aria-label="Block ${b}">${b}</button>`).join("")}</nav>
+    <nav class="xblocks" aria-label="Go to a block"><div class="say"><p>Choose a block, or type a plot number.</p><a class="ask link" target="_blank" rel="noopener" hidden></a><b class="fact" hidden></b></div>${ACTIVE.map((b) => `<button type="button" data-goblock="${b}" aria-label="Block ${b}">${b}</button>`).join("")}</nav>
     <div class="xtools"><div class="looks" role="group" aria-label="Show the plan as">${[["land", "Land"], ["paper", "Official plan"]].map(([k, t], i) => `<button type="button" data-show="${k}" aria-pressed="${!i}">${t}</button>`).join("")}</div>
     <label class="bysize"><span class="sr">Show the plots of one size</span><select id="qs"><option value="">All sizes</option>${["1K", "14M", "10M"].map((z) => `<option value="${z}">${SIZES[z].label}</option>`).join("")}</select></label></div>
     <button type="button" class="mini" aria-label="See the whole plan">${miniHTML()}</button>
@@ -110,10 +110,14 @@ function bySize(z) {
   helpLine();
 }
 let where = [null, true, false];                                                                  // what the window shows: block, the whole plan, one block whose numbers are too small to read
-function helpLine() { // what the visitor sees, and what a tap does now
+function helpLine() { // what the visitor sees, what a tap does now, and the question to us that fits
   const l = layerOf(), [b, far, small] = where, z = P && P.lit, t = z && SIZES[z].label; if (!l) return;
-  l.querySelector(".xblocks p").textContent = !z ? (far ? "Choose a block, or type a plot number." : small ? "Tap the land to see the plot numbers." : "Tap a plot to see its details.")
-    : b && !far && !ofSize(b, z) ? `Block ${b} has no ${t} plots.` : !flying && !P.sees() ? `No ${t} plots in this part.` : `Gold: ${t}. ${far ? "Tap to go closer." : small ? "Tap to see numbers." : "Tap a plot for details."}`;
+  const none = z && b && !far && !ofSize(b, z), lost = z && !flying && !P.sees(), o = !z && !far && PRICED.includes(b) && outlook(b), cr = (v) => v.toFixed(2);
+  l.querySelector(".xblocks p").textContent = none ? `Block ${b} has no ${t} plots.` : lost ? `No ${t} plots in this part.` : z && far ? "Tap the gold to go closer." : far ? "Choose a block, or type a plot number." : small ? "Tap for plot numbers." : "Tap a plot for details.";
+  const say = (e, words) => { e.hidden = !words; e.textContent = words || ""; }, a = l.querySelector(".xblocks .ask"), size = z && PLOT_SIZES.find((r) => r[4] === z);
+  say(l.querySelector(".xblocks .fact"), size ? `${t}: ${size[1]} × ${size[2]} ft, ${size[5].toLocaleString("en-US")} plots` : o ? `1 Kanal: ${o.today[1] > o.today[0] ? cr(o.today[0]) + " to " + cr(o.today[1]) : cr(o.mid)} crore asked, ${o.asOf}` : "");
+  say(a, none || lost || (far && !z) ? "" : z ? "Ask the price" : `Ask about Block ${b}`);
+  if (!a.hidden) { const at = b && !far ? `Block ${b} of ` : ""; a.href = wa(z ? `what is the price of a ${t} plot in ${at}DHA Margalla Orchard today?` : `I want to buy a plot in ${at}DHA Margalla Orchard. Which plots are for sale now?`); a.setAttribute("aria-label", z ? `Ask the price of ${t} plots, on WhatsApp` : `Ask about Block ${b}, on WhatsApp`); }
 }
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
 let flying = false, next = null, again = null, part = [0.36, 0.66];                              // part: in this part of the flight the plan comes over the land
@@ -178,7 +182,7 @@ export async function openMap(b, pt, plot, back, size) {
     if (plot) P.aim(plot); if (k > 1) { setTimeout(come, plot ? 560 : 260); await P.go(view, plot ? 850 : 520); } if (my !== turn) return;
   }
   flying = false; come(); stand(); if (next) { const go = next; next = null; return go(); }
-  if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; (typed ? layer.querySelector("#q") : layer).focus({ preventScroll: true }); } // after a tap on the land the plan itself has the focus: no frame around "Back". The first Tab goes to it
+  if (!plot) { const typed = b === "all" && matchMedia("(hover:hover) and (pointer:fine)").matches; (size ? layer.querySelector("#qs") : typed ? layer.querySelector("#q") : layer).focus({ preventScroll: true }); } // after a tap on the land the plan itself has the focus: no frame around "Back". The first Tab goes to it
 }
 // the state changed (a card closed, a plot saved, the visitor signed in): the plan and its card follow
 export function renderLayer() { if (!P) return; P.pick(S.sitePlot); drawCard(); }

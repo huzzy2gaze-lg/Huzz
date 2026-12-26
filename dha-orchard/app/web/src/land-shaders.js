@@ -93,7 +93,7 @@ vec2 turnOver(float t, float a, float b) { float c = .5 + clamp(.15 * log2((a + 
 export const SUNAT = (look) => `float sunAt(vec2 p) {
   vec2 q = p - uWind.xy; float n = ${look("q / 23.")}.r * .72 + ${look("vec2(q.x * .8 - q.y * .6, q.x * .6 + q.y * .8) / 37. + uWind.yx * .006")}.g * .28;
   float far = smoothstep(7., 26., length(p)); n -= .055 * (1. - smoothstep(3., 6.5, length(p * vec2(1., .8)))); // a little less cloud over the scheme
-  n = 1. - smoothstep(.485 - .10 * far, .60 + .12 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
+  n = 1. - smoothstep(.497 - .112 * far, .588 + .132 * far, n + uLamp.w); return mix(n, .45 + .55 * n, far); // far away the shade is seen flat: soft edges, or the hills get spots
 }
 `;
 
@@ -132,17 +132,21 @@ vec3 glow(vec3 l, float h, vec2 d, float k, float more) {
 }
 vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
   vec3 a = textureGrad(tS0, uv, gx, gy).rgb; bool lamps = uLamp.y >= 0.;
-  if (uLife.z > 0. && uLife.y < 1.) a = toShow(toLight(a) * mix(vec3(1.), vec3(1.42, 1.02, .66), uLife.z)); // under a low sun the shade gets its light from a yellow sky. Blue shade beside orange land looks like a lake
+  if (uLife.z > 0. && uLife.y < 1.) a = toShow(toLight(a) * mix(vec3(1.), vec3(1.3, 1.01, .76), uLife.z)); // under a low sun the shade gets its light from a yellow sky. Blue shade beside orange land looks like a lake
   if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
   if (lamps) {                                                                    // the dark comes everywhere at the same time, the lamps come on one after the other. Lamp light is warm: that is how it is found in the night picture
     vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))), l = toLight(q), more = toLight(n) - l;
-    more *= mix(.35 * smoothstep(0., .14, max(more.r, more.g)), 1., smoothstep(.12, .75, uLamp.y)) * lampAt(p); // while there is light in the sky a lamp is weak and has a small glow. All of its light comes with the dark blue
+    float deep = smoothstep(.12, .75, uLamp.y); more = mix(vec3(min(more.r, 1.9 * more.g), more.g, max(more.b, .5 * more.g)), more, deep);                    // a weak lamp is cream too, not orange
+    more *= mix(.35 * smoothstep(0., .14, max(more.r, more.g)), 1., deep) * lampAt(p); // while there is light in the sky a lamp is weak and has a small glow. All of its light comes with the dark blue
+    more *= mix(1., (.62 + .76 * texture(tCloud, p.xz / .83).b) * mix(1., .55, smoothstep(6., 15., length(p.xz))), smoothstep(4.4, 6.5, length(p.xz)));                   // behind the scheme the lamps are smaller, and no two are the same: not like beads on a string
     a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) + more);
   }
   if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .04 + .53 * smoothstep(5., 60., r), .3)); } // the haze in front of the hills takes a part of it
-  float s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z); float soft = uSoft.x * (1. - s) * (1. - smoothstep(.12, .45, p.y)) * (1. - .75 * smoothstep(7., 26., length(p.xz))); if (s + soft < .004) return a; // not on the hills and little on the far plain: there it is a pale line on the ridge and a milky veil
+  float r = length(p.xz), plain = 1. - smoothstep(.12, .45, p.y), s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z);
+  float soft = uSoft.x * (1. - s) * plain * (1. - .75 * smoothstep(7., 26., r)), own = .7 * (1. - uLife.y) * plain * (1. - smoothstep(4.5, 13., r)); if (s + soft + own < .004) return a; // not on the hills and little on the far plain: there it is a pale line on the ridge and a milky veil
   vec3 b = uLife.z > 0. ? textureGrad(tU1, uv, gx, gy).rgb : vec3(0.); if (!lamps && uLife.z < 1.) b = mix(textureGrad(tU0, uv, gx, gy).rgb, b, uLife.z);
-  vec3 l = toLight(a), e = toLight(b) - l; return toShow(max(l + e * s + mix(e, vec3(dot(e, vec3(.3, .59, .11))), .34) * soft, 0.));
+  vec3 l = toLight(a), sun = toLight(b), e; l = mix(l, sun * vec3(.56, .58, .66), own); e = sun - l;                          // the shade of a cloud: most of it is the land itself with a little more than half of its light, so it keeps its colours and the small dark shadows. The picture of the shade alone is as blue as smoke
+  return toShow(max(l + e * s + mix(e, dot(e, vec3(.3, .59, .11)) * vec3(1.22, .95, .74), .5) * soft, 0.));
 }
 `;
 
