@@ -12,7 +12,7 @@ import { makeCars } from "./land-cars.js";
 
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
-const HAZE = { "where-w": 0.72, "where-p": 0.5 };                                  // these stills were made with thinner air (land.json `haze` wins)
+const HAZE = { "where-w": 0.72, "where-p": 0.5, "plan-w": 0.55, "plan-p": 0.55 };     // these stills were made with thinner air (land.json `haze` wins). A wrong number shows between two places: black land far away
 const EASE = bezier(0.55, 0, 0.28, 1), WHEN = bezier(0, 0.55, 1, 0.28), hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
 
 export async function makeLand(o) {
@@ -148,7 +148,8 @@ export async function makeLand(o) {
     let oa = ready(A) ? A.on.x : 0, ob = ready(B) ? B.on.x : 0; if (n.t < 1e-4 && oa >= 1) ob = 0; if (n.t > 1 - 1e-4 && ob >= 1) oa = 0; // at a pose one still is enough
     if (B && B.night && n.t <= 0.25) ob = 0;                                       // the night still comes with the dusk, not before
     A = oa > 0 ? A : null; B = ob > 0 ? B : null; if (A) A.a = aux(A); if (B) B.a = aux(B);
-    const hz = Math.exp(lerp(Math.log(stills[n.i].haze), Math.log((stills[n.i + 1] || stills[n.i]).haze), n.t)) * (1 - n.off * 0.6), free = 1 - smooth(0, 0.12, fly.f);
+    const h0 = stills[n.i].haze, h1 = (stills[n.i + 1] || stills[n.i]).haze, hz = h0 * (h1 / h0) ** (h1 > h0 ? 1 - (1 - n.t) ** 4 : n.t) * (1 - n.off * 0.6), // from thin to full air the haze comes back early: the far land, which no still shows here, stays soft
+      free = 1 - smooth(0, 0.12, fly.f);
     const lit = fly.f > 0 ? light() : 0, day = smooth(0.08, 0.46, lit), night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
     const living = A && A.i === 0 && life.x > 0 && life.values();                  // first of all: the first time it draws the clouds into a picture of its own, and that changes the state of the graphics card
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); if (part) { const a = round(y0 * S.dpr), b = round(y1 * S.dpr); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, W, b - a); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

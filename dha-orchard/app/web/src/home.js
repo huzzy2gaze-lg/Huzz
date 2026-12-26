@@ -106,7 +106,7 @@ function mount(root) {
 // ---------------------------------------------------------------- the frame: read the scroll position once, then set everything
 const ask = () => { if (H && !H.raf) H.raf = requestAnimationFrame(tick); };
 // a place on the page as "this section, and so far in it". A phone that is turned has other heights: there the same place is at another number of pixels
-const marks = (m) => { let t = 0; return [0, m.f0, ...m.knots.slice(0, -1).map((k) => k[0]), ...m.papers, m.z0, ...m.papers2, m.n0, m.end].map((v) => (t = Math.max(t, v))); }, spot2 = (y, a) => { let i = a.length - 2; while (i > 0 && a[i] > y) i--; return [i, clamp((y - a[i]) / Math.max(1, a[i + 1] - a[i]))]; }, pixels = ([i, t], a) => Math.round(a[i] + (a[i + 1] - a[i]) * t);
+const marks = (m) => { let t = 0; return [0, m.f0, ...m.knots.filter((k) => !k[2]).slice(0, -1).map((k) => k[0]), ...m.papers, m.z0, ...m.papers2, m.n0, m.end].map((v) => (t = Math.max(t, v))); }, spot2 = (y, a) => { let i = a.length - 2; while (i > 0 && a[i] > y) i--; return [i, clamp((y - a[i]) / Math.max(1, a[i + 1] - a[i]))]; }, pixels = ([i, t], a) => Math.round(a[i] + (a[i + 1] - a[i]) * t);
 export const placeNow = () => ({ w: innerWidth, y: Math.round(scrollY), at: H && H.m ? spot2(scrollY, marks(H.m)) : null });
 export const placeOf = (q) => (!q || q.y == null ? null : q.w === innerWidth ? q.y : q.at && H && H.m ? pixels(q.at, marks(H.m)) : null);   // where this place is now, in pixels
 // a step of our own in the browser history (the plan, the view from the air). When it closes, the browser would put the page to the old number of pixels: after a turn of the phone this is another section. So the page keeps its place itself until the step is over. (Once more after 600 ms: the way back in the history can end later than the plan)
@@ -124,10 +124,12 @@ function measure() {
     vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, bar: H.bar.offsetHeight || (H.m && H.m.bar) || (phone ? 67 : 0), h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
     w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, tall, m0, n0, papers: [...H.light.querySelectorAll(".paper")].map((e) => at(e)[0]), papers2: [...H.light2.querySelectorAll(".paper")].map((e) => at(e)[0]), e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
-    // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
+    // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in. A window opens close to its own
+    // place, so the land in it does not turn far: the plan picture of a phone looks to the west like the numbered plan, that of Block A to the north-east.
+    // This step has a third number: it is not a place of the page, marks() leaves it out. Both layouts must have the same number of places)
     // wide: the words of the finder fade in when the camera is there, and fade out before it leaves for Block A)
     wins: stack ? [[w0, at(H.cols[0])[0], "where", 2], [c2, at(H.cols[1])[0], "numbers", PLAN], [p0, 1e9, "prices", FIRST]] : [[w0, 1e9, "where", 2]], // upper edge, lower edge, what it shows
-    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 + 0.03 * PL, 4]] : [[c2 - 0.7 * sv, 2.03], [c2 - 0.06 * sv, 3], [c2 + hold - 0.38 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
+    knots: [[w0, 2], ...(stack ? [[c2 - sh, 2.02], [c2 - sh + 1, 2.6, 1], [c2 - 0.3 * sv, 3], [p0 - sh, 3.02], [p0 - sh + 1, 3.7, 1], [p0 + 0.03 * PL, 4]] : [[c2 - 0.7 * sv, 2.03], [c2 - 0.06 * sv, 3], [c2 + hold - 0.38 * sv, 3.03], [p0 + 0.06 * sv, 4]]), [p0 + 0.2 * PL, 4], [p0 + 0.42 * PL, 5], [p0 + 0.6 * PL, 5], [p0 + 0.82 * PL, 6], [1e9, 6]],
     rest: { A: p0 + (stack ? 0.14 : 0.1) * PL, B: p0 + 0.51 * PL, C: p0 + 0.93 * PL },
     colR: stack ? 0 : H.cols[0].getBoundingClientRect().right + 14,
     texts: [], // where text on the land passes under the header: the header gets a ground of its own there
@@ -173,7 +175,7 @@ function tick() {
   s.zone = y < m.full ? 0 : y < m.l0 ? 1 : 2;
   s.p = s.zone === 0 ? ease(clamp((y - (touch ? 0.12 : 0.03) * sv) / (m.f0 - 0.28 * sv))) : s.zone === 1 ? along(y) : 7; // touch: the camera waits until the headline has left the hills
   const gone = (i) => m.stack && y + 30 > m.wins[i][1] && y + m.sh > m.wins[i + 1][0]; // two windows (phones, upright tablets): the upper one has left the screen, so the lines and names belong to the lower one
-  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : s.p > PLAN + 0.5 || gone(1) || (!m.stack && y > m.p0 - 0.94 * sv) ? "prices" : y + (m.stack ? 0.55 : 0.44) * sv > m.c2 || gone(0) ? "numbers" : "where";
+  s.act = s.zone === 0 ? (y < 0.62 * sv ? "hero" : s.p > 0.75 ? "gate" : "fly") : s.zone === 2 ? "night" : (m.stack ? y > m.p0 - 0.5 * m.sh : s.p > PLAN + 0.5) || gone(1) || (!m.stack && y > m.p0 - 0.94 * sv) ? "prices" : y + (m.stack ? 0.55 : 0.44) * sv > m.c2 || gone(0) ? "numbers" : "where";
   s.block = s.act === "prices" ? PRICED[clamp(Math.round(s.p) - FIRST, 0, 2)] : null;
   s.named = s.block && y > m.p0 - 0.5 * sv && y < m.p0 + m.PL + 0.3 * sv ? s.block : null; // the block in the bar, only while its price card is on the screen
   s.covered = (s.zone === 1 && fk === 1 && y + vh <= m.filmEnd + 1) || (y >= m.l0 && y + vh <= m.n0 + 1) || document.body.classList.contains("mapopen");
@@ -210,7 +212,7 @@ function camera(s) {
   const o = H.s;
   if (L) {
     if (s.covered !== o.covered) L.sleep(s.covered);
-    if (s.zone !== o.zone || o.p === undefined) L.jump(s.p); else if (s.p !== o.p) L.set(s.p);
+    if (s.zone !== o.zone || o.p === undefined || (H.m.stack && H.nth !== H.was)) L.jump(s.p); else if (s.p !== o.p) L.set(s.p); H.was = H.nth; // stack: a new window starts at its own place, the window above it keeps its picture
   }
   if (s.named !== o.named) barName(s.named);
   if (s.act !== o.act || s.block !== o.block) {
@@ -408,7 +410,7 @@ function names(s) {
 function moved() { // after every drawn frame of the land
   if (!H || !H.m) return;
   if (flight && L) return flight(L.sheet(), L.flown);
-  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : Math.max(H.m.phone && H.hdr.classList.contains("away") ? 0 : H.m.hdr, H.top || 0), low = free ? free[1] : B, list = []; // roof: the menu (a phone puts it away on the way down), the upper edge of the window, or the title above the scheme
+  const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : Math.max(H.m.phone && H.hdr.classList.contains("away") ? 0 : H.m.hdr, H.top || 0), low = free ? free[1] : H.strip && H.strip.names ? Math.min(B, H.strip.y) : B, list = []; // roof: the menu (a phone puts it away on the way down), the upper edge of the window, or the title above the scheme. low: two windows are open, the names belong to the upper one, so none stands in the lower one
   const own = H.s.block ? FIRST + PRICED.indexOf(H.s.block) : { gate: 1, where: 2, numbers: PLAN }[H.s.act] ?? Math.round(p), rest = H.mine && (H.live ? Math.abs(p - own) < 0.35 : shown() === own); // the live camera is near the place of these names, or their picture is on the screen
   for (const t of H.tags.values()) {
     if (!t.want) continue;

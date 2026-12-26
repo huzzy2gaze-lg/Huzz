@@ -18,7 +18,7 @@ float way(vec3 c, vec3 p) {                                                     
   float dy = p.y - c.y; return distance(c, p) * .3373143 * (abs(dy) > .004 ? (thin(c.y) - thin(p.y)) / (dy * .27762) : thin(.5 * (c.y + p.y)));
 }
 vec3 airLight(vec3 d) {                                                           // the light of the air: strong near the sun (north-west)
-  float c = clamp(dot(normalize(d.xz + 1e-5), vec2(.27066, -.96267)), -1., 1.) * (1. - smoothstep(.45, .9, abs(d.y) / length(d))), a = acos(c); // looking down there is no such direction
+  float c = clamp(dot(normalize(d.xz + 1e-5), vec2(.27066, -.96267)), -1., 1.) * (1. - smoothstep(.2, .6, abs(d.y) / length(d))), a = acos(c); // looking down there is no such direction
   return vec3(3.532, 4.152, 4.226) + vec3(2.073, 2.294, 1.672) * c * c + vec3(39.258, 30.73, 17.529) * exp(-vec3(4.164, 4.115, 4.068) * a);
 }`;
 const OUT = `
@@ -166,7 +166,7 @@ float middle(vec2 uv) { vec2 e = min(uv, 1. - uv); return smoothstep(0., .3, min
 // the light and the air of the present camera for a colour that another camera saw
 vec3 relight(vec3 c, float way0, float sun0, float ground) {
   float more = vS.x - way0; more = mix(more, max(more, 0.), smoothstep(0., .02, uMist.a)); // on the way to the plan the still keeps its air: to take away many km at once makes a far shadow black and violet
-  vec3 l = toLight(c), n = vAir + (l - vAir) * exp(-BETA * more);
+  vec3 l = toLight(c), n = max(vAir + (l - vAir) * exp(-BETA * more), l * .8);      // never much darker than in the still: dark land in thick haze would turn black
   n *= 1. + sunlit(l) * ground * (exp(PH1 * (vF.x - sun0)) - 1.);
   return c + toShow(n) - toShow(l);
 }
@@ -231,7 +231,7 @@ void main() {
   vec3 toCam = normalize(uCam - vP); float flat_ = dot(normalize(vN), toCam); vec2 bp = vP.xz + normalize(toCam.xz + 1e-5) * .45 * (1. - smoothstep(.01, .10, flat_));
 #endif
   vec4 g = vec4(dFdx(vP.xz), dFdy(vP.xz)), gc = g * uRc.zwzw, gn = g * uRn.zwzw; vec2 e1 = abs((bp - uRc.xy) * uRc.zw - .5), e2 = abs((bp - uRn.xy) * uRn.zw - .5);
-  float other = sharpness(g.xy, g.zw) * max(float(textureSize(tCore, 0).x) * uRc.z * uHave.x * smoothstep(.5, .47, max(e1.x, e1.y)), float(textureSize(tNear, 0).x) * uRn.z * uHave.y * smoothstep(.5, .45, max(e2.x, e2.y)));
+  float other = sharpness(g.xy, g.zw) * max(float(textureSize(tCore, 0).x) * uRc.z * uHave.x * smoothstep(.5, .3, pow(dot(e1 * e1, e1), .3333)), float(textureSize(tNear, 0).x) * uRn.z * uHave.y * smoothstep(.5, .45, max(e2.x, e2.y)));     // wide and round: where a still gives way to the ground picture, no corner shows
 #ifdef HOUSE
   if (vH.z > .5) other = 0.;
 #endif

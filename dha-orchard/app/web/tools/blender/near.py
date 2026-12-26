@@ -125,7 +125,8 @@ def add(G, LAND, view, far=760.):
     gx, gy = np.meshgrid(x0 + (np.arange(n) + .5) * st, y0 + (np.arange(n) + .5) * st); at = lambda m, p: m[np.clip(((np.asarray(p)[..., 1] - y0) / st).astype(int), 0, n - 1), np.clip(((np.asarray(p)[..., 0] - x0) / st).astype(int), 0, n - 1)]
     def lay(img, k, inter=cv2.INTER_LINEAR): _, (xa, xb, za, zb) = H[k]; w = img.shape[1]; return cv2.remap(img, ((gx / M - xa) / (xb - xa) * w - .5).astype(np.float32), ((-gy / M - za) / (zb - za) * img.shape[0] - .5).astype(np.float32), inter, borderMode=cv2.BORDER_REPLICATE)
     wet = lay(cv2.imread(LAND + '/wet-core.png', 0), 'core') > 40; alb = lay(cv2.imread(LAND + '/alb-core.png'), 'core').astype(np.float32); lawn = (alb[..., 1] > alb[..., 2] * 1.06) & (alb[..., 1] > alb[..., 0] * 1.25)
-    q = load('scheme')['inside'].astype(np.uint8); scheme = cv2.remap(q, (gx / M * 436.7 + 4367 / 2).astype(np.float32), (-gy / M * 436.7 + 3575 / 2).astype(np.float32), cv2.INTER_NEAREST) > 0
+    q = load('scheme'); on_ = lambda a: cv2.remap(a.astype(np.uint8), (gx / M * 436.7 + 4367 / 2).astype(np.float32), (-gy / M * 436.7 + 3575 / 2).astype(np.float32), cv2.INTER_NEAREST); scheme = on_(q['inside']) > 0
+    q = on_(q['use']); field = cv2.erode(((q == 4) | (q == 5)).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0      # the open land of the scheme (the commercial area, places for public buildings): a meadow until somebody builds there
     R = load('roads'); S = R['start']; road, side_, many = (np.zeros((n, n), np.uint8) for _ in range(3)); lines = []
     for i in range(len(S) - 1):
         p = R['pts'][S[i]:S[i + 1]]; p = np.column_stack([p[:, 0], -p[:, 1]]) * M
@@ -205,19 +206,20 @@ def add(G, LAND, view, far=760.):
             t = spot(.8, .8)
             if t is not None: a = np.arange(8) * math.pi / 4; blue = rng.random() < .55; D.prism(t + .72 * np.stack([np.cos(a), np.sin(a)], 1), top + .55, top + 2.0, (.075, .15, .27) if blue else (.55, .55, .52), None, 2); D.box(t, u, .75, .75, top, top + .55, conc * .8)
     # --- walls, yards, lawns and parked cars around the houses that have room
-    kept, yards, shrubs, cars_, trees_ = no | (cv2.dilate(house, np.ones((5, 5), np.uint8)) > 0), 0, [], [], []; order = sorted(foot, key=lambda i: np.hypot(*(foot[i].mean(0) - C))); used = np.zeros((n, n), np.uint8); paths = []; roadlines = [LineString(p) for w, k, p in lines if w >= 3 and len(p) > 1]
+    kept, yards, shrubs, cars_, trees_ = no | (cv2.dilate(house, np.ones((5, 5), np.uint8)) > 0), 0, [], [], []; order = sorted(foot, key=lambda i: np.hypot(*(foot[i].mean(0) - C))); used, turf = np.zeros((n, n), np.uint8), np.zeros((n, n), np.uint8); paths = [];      # turf: a yard on green ground keeps its grass
+    roadlines = [LineString(p) for w, k, p in lines if w >= 3 and len(p) > 1]
     for i in order:
-        p = foot[i]; area = Polygon(p).area
-        if not 45 < area < 460 or lawn[tuple(np.clip(((p.mean(0) - (x0, y0)) / st).astype(int), 0, n - 1)[::-1])]: continue
+        p = foot[i]; area = Polygon(p).area; grass = bool(lawn[tuple(np.clip(((p.mean(0) - (x0, y0)) / st).astype(int), 0, n - 1)[::-1])]); wide2 = 1.5 if area > 460 else 1.
+        if not 45 < area < (460 if grass else 1000): continue                    # the large buildings on lawns are a campus: no wall around each of them
         u = axis(p); g = np.array([-u[1], u[0]]); a = p @ u; b = p @ g; own = np.zeros((n, n), np.uint8); z = float(B['y'][i]) * M; best = None; gate_ = None
         for k in range(14):
-            f = 1 - k / 15; e = np.array([a.min() - rng.uniform(2, 11) * f - .8, a.max() + rng.uniform(2, 11) * f + .8, b.min() - rng.uniform(2, 14) * f - .8, b.max() + rng.uniform(2, 14) * f + .8]); q = np.array([u * e[j] + g * e[l] for j, l in ((0, 2), (1, 2), (1, 3), (0, 3))]); own[:] = 0; cv2.fillPoly(own, [px(q)], 255, cv2.LINE_8, 3); own2 = own > 0; m = own2.copy()
+            f = (1 - k / 15) * wide2; e = np.array([a.min() - rng.uniform(2, 11) * f - .8, a.max() + rng.uniform(2, 11) * f + .8, b.min() - rng.uniform(2, 14) * f - .8, b.max() + rng.uniform(2, 14) * f + .8]); q = np.array([u * e[j] + g * e[l] for j, l in ((0, 2), (1, 2), (1, 3), (0, 3))]); own[:] = 0; cv2.fillPoly(own, [px(q)], 255, cv2.LINE_8, 3); own2 = own > 0; m = own2.copy()
             hm = np.zeros((n, n), np.uint8); cv2.fillPoly(hm, [px(offset(p, 1.6))], 255, cv2.LINE_8, 3); bad = m & (hm == 0) & (kept | (used > 0))
             if bad.sum() < 6: best = (e, q, own2); break
         if best is None:                                                         # no room for a yard: a way from the house to the road
             if roadlines: l_ = min(roadlines, key=lambda l: l.distance(Point(*p.mean(0)))); g1 = np.array(l_.interpolate(l_.project(Point(*p.mean(0)))).coords[0]); paths.append((np.array([p.mean(0), g1]), 1.5))
             continue
-        e, q, own2 = best; used[own2] = 1; yards += 1; q = ccw(q); wall = coat[i] * rng.uniform(.82, 1.) if rng.random() < .55 else conc * rng.uniform(.80, 1.18) * (1, .97, .90) if rng.random() < .6 else np.array([.30, .17, .11]) * rng.uniform(.8, 1.1); zz = ground(q); mid = q.mean(0); near_ = min(roadlines, key=lambda l: l.distance(Point(*mid))) if roadlines else None
+        e, q, own2 = best; used[own2] = 1; yards += 1; turf[own2 & grass] = 1; q = ccw(q); wall = coat[i] * rng.uniform(.82, 1.) if rng.random() < .55 else conc * rng.uniform(.80, 1.18) * (1, .97, .90) if rng.random() < .6 else np.array([.30, .17, .11]) * rng.uniform(.8, 1.1); zz = ground(q); mid = q.mean(0); near_ = min(roadlines, key=lambda l: l.distance(Point(*mid))) if roadlines else None
         goal = np.array(near_.interpolate(near_.project(Point(*mid))).coords[0]) if near_ is not None else mid + u; side = int(np.argmin([np.hypot(*((q[j] + q[(j + 1) % 4]) / 2 - goal)) for j in range(4)]))
         for j in range(4):
             s0, s1 = q[j], q[(j + 1) % 4]; l = np.hypot(*(s1 - s0)); t = (s1 - s0) / l; parts = [(0, l)]
@@ -225,8 +227,11 @@ def add(G, LAND, view, far=760.):
             for a0, a1 in parts:
                 if a1 - a0 > .4: D.box(s0 + t * (a0 + a1) / 2, t, (a1 - a0) / 2 + .12, .12, min(zz) - .8, zz[j] + 2.05, wall, wall * 1.2)
         inner = Polygon(q).buffer(-.3).difference(Polygon(p).buffer(.1)); style = rng.random(); gc = ground([mid])[0]; f = np.array(Polygon(q).buffer(-.12, join_style=2).exterior.coords)[:4]; base = np.array([.22, .185, .145]) if style < .35 else np.array([.31, .28, .235]) * rng.uniform(.75, 1.05)
-        if len(f) == 4: D.quads([np.column_stack([ccw(f), ground(f) + .10])], base)
-        if style > .30:                                                          # a lawn on one side of the house
+        if grass:                                                                # paving around the house, and a drive from the gate
+            r_ = offset(p, 1.7); zr = ground(r_) + .12; pv = np.array([.31, .285, .24]) * rng.uniform(.8, 1.05); k2 = np.roll(np.arange(len(p)), -1); D.quads(np.stack([np.column_stack([r_, zr]), np.column_stack([r_[k2], zr[k2]]), np.column_stack([p[k2], zr[k2]]), np.column_stack([p, zr])], 1), pv)
+            if gate_ is not None: t = np.array(Polygon(p).exterior.interpolate(Polygon(p).exterior.project(Point(*gate_[0]))).coords[0]); v = t - gate_[0]; l = np.hypot(*v); l > 2.5 and D.quads([np.column_stack([c2, ground(c2) + .13]) for c2 in [corners(gate_[0] + v / 2, v / l, l / 2, 1.55)]], pv * .97)
+        elif len(f) == 4: D.quads([np.column_stack([ccw(f), ground(f) + .10])], base)
+        if style > .30 and not grass:                                            # a lawn on one side of the house
             for _ in range(8):
                 a, b = rng.uniform(2.2, 6., 2); t = mid + u * rng.uniform(-14, 14) + g * rng.uniform(-14, 14); f = corners(t, u, a, b)
                 if inner.contains(Polygon(f)): D.quads([np.column_stack([f, ground(f) + .16])], np.array([.060, .100, .026]) * rng.uniform(.8, 1.25)); shrubs += [f[j] + (t - f[j]) * .12 for j in range(4)]; break
@@ -305,7 +310,7 @@ def add(G, LAND, view, far=760.):
     X = np.array(trees_).reshape(-1, 4); f2 = np.where(X[:, 3] == 3, rng.choice((0, 3, 5), len(X)), np.where(X[:, 3] == 1, 1, rng.choice((0, 3), len(X)))) if len(X) else np.zeros(0, int); co = np.vstack([old, np.column_stack([X[:, :2], ground(X[:, :2]) - .1])]) if len(X) else old
     G['scatter']('trees-near', K, co, np.r_[s_, X[:, 2]] if len(X) else s_, np.r_[f, f2].astype(int), rng.uniform(0, 6.28, len(co)))
     # --- dry grass, weeds and shrubs on the open ground
-    k = 1.0; m = int(2 * half / k); a, b = np.meshgrid(np.arange(m), np.arange(m)); p = np.column_stack([a.ravel(), b.ravel()]).astype(np.float64) * k + rng.uniform(0, k, (m * m, 2)) + (x0, y0); p = p[seen(p)]; d = np.hypot(*(p - C).T); no2 = no | (house > 0) | (used > 0)
+    k = 1.0; m = int(2 * half / k); a, b = np.meshgrid(np.arange(m), np.arange(m)); p = np.column_stack([a.ravel(), b.ravel()]).astype(np.float64) * k + rng.uniform(0, k, (m * m, 2)) + (x0, y0); p = p[seen(p)]; d = np.hypot(*(p - C).T); no2 = (no & ~field) | (house > 0) | ((used > 0) & (turf == 0))
     nz = sum(cv2.resize(rng.normal(0, 1, (int(2 * half / s) + 3,) * 2).astype(np.float32), (n, n), interpolation=cv2.INTER_CUBIC) * w for s, w in ((60, .5), (22, .5), (7, .45))); dens = np.clip(.20 + .34 * at(nz, p), 0, .85) * np.clip((far - d) / 260, 0, 1) * np.where(at(lawn, p), .25, 1.); ok = (rng.random(len(p)) < dens) & ~at(no2, p); p = p[ok]; green = (rng.random(len(p)) < np.clip(.28 + .35 * at(nz, p), .08, .8))
     G['scatter']('tufts', G['protos']('tufts', [blades(G, 'tuft-dry', 81, True), blades(G, 'tuft-green', 82, False)]), np.column_stack([p, ground(p) - .03]), rng.uniform(.28, .85, len(p)), green.astype(int), rng.uniform(0, 6.28, len(p)))
     w = p[(rng.random(len(p)) < .022 * (1 + at(nz, p)).clip(.2, 3))]; s2 = np.array(shrubs).reshape(-1, 2); q = np.vstack([w, s2]); G['scatter']('shrubs', bpy.data.collections['trees'], np.column_stack([q, ground(q) - .05]), np.r_[rng.uniform(.7, 1.9, len(w)), rng.uniform(.6, 1.2, len(s2))], np.full(len(q), 6), rng.uniform(0, 6.28, len(q)))
@@ -322,14 +327,21 @@ def add(G, LAND, view, far=760.):
     e_ = np.argwhere(g_ > 0) if g_.any() else None
     if e_ is not None and len(e_) > 4000:                                        # people walk straight over the grass
         for _ in range(4): a, b = (e_[r3.integers(len(e_))][::-1] * st + (x0, y0) for _ in range(2)); k_ = np.linspace(0, 1, 24)[:, None]; q_ = a + (b - a) * k_ + np.array([-(b - a)[1], (b - a)[0]]) * (.10 * np.sin(k_ * 3.1)); over((.235, .195, .140), .75 * green_ * line_([q_], 1.2, .8))
-    earth = np.array([.246, .208, .160]) * (1 + .09 * fine + .05 * mid_)[..., None]; dh = away((house > 0) | (used > 0)); over(earth, .72 * ss(dh + mid_ * 1.5 + fine * .5, 5.5, .8)); over(earth * 1.06, .80 * ss(away(road) + mid_ * .9 + fine * .45, 3.2, .1)); over(earth * 1.04, .85 * np.maximum(line_([q_ for q_, w_ in paths if w_ > 2], 2.8), line_([q_ for q_, w_ in paths if w_ < 2], 1.2)))
+    earth = np.array([.246, .208, .160]) * (1 + .09 * fine + .05 * mid_)[..., None]; dh = away((house > 0) | ((used > 0) & (turf == 0))); over(earth, .72 * ss(dh + mid_ * 1.5 + fine * .5, 5.5, .8)); over(earth * 1.06, .80 * ss(away(road) + mid_ * .9 + fine * .45, 3.2, .1)); over(earth * 1.04, .85 * np.maximum(line_([q_ for q_, w_ in paths if w_ > 2], 2.8), line_([q_ for q_, w_ in paths if w_ < 2], 1.2)))
     wheels = []
     for _ in range(26):                                                          # cars drove over the open ground
         a = C + ax * r3.uniform(200, 560) + np.array([-ax[1], ax[0]]) * r3.uniform(-1, 1) * 420 * wide; d_ = r3.uniform(0, 6.28); q_ = [a]
         for _ in range(int(r3.integers(12, 40))): d_ += r3.normal(0, .13); q_.append(q_[-1] + 4. * np.array([math.cos(d_), math.sin(d_)]))
         q_ = smooth(np.array(q_), 2.); _, l_ = normals(q_); wheels += [q_ + l_ * .8, q_ - l_ * .8]
     over(earth * 1.12, .66 * line_(wheels, .5, .35) * (1 - green_ * .5) * ss(mid_, -1.4, .4)); over(earth * 1.08, .9 * np.maximum(line_([q_ for w_, k_, q_ in lines if w_ < 2.5], 1.5, .5), line_([q_ for w_, k_, q_ in lines if 2.5 <= w_ < 4], 3., .7))); over((.085, .068, .050), .62 * ss(dh + fine * .25, 1.5, .1))
-    rgb = P_ / np.maximum(A_, 1e-4)[..., None]; f_ = up((gx - C[0]) * ax[0] + (gy - C[1]) * ax[1]); A_ *= ss(f_ + mid_ * 12, far - 40, far - 170) * (1 - ss(up(cv2.GaussianBlur(((scheme | wet) * 255).astype(np.uint8), (0, 0), 1.2)) / 255, .05, .45)) * ss(np.hypot(up(gx) - gate[0], up(gy) - gate[1]), 60, 76)
+    if field.any():                                                              # the fields: fresh and dry grass in soft patches, open places, short ways over them, worn edges
+        in_ = ss(up(cv2.GaussianBlur(field.astype(np.float32), (0, 0), 1.2 / st)) + mid_ * .07, .30, .72); t_ = ss(big_ * .75 + mid_ * .45 + fine * .10, -1.0, 1.25)[..., None]
+        over((np.array([.078, .108, .036]) * (1 - t_) + np.array([.212, .186, .098]) * t_) * (1 + .13 * fine + .08 * mid_)[..., None], in_); over(earth * 1.04, .70 * in_ * ss(-big_ * .55 + mid_ * .75 + fine * .28, .85, 1.7)); over(earth, .62 * in_ * ss(away(~field) + mid_ * 1.5 + fine * .5, 4.2, .4))
+        e_ = np.argwhere(field); q3 = []
+        for _ in range(16):
+            a = e_[r3.integers(len(e_))][::-1] * st + (x0, y0); d_ = r3.uniform(0, 6.28); b = a + np.array([math.cos(d_), math.sin(d_)]) * r3.uniform(70, 170); k_ = np.linspace(0, 1, 30)[:, None]; q3.append(a + (b - a) * k_ + np.array([-(b - a)[1], (b - a)[0]]) * r3.uniform(-.14, .14) * np.sin(k_ * 3.1))
+        w3 = [q_ + normals(q_)[1] * v for q_ in q3[:5] for v in (.8, -.8)]; over(earth * 1.10, in_ * np.maximum(.80 * line_(q3[5:], 1.1, .8), .72 * line_(w3, .55, .4)))
+    rgb = P_ / np.maximum(A_, 1e-4)[..., None]; f_ = up((gx - C[0]) * ax[0] + (gy - C[1]) * ax[1]); A_ *= ss(f_ + mid_ * 12, far - 40, far - 170) * (1 - ss(up(cv2.GaussianBlur((((scheme & ~field) | wet) * 255).astype(np.uint8), (0, 0), 1.2)) / 255, .05, .45)) * ss(np.hypot(up(gx) - gate[0], up(gy) - gate[1]), 60, 76)
     f = f'{LAND}/soil-near.png'; cv2.imwrite(f, (np.dstack([np.clip(rgb[..., ::-1], 0, 1) ** (1 / 2.2), A_])[::-1] * 255 + .5).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 1]); im_ = G['img'](f); im_.alpha_mode = 'CHANNEL_PACKED'
     m_, nd = G['mat']('soil-near'); t_ = nd('ShaderNodeTexImage', None, image=im_, i_0=nd('ShaderNodeUVMap'), interpolation='Cubic', extension='CLIP'); ps = nd('ShaderNodeNewGeometry'); g1, g2 = nd('ShaderNodeTexNoise', i_Vector=ps, i_Scale=1.9, i_Detail=3.), nd('ShaderNodeTexNoise', i_Vector=ps, i_Scale=.25, i_Detail=3.)
     d_ = nd('ShaderNodeBsdfDiffuse', i_0=t_.outputs[0], i_1=.6, i_2=nd('ShaderNodeBump', i_Strength=.5, i_Distance=1., i_Height=nd.math('ADD', nd.math('MULTIPLY', g1, .16), nd.math('MULTIPLY', g2, .6)))); nd('ShaderNodeOutputMaterial', None, i_0=nd('ShaderNodeMixShader', i_0=t_.outputs[1], i_1=nd('ShaderNodeBsdfTransparent'), i_2=d_))

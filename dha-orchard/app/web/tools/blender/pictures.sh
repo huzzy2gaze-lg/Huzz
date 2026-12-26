@@ -24,7 +24,7 @@ shot gate-w  gold   3456 18 --near
 shot A-w     gold   2592 16
 shot B-w     gold   2592 16
 shot C-w     gold   2592 16 --thin
-shot plan-p  frontp 2348 14
+shot plan-p  aftp   2348 14
 shot where-p front  2348 14
 shot gate-p  gold   2348 18 --near
 shot A-p     gold   2348 14
