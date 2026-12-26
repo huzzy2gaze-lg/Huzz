@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WH Ventures · Plots in DHA Margalla Orchard, Islamabad</title>
+<meta name="description" content="Plots in DHA Margalla Orchard, Islamabad. See the plan, compare the blocks and book a call with WH Ventures.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WH Ventures">
+<meta property="og:title" content="Plots in DHA Margalla Orchard, Islamabad">
+<meta property="og:description" content="See every plot on the plan, today's prices in Blocks A, B and C, and the work on the site.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0B3A40">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" href="/src/fonts/gloock.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/src/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<style>html.app #app>[data-home]{display:none}html.app body{background:#06252A}
+/* to and from the block pages and the buying guide: one page fades into the next (tools/static-pages.js has the same rule). It must be here: a style file comes too late for it */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}}
+/* a link to a block or a plot (#plan-b, #plan-b-310): the picture of the block from above and its name fill the screen until the plan is there. The plan starts at the same place (src/site.js, openMap).
+   On a block page the visitor taps this same picture: it grows to the full screen. If the plan does not come, the home page shows after 9 seconds */
+#pre{display:none}
+html.toplan #app{visibility:hidden;animation:pre-page 1ms 9s forwards}html.toplan .xmaplayer{visibility:visible}html.toplan .xmaplayer .xbar{animation:none;transform:translateY(-101%)}
+html.toplan #pre{display:block;position:fixed;inset:0;z-index:1;background:#06252A var(--pre-l) center/cover no-repeat;view-transition-name:land;animation:pre-out .4s 9s forwards}
+@media (max-width:640px){html.toplan #pre{background-image:var(--pre-s)}}
+#pre span{position:absolute;left:18px;bottom:18px;display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:#06252A;color:#fff;font:400 17px/1.2 "Instrument Sans",system-ui,sans-serif}#pre b{font-weight:600;margin-right:10px}#pre b::before{content:var(--pre-n)}
+@keyframes pre-page{to{visibility:visible}}@keyframes pre-out{to{opacity:0;visibility:hidden}}
+::view-transition-group(land){animation-duration:.55s;animation-timing-function:cubic-bezier(.32,.72,0,1)}::view-transition-old(land),::view-transition-new(land){width:100%;height:100%;object-fit:cover;overflow:clip}</style>
+<script>
+/* The home page is already in this file. People who open another page (#account ...) or who are signed in must not see it first. A mark after the address (#plan-b?utm_source=...) does not count, and an unknown address shows the home page. */
+(function(){try{var h=location.hash.slice(1).split(/[?&]/)[0].toLowerCase(),s=/^(|home|site|where|numbers|prices|dates|steps|checks|questions|book(-[a-h])?|plan(-[a-h](-\d{1,4})?)?|experience|blocks|outlook|contact)$/.test(h),k=false;for(var i=0;i<localStorage.length;i++)if(/^sb-.*-auth-token$/.test(localStorage.key(i)))k=true;var d=document.documentElement,p=/^plan-([a-h])(?:-(\d{1,4}))?$/.exec(h);if(/^(account|signin)$/.test(h)||(k&&(!h||!s)))d.className="app";else if(p){d.className="toplan";d.style.setProperty("--pre-n",JSON.stringify((p[2]?"Plot ":"Block ")+p[1].toUpperCase()+(p[2]?"-"+p[2]:"")));["l","s"].forEach(function(z){var u="/blocks/block-"+p[1]+"-"+z+".webp?v=BLOCKS_V",i=new Image();d.style.setProperty("--pre-"+z,"url("+u+")");if(matchMedia("(max-width:640px)").matches===(z==="s")){i.fetchPriority="high";i.src=u}})}if(innerWidth<761&&innerHeight<601&&innerHeight>innerWidth)d.classList.add("tiny")}catch(e){}})();
+/* A slow connection: the booking form is on the screen before the script. Then it opens WhatsApp with the name and the number. */
+addEventListener("submit",function(e){if(window.__orchard)return;e.preventDefault();var f=e.target,v=function(i){var x=f.querySelector("#"+i);return x?x.value.trim():""};if(f.id==="bookForm")location.href="https://wa.me/923315223726?text="+encodeURIComponent("Hello WH Ventures, please call me about plots in DHA Margalla Orchard. Name: "+v("bk_name")+". Phone: "+v("bk_phone")+".")},true)
+</script>
+</head>
+<body data-tab="site">
+<div id="pre" role="status"><span><b></b>The plan opens</span></div>
+<header class="bar" id="bar" hidden>
+  <div class="t">WH Ventures · Sales</div>
+  <nav class="tabs" id="tabs" aria-label="Sections" hidden></nav>
+  <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+  <div class="chips" id="chips"></div>
+  <div class="who" id="who"></div>
+</header>
+<div id="app"></div>
+<div id="toast" role="status" hidden></div>
+<div id="notes" aria-live="polite"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
