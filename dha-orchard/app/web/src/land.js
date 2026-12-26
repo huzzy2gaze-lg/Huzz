@@ -36,7 +36,7 @@ export async function makeLand(o) {
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), onAside: () => o.onAside && o.onAside(land.aside), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0, 1], uSun: [0, 0, 0, 0], uMoon: [0, 0, 0, 0], uOrb: [1, 1, 0, 0], uDot: 1, uCloud: [0, 0, 0, 0], uSoft: [0, 0, 0, 99], uEve: [0, 0, 0] };
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0, 1], uSun: [0, 0, 0, 0], uMoon: [0, 0, 0, 0], uOrb: [1, 1, 0, 0], uDot: 1, uCloud: [0, 0, 0, 0], uSoft: [0, 0, 0, 99], uEve: [0, 0, 0, 1], uFree: 1 };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -146,7 +146,7 @@ export async function makeLand(o) {
     const s = where(); if (!s || !poses[0]) return null; const c = poses[0], e = eye(c), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], W = canvas.width, H = canvas.height, tx = (c.ty * S.w) / S.h, q = orbs(life.time, s);
     const aim = (x, y) => { const X = (2 * x) / S.w - 1 - (c.side || 0), Y = 1 - (2 * y) / S.h + (c.low || 0), d = e.f.map((v, i) => v + e.r[i] * tx * X + e.u[i] * c.ty * Y), l = hypot(...d); return d.map((v) => v / l); };
     const at = (o) => { const d = aim(o.x, o.up), z = dot(d, n.eye.f); return z < 0.05 ? [0, 0, 0, 0] : [W * (0.5 + 0.5 * (dot(d, n.eye.r) / (z * n.tx) + (n.side || 0))), H * (0.5 + 0.5 * (dot(d, n.eye.u) / (z * n.ty) - (n.low || 0))), o.on, o.deep]; }, k = H / S.h;
-    const w = aim(s.gap, ridge(set, s.c, s.gap)), l = hypot(w[0], w[2]); return { uSun: at(q.sun), uMoon: heaven.disc ? at(q.moon) : [-1e5, -1e5, q.moon.on, q.moon.deep], uOrb: [q.sun.r * k * heaven.disc || 1e-3, q.moon.r * k * heaven.disc || 1e-3, (q.sun.y - q.sun.up) * k, (q.moon.y - q.moon.up) * k], uDot: (2 * n.ty) / H, back: q.sun.back, west: [w[0] / l, w[2] / l] };
+    const w = aim(s.gap, ridge(set, s.c, s.gap)), l = hypot(w[0], w[2]); return { uSun: at(q.sun), uMoon: heaven.disc ? at(q.moon) : [-1e5, -1e5, q.moon.on, q.moon.deep], uOrb: [q.sun.r * k * heaven.disc || 1e-3, q.moon.r * k * heaven.disc || 1e-3, (q.sun.y - q.sun.up) * k, (q.moon.y - q.moon.up) * k], uDot: (2 * n.ty) / H, back: q.sun.back, free: q.sun.free, west: [w[0] / l, w[2] / l] };
   }
   function draw() {
     calls = tris = 0; const n = look(), up = held();

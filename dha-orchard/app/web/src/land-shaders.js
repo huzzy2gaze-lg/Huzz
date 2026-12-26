@@ -109,7 +109,8 @@ uniform vec4 uSun, uMoon;                                                       
 uniform vec4 uOrb;                                                                // radius of the sun, radius of the moon (dots), so much lower than that middle stands the sun itself, the moon itself (dots)
 uniform float uDot;                                                               // radians for one dot
 uniform vec4 uSoft;                                                               // how much of the light of the low sun the land has while the sun is behind the hills; how much darker the sky is then; how much of the shade of the sun behind them the hills have; how far away from the sun (units) the shade of the hills begins: it runs over the plain from the hills to the visitor
-uniform vec3 uEve;                                                                // the evening sky: from gold (0) to red (1); from the whole sky over the hills (0) to the place where the sun went down alone (1); how much of its colour the high clouds have
+uniform vec4 uEve;                                                                // the evening sky: from gold (0) to red (1); from the whole sky over the hills (0) to the place where the sun went down alone (1); how much of its colour the high clouds have. Fourth: how much of its own colours and small shadows the land keeps in the shade: nothing when the sun is gone
+uniform float uFree;                                                              // the sun: 0 behind the words, a glare without an edge; 1 free under them, a disc
 #define NIGHTFALL (uLife.x * min(1., 4. * uMix.y) * min(1., 3. * uLamp.z))
 vec3 beside(vec2 uv) { vec2 u = max(abs(uv - .5) - .5, 0.); float l = 4.5 + 3. * smoothstep(0., .3, u.x + u.y); uv = clamp(uv, .01, .99); return uLamp.y >= 0. ? mix(textureLod(tS1, uv, l).rgb, textureLod(tU0, uv, l).rgb, uLamp.y) : textureLod(tS1, uv, l).rgb; } // evening and night beside the picture: the soft colours of its edge, softer with the distance, or they show as stripes
 ${SUNAT((at) => `texture(tCloud, ${at})`)}
@@ -132,7 +133,7 @@ float lampAt(vec3 p, float way, float at) {
 }
 // when the sun is gone, the sky over the hills is gold, then rose, before it gets blue: the long way through the air takes the blue out of the light.
 // l: the light of the picture, h: height over the horizon (radians), d: direction from above, k: how much of it
-float ember(float c) { return mix(1., exp((c - 1.) / .06), uEve.y); }              // the last light stands only over the place where the sun went down. c: cosine of the angle to it, seen from above
+float ember(float c) { return mix(1., exp((c - 1.) / .085), uEve.y); }              // the last light stands only over the place where the sun went down. c: cosine of the angle to it, seen from above
 vec3 glow(vec3 l, float h, vec2 d, float k, float more) {
   k *= ember(dot(d, uSide.xy)) * uCloud.w * exp(-pow(max(h - .04, 0.) / .13, 2.)) * mix(mix(.42, .6, uSide.z), 1.15, smoothstep(mix(.5, -.5, uSide.z), mix(1., .8, uSide.z), dot(d, uSide.xy))); float u = smoothstep(0., .12, h);
   return l * exp(-k * mix(vec3(0., .62, 1.25), vec3(0., .46, .26), u)) + k * more * mix(vec3(1.6, .42, .03), vec3(.5, .1, .14), u);
@@ -144,45 +145,47 @@ vec3 band(float c) {
   return mix(far, mix(rose, fire, exp(-w / .035)), exp(-w / .2));
 }
 vec3 sunset(vec3 l, float h, float c, float k) {                                   // l: the light of the picture, h: height over the horizon (radians), k: how much of it
-  float w = 1. - c, u = max(h - .03, 0.) / mix(mix(.10, .16, exp(-w / .1)), .06, uEve.y); vec3 b = band(c); b = mix(b, mix(b, vec3(dot(b, vec3(.2, .5, .3))), .35) * vec3(.8, .92, 1.25), smoothstep(.3, 1.5, u)); // higher up it is paler and more lilac
-  return mix(l, b, k * uCloud.w * ember(c) * mix(.5, 1., exp(-w / .2)) * exp(-pow(u, 1.5)));
+  float w = 1. - c, u = max(h - .03, 0.) / mix(mix(.10, .16, exp(-w / .1)), .05, smoothstep(0., .55, uEve.y)); vec3 b = band(c) * mix(vec3(1.), vec3(.42, .80, .42), uEve.y); b = mix(b, mix(b, vec3(dot(b, vec3(.2, .5, .3))), .35) * vec3(.8, .92, 1.25), smoothstep(.3, 1.5, u)); // higher up it is paler and more lilac. The last glow is low and wide, and a dull orange red, not pink
+  k *= uCloud.w * ember(c) * mix(.5, 1., exp(-w / .2)) * exp(-pow(u, 1.5)); return mix(l * mix(vec3(1.), vec3(1., .72, .38), uEve.y * min(1., 3. * k)), b, k);
 }
 // the light of the low sun and of the moon in the dusty air: a bright ring around the disc, then a wide soft glow. ring: how much of the first
 vec2 seen() { return clamp(1. - uOrb.zw / (1.7 * uOrb.xy), 0., 1.); }              // how much of the disc stands over the hills
 vec3 flare(float ring) {
   vec3 l = vec3(0.); vec2 a = uDot * vec2(length(gl_FragCoord.xy - uSun.xy), length(gl_FragCoord.xy - uMoon.xy)), r = uDot * uOrb.xy, up = ring * seen();
-  if (uSun.z > 0.) l += uSun.z * (up.x * mix(vec3(26., 22., 15.), vec3(8., 1.25, .17), uSun.w) * exp(-max(a.x - .6 * r.x, 0.) / (1.15 * r.x)) + mix(vec3(1.6, 1.2, .7), vec3(5., .8, .09), uSun.w) * exp(-a.x / .11));
-  if (uMoon.z > 0.) l += uMoon.z * (up.y * mix(vec3(.30, .32, .31), vec3(.42, .2, .08), uMoon.w) * exp(-max(a.y - r.y, 0.) / (1.7 * r.y)) + mix(vec3(.09, .115, .13), vec3(.16, .10, .055), uMoon.w) * exp(-a.y / .13));
+  if (uSun.z > 0.) l += uSun.z * (up.x * mix(vec3(26., 22., 15.), vec3(12., 3.2, .45), uSun.w) * exp(-max(a.x - .6 * r.x, 0.) / (mix(1.15, .75, uSun.w) * r.x)) + mix(vec3(1.6, 1.2, .7), vec3(5., .8, .09), uSun.w) * exp(-a.x / .11));
+  if (uMoon.z > 0.) l += uMoon.z * (up.y * mix(vec3(.30, .32, .31), vec3(.42, .2, .08), uMoon.w) * exp(-max(a.y - r.y, 0.) / (1.7 * r.y)) + mix(vec3(.09, .115, .13), vec3(.26, .145, .065), uMoon.w) * exp(-a.y / .13));
   return l;
 }
 float inSun(vec3 p) { if (uSoft.w > 60.) return 1.; float n = texture(tCloud, p.xz / 26.).g - .5, e = .5 + .05 * max(uSoft.w, 0.); return 1. - smoothstep(-e, e, dot(p.xz, uSide.xy) + 5. * n - uSoft.w - 5. * p.y); } // the shade of the hills on the plain; a high place has the sun a little longer
 float against(vec3 p) { return uSoft.z * smoothstep(.05, 1.6, p.y); }                // the sun goes down behind the hills, so the side that one sees is in the shade. At their foot there is more haze
 vec3 landlight(vec2 uv, vec2 gx, vec2 gy, vec3 p) {
-  vec3 a = textureGrad(tS0, uv, gx, gy).rgb; bool lamps = uLamp.y >= 0.;
+  vec3 a = textureGrad(tS0, uv, gx, gy).rgb; bool lamps = uLamp.y >= 0.; float r = length(p.xz);
   if (uLife.z > 0. && uLife.y < 1.) a = toShow(toLight(a) * mix(vec3(1.), vec3(1.3, 1.01, .76), uLife.z)); // under a low sun the shade gets its light from a yellow sky. Blue shade beside orange land looks like a lake
   if (uLife.y > 0.) a = mix(a, textureGrad(tS1, uv, gx, gy).rgb, uLife.y);
   if (lamps) {                                                                    // the dark comes everywhere at the same time, the lamps come on one after the other. Lamp light is warm: that is how it is found in the night picture
-    vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))); float r = length(p.xz), out_ = smoothstep(4.4, 6.5, r);
+    vec3 n = textureGrad(tU0, uv, gx, gy).rgb, q = min(n, mix(n, a * vec3(.12, .55, .80), smoothstep(0., .10, n.r - .45 * n.b))); float out_ = smoothstep(4.4, 6.5, r);
     if (out_ > 0.) q = mix(q, min(n, textureLod(tU0, uv, 5.).rgb), out_);         // the town and the plain: what is brighter than the soft light of the place is a lamp. A weaker lamp leaves no blue hole there
     vec3 l = toLight(q), more = toLight(n) - l; float deep = smoothstep(.12, .75, uLamp.y); more = mix(vec3(min(more.r, 1.9 * more.g), more.g, max(more.b, .5 * more.g)), more, deep);                    // a weak lamp is cream too, not orange
     more *= mix(.35 * smoothstep(0., .14, max(more.r, more.g)), 1., deep);        // while there is light in the sky a lamp is weak and has a small glow. All of its light comes with the dark blue
     if (max(more.r, more.g) > .002) { vec2 v = avenue(p.xz); float one = mix(.55, 1.45, smoothstep(.22, .78, texture(tCloud, p.xz / .61).b));
-      more *= lampAt(p, v.x, v.y) * mix(mix(1., .84 * mix(.86, 1.14, one - .5), smoothstep(.09, .3, v.x)), one * mix(.85, .6, smoothstep(6., 15., r)), out_); } // the boulevard is the brightest, the streets beside it are a little calmer. Behind the scheme the lamps are smaller, and no two are the same: not like beads on a string
-    a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) * (1. + uMoon.z * (1. - .85 * uMoon.w) * (1. - .8 * smoothstep(.15, 1.2, p.y)) * vec3(.34, .32, .26)) + more);   // the higher the moon, the more of its silver light lies on the land. The hills stand between us and the moon: they stay dark
+      vec3 z = dice(floor(p.xz / .12) + 60.); float own = out_ * (1. - smoothstep(11., 17., r));
+      more *= lampAt(p, v.x, v.y) * mix(mix(1., .77 * mix(.8, 1.2, one - .5), smoothstep(.09, .3, v.x)), one * mix(1., .62, smoothstep(6., 15., r)), out_) * mix(vec3(1.), smoothstep(.09, .17, z.x) * mix(.7, 1.25, z.y) * (z.z > .78 ? vec3(.84, 1., 1.45) : vec3(1.04, .97, .84)), own); } // the boulevard is the brightest, the streets beside it are a little calmer. Behind the scheme the lamps are smaller, no two are the same, one in eight is out, and some are white: not like beads on a string
+    a = toShow(toLight(mix(a, q, uLamp.y * uLamp.y * (3. - 2. * uLamp.y))) * (1. + uMoon.z * (1. - .85 * uMoon.w) * (1. - .8 * smoothstep(.15, 1.2, p.y)) * (.8 + 1.3 * exp(-uDot * abs(gl_FragCoord.x - uMoon.x) / .22)) * vec3(.34, .32, .27)) + more);   // the higher the moon, the more of its silver light lies on the land. The hills stand between us and the moon: they stay dark
   }
-  if (uCloud.w > 0.) { float r = length(p.xz); a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .04 + .42 * smoothstep(5., 60., r), .3)); } // the haze in front of the hills takes a part of it
-  float r = length(p.xz), plain = 1. - smoothstep(.12, .45, p.y), s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z) * (1. - against(p)) * inSun(p);
-  float soft = uSoft.x * (1. - s) * plain * (1. - .75 * smoothstep(7., 26., r)), own = .7 * (1. - uLife.y) * plain * (1. - smoothstep(4.5, 13., r)); if (s + soft + own < .004) return a; // not on the hills and little on the far plain: there it is a pale line on the ridge and a milky veil
+  if (uCloud.w > 0.) { a = toShow(glow(toLight(a), 0., p.xz / max(r, 1e-3), .04 + .42 * smoothstep(5., 60., r), .3)); } // the haze in front of the hills takes a part of it
+  float plain = 1. - smoothstep(.12, .45, p.y), s = uLife.w * smoothstep(uLamp.x - 1.3, uLamp.x + .9, p.y); if (s > 0.) s *= mix(sunAt(p.xz), 1., .4 * uLife.z) * (1. - against(p)) * inSun(p);
+  float soft = uSoft.x * (1. - s) * plain * (1. - .75 * smoothstep(7., 26., r)), own = .7 * (1. - uLife.y) * uEve.w * plain * (1. - smoothstep(4.5, 13., r)); if (s + soft + own < .004) return a; // not on the hills and little on the far plain: there it is a pale line on the ridge and a milky veil
   vec3 b = uLife.z > 0. ? textureGrad(tU1, uv, gx, gy).rgb : vec3(0.); if (!lamps && uLife.z < 1.) b = mix(textureGrad(tU0, uv, gx, gy).rgb, b, uLife.z);
   vec3 l = toLight(a), sun = toLight(b), e; l = mix(l, sun * vec3(.56, .58, .66), own); e = sun - l;                          // the shade of a cloud: most of it is the land itself with a little more than half of its light, so it keeps its colours and the small dark shadows. The picture of the shade alone is as blue as smoke
   return toShow(max(l + e * s + mix(e, dot(e, vec3(.3, .59, .11)) * vec3(1.22, .95, .74), .5) * soft, 0.));
 }
-vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p, float far) { // far: the way through the air
+vec3 living(vec2 uv, vec2 gx, vec2 gy, vec3 p, float far, float up) { // far: the way through the air. up: so much higher than the eye is this place
   vec3 a = landlight(uv, gx, gy, p); float eve = uCloud.w * (1. - uSide.z), night = uMoon.z + max(uLamp.y, 0.); if (uSun.z + uSoft.z + eve + night <= 0.) return a;
-  vec3 l = toLight(a) * mix(vec3(1.), vec3(.44, .50, .72), against(p)); float air = 1. - exp(-.05 * max(far - 4., 0.));
-  if (eve > 0.) { float c = cos(min(uDot * abs(gl_FragCoord.x - uSun.x), 1.5)); vec3 h = band(c); h = mix(h, vec3(dot(h, LUM)), .55); l = mix(l, h * dot(l, LUM) / dot(h, LUM), eve * ember(c) * air * mix(.62, .42, smoothstep(.1, 1.3, p.y))); } // the haze has the colour of the sky behind it
-  if (uLamp.z > 0.) l *= 1. - mix(.42, .3, smoothstep(20., 45., far)) * uLamp.z * uLamp.z * smoothstep(.1, 1.5, p.y + 1.1 * (texture(tCloud, p.xz / 11.).g - .5)) * smoothstep(6., 14., far); // at night the hills are dark against the sky. Their foot stays in the haze, and so does a ridge behind another one
-  if (uMoon.z > 0.) { vec2 m = uDot * abs(gl_FragCoord.xy - uMoon.xy); l += uMoon.z * (1. - .8 * uMoon.w) * air * vec3(.030, .046, .062) * exp(-m.x / .11 - m.y / .3); }                      // under the moon the haze has a cool light
+  float air = 1. - exp(-.05 * max(far - 4., 0.)), foot = smoothstep(-.034, .006, up / far), back = smoothstep(22., 32., far); // foot: the haze in front of the far hills is one flat layer, so it ends at the same height for the eye. With the height of the ground, every fold at their foot gets its own dark top, like waves
+  vec3 l = toLight(a) * mix(vec3(1.), vec3(.44, .50, .72), uSoft.z * mix(smoothstep(.05, 1.6, p.y), foot, back));
+  if (eve > 0.) { float c = cos(min(uDot * abs(gl_FragCoord.x - uSun.x), 1.5)); vec3 h = band(c); h = mix(h, vec3(dot(h, LUM)), .55); l = mix(l, h * dot(l, LUM) / dot(h, LUM), eve * ember(c) * air * mix(.62, .42, mix(smoothstep(.1, 1.3, p.y), foot, back))); } // the haze has the colour of the sky behind it
+  if (uLamp.z > 0.) l *= 1. - mix(.42, .3, smoothstep(20., 45., far)) * uLamp.z * uLamp.z * mix(smoothstep(.1, 1.5, p.y + 1.1 * (texture(tCloud, p.xz / 11.).g - .5)), foot, back) * smoothstep(6., 14., far); // at night the hills are dark against the sky. Their foot stays in the haze, and so does a ridge behind another one
+  if (uMoon.z > 0.) { vec2 m = uDot * abs(gl_FragCoord.xy - uMoon.xy); l += uMoon.z * (1. - .8 * uMoon.w) * air * vec3(.066, .098, .128) * exp(-m.x / .17 - m.y / .34); }                      // under the moon the haze has a cool light
   return toShow(l + flare(.12 + .4 * seen().x) * (.2 + .3 * seen().x) * air);      // the light of the low sun lies on the haze in front of the hills too, less when the disc is behind them
 }
 `;
@@ -233,7 +236,7 @@ vec4 take(sampler2D T, sampler2D D, mat4 M, vec3 C, vec3 K, float way0, float su
     at.y += up / float(z.y) * off * smoothstep(7., 10., k.w);
   }
   vec2 gx = dFdx(k.uv), gy = dFdy(k.uv), fx = gx * mix(1., .72, K.y), fy = gy * mix(1., .72, K.y); // at its own place the still is read from its finest level: a phone has a little fewer dots than the picture, and would mix in the softer level
-  vec4 c = vec4(textureGrad(T, at, fx, fy).rgb, k.in_); if (life > 0.) c.rgb = mix(c.rgb, living(at, fx, fy, vP, distance(uCam, vP)), life);
+  vec4 c = vec4(textureGrad(T, at, fx, fy).rgb, k.in_); if (life > 0.) c.rgb = mix(c.rgb, living(at, fx, fy, vP, distance(uCam, vP), vP.y - uCam.y), life);
   vec2 z = vec2(textureSize(T, 0)); sharp = sharpness(gx * z, gy * z);
   float b = (M * vec4(vP, 1.)).z / k.w * .5 + .5; vec3 p = vec3(k.uv.x, 1. - k.uv.y, b);
   float trust = 1.; if (K.y < 1.) {                                               // at its own pose the still is the picture: nothing to test (most of the time the camera rests there)
@@ -354,24 +357,24 @@ vec3 moon(vec2 q) {
   float w = min(1. / uOrb.y, .3), sea = 0., rim = sqrt(max(1. - dot(q, q), 0.)); vec2 u = q + .2 * (textureLod(tCloud, q * .19 + .37, 0.).rg - .5);
   for (int k = 0; k < SEA.length(); k++) { vec2 v = (u - SEA[k].xy) / SEA[k].z; sea += exp(-.75 * dot(v, v)); }  // seas side by side run together
   sea = smoothstep(.15 - w, 1.15 + w, sea) * (.7 + .5 * textureLod(tCloud, q * .4, 0.).b);
-  return mix(vec3(15., 14.6, 11.8), vec3(15., 4.4, 1.7), uMoon.w) * (1. - mix(.46, .4, uMoon.w) * sea) * (.66 + .34 * rim);
+  return mix(vec3(15., 14.6, 11.8), vec3(14., 3.7, 1.2), uMoon.w) * (1. - mix(.46, .4, uMoon.w) * sea) * (.66 + .34 * rim);
 }
-// the face of the sun: a white glare high in the air, gold when it stands free over the hills, orange when the last piece goes. Its lower side is always redder: that light comes a longer way through the dust. q: -1..1
-vec3 disc(vec2 q) {
-  vec3 low = mix(mix(vec3(60., 3.9, .80), vec3(60., 1.6, .38), uEve.x), mix(vec3(60., 9.5, 2.5), vec3(60., 3.2, .64), uEve.x), smoothstep(-1., 1., q.y));
-  return mix(vec3(60., 52., 40.), low * mix(vec3(1., .8, .66), vec3(1.), sqrt(max(1. - dot(q, q), 0.))), smoothstep(.4, 1.05, uSun.w));
+// the face of the sun: a white glare without an edge high in the air. When it stands free over the hills it is a disc, white in its middle, then yellow, then orange at its soft edge: the dust takes first the blue and then the green out of its light. Its lower side is redder, and so is its last piece: that light comes a longer way through the dust. a: distance from its middle in radii, y: from the lower edge (-1) to the upper one (1)
+vec3 disc(float a, float y) {
+  float k = smoothstep(.4, 1.05, uSun.w); vec3 hot = mix(vec3(60., 52., 42.), mix(vec3(60., 34., 9.), vec3(60., 12., 1.6), uEve.x) * mix(vec3(1., .5, .3), vec3(1.), .5 + .5 * y), k);
+  return hot / (1. + pow(vec3(a) / mix(vec3(1.), vec3(1.14, 1.01, .86), k), vec3(mix(3., 13., uFree))));
 }
 vec3 heaven(vec2 uv, vec3 d) {
   float s = 4.5 * smoothstep(.058, .082, d.y);                                    // high over the hills the sky is read from a soft level: the small picture files have flat squares there, and a dark sky shows them as bars
-  vec3 a = mix(textureLod(tS0, uv, s).rgb, textureLod(tS1, uv, s).rgb, uLife.y), u = textureLod(tU0, uv, s).rgb; if (uLamp.y >= 0.) a = mix(a, u, uLamp.y); if (uLife.w > 0.) a = mix(a, mix(u, textureLod(tU1, uv, s).rgb, uLife.z), uLife.w);
+  vec3 a = mix(textureLod(tS0, uv, s).rgb, textureLod(tS1, uv, s).rgb, uLife.y), u = textureLod(tU0, uv, s).rgb; float h = asin(clamp(d.y, -1., 1.)); if (uLamp.y >= 0.) a = mix(a, u, max(uLamp.y, uLit < 0. ? 0. : smoothstep(.52, .9, uLamp.z) * smoothstep(0., .2, h))); if (uLife.w > 0.) a = mix(a, mix(u, textureLod(tU1, uv, s).rgb, uLife.z), uLife.w);
   vec2 way = normalize(d.xz); float c = dot(way, uSide.xy), eve = uCloud.w * (1. - uSide.z);
-  if (uCloud.w > 0.) { vec3 l = toLight(a); float h = asin(clamp(d.y, -1., 1.)); a = toShow(uSide.z < 1. ? mix(sunset(l, h, c, 1.), glow(l, h, way, 1., 1.), uSide.z) : glow(l, h, way, 1., 1.)); }
+  if (uCloud.w > 0.) { vec3 l = toLight(a); a = toShow(uSide.z < 1. ? mix(sunset(l, h, c, 1.), glow(l, h, way, 1., 1.), uSide.z) : glow(l, h, way, 1., 1.)); }
   if (uSoft.y > 0.) a = toShow(toLight(a) * (1. - uSoft.y));
-  if (uLamp.z > 0.) a = toShow(toLight(a) + uLamp.z * exp(-max(asin(clamp(d.y, -1., 1.)) - .03, 0.) / .055) * vec3(.07, .11, .17));  // at night a last weak light stands over the hills, so one sees their edge
+  if (uLamp.z > 0.) a = toShow(toLight(a) + uLamp.z * exp(-max(h - .03, 0.) / .055) * vec3(.07, .11, .17));  // at night a last weak light stands over the hills, so one sees their edge
   vec2 su = gl_FragCoord.xy - uSun.xy + vec2(0., uOrb.z), mo = gl_FragCoord.xy - uMoon.xy + vec2(0., uOrb.w); vec3 air = vec3(0.);
   float n = streaks(d) * .66; if (uLamp.z > .7) a = mix(a, vec3(.87, .92, 1.), stars(d) * smoothstep(.7, 1., uLamp.z) * max(1. - 4. * n, 0.) * (1. - uMoon.z * exp(-max(length(mo) * uDot - .03, 0.) / .06)));
   if (uSun.z + uMoon.z > 0.) {
-    vec3 l = toLight(a) + (air = flare(1.)); if (uSun.z > 0.) { float e = mix(.5 * uOrb.x, .8, smoothstep(0., .5, uSun.w)); l = mix(l, max(l, disc(su / uOrb.x)), uSun.z * smoothstep(uOrb.x + e, uOrb.x - e, length(su))); }
+    vec3 l = toLight(a) + (air = flare(1.)); if (uSun.z > 0.) { float r = length(su) / uOrb.x; if (r < 9.) l += uSun.z * disc(r, clamp(su.y / uOrb.x, -1., 1.)); }
     if (uMoon.z > 0. && length(mo) < uOrb.y + .8) l = mix(l, moon(mo / uOrb.y), uMoon.z * smoothstep(uOrb.y + .8, uOrb.y - .8, length(mo))); a = toShow(l);
   }
   if (n < .003) return a; vec3 l = toLight(a), sun = l * .45 + mix(uCloud.rgb * (.72 + .7 * pow(max(c, 0.), mix(9., 3., uSide.z))), 1.25 * band(c), .75 * eve * uEve.z) + 1.6 * air; return toShow(mix(l, sun, n)); // a thin cloud near the sun or the moon catches its light
