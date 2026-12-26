@@ -9,7 +9,7 @@ import ROADS from "./drive.json";
 const SPEED = 0.062, GAP = { park: 0.34, avenue: 0.5, east: 0.52, south: 0.36 };  // 1 = 337 m: 21 metres in a second; one car on so much road
 const PAINT = [[0.96, 0.96, 0.94], [0.96, 0.96, 0.94], [0.96, 0.96, 0.94], [0.82, 0.84, 0.86], [0.82, 0.84, 0.86], [0.5, 0.52, 0.55], [0.72, 0.3, 0.24]]; // most cars here are white or silver
 const HEAD = [1, 0.95, 0.85], TAIL = [0.95, 0.22, 0.12], POOL = [1, 0.9, 0.7];      // the head lights are whiter than the golden street lamps, so the eye finds them
-const BODY = [0.0085, 0.0044], LAMP = [0.0165, 0.0062], BACK = [0.0105, 0.0052], GLOW = [0.056, 0.024], END = 0.25; // half length and half width: a car, its lights in front and behind, the pool of light. END: at the end of its road a car goes away softly
+const BODY = [0.0085, 0.0044], LAMP = [0.0115, 0.0056], BACK = [0.0085, 0.0048], GLOW = [0.042, 0.02], END = 0.25; // half length and half width: a car, its lights in front and behind, the pool of light. END: at the end of its road a car goes away softly
 const VS = `#version 300 es
 precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec3 aD; uniform mat4 uVP; uniform vec2 uZ; uniform vec4 uPx; out vec4 vC; flat out vec4 vL;
 precision highp sampler2D; uniform sampler2D tCloud; uniform vec4 uWind, uLamp, uLife; ${SUNAT((at) => `textureLod(tCloud, ${at}, 1.)`)} // aP: place and half width; aD: the way it drives (x, z) and its half length; uPx: dots of the screen for one unit at distance 1, the smallest half width, half the screen in dots

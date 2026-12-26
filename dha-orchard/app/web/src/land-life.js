@@ -5,7 +5,7 @@
 //   early: the first sun, from the other side. It loads only for a visitor who stays until the evening
 // LIFE and HEAVEN in src/land-shaders.js mix them for every dot. This file has the clock, the pictures and the numbers for the shader.
 import { tween, smooth, lerp } from "./land-path.js";
-import { journey, aside, follow } from "./land-sky.js";
+import { journey, aside, follow, redness } from "./land-sky.js";
 import * as SH from "./land-shaders.js";
 import { program, texture, picture } from "./land-gl.js";
 
@@ -13,7 +13,7 @@ export const ROUND = 66, EVENING = 14, LAMPS = 23.6, DARK = 25.4;               
 const BLOWN = 363;                                                                 // the wind blows since so long: at the first moment all the scheme lies in the sun, and the first shadow of a cloud comes over it after 6 seconds
 const REST = 170;                                                                  // so long without a sign of the visitor, then the clouds slow down and stop (battery)
 const WEST = [0.27066, -0.96267], EAST = [0.13917, 0.99027];                         // where the light of the sun goes, and where it comes up: north, east. On the first screen the glow stands where one sees the sun go down (src/land-sky.js)
-const NAMES = ["lit", "dim", "low", "dusk", "late", "early"], DAY = [6.3, 5.4, 3.9], LOW = [9.5, 3.5, 1.5], FIRE = [8.2, 2.1, 0.8], DUSK = [0.9, 0.5, 0.42], NIGHT = [0.16, 0.19, 0.27];
+const NAMES = ["lit", "dim", "low", "dusk", "late", "early"], DAY = [6.3, 5.4, 3.9], LOW = [9.5, 3.5, 1.5], FIRE = [8.2, 2.1, 0.8], ASH = [0.42, 0.42, 0.68], DUSK = [0.9, 0.5, 0.42], NIGHT = [0.16, 0.19, 0.27];
 const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
 // what the light does at a moment t (0 to ROUND). At 0 and at ROUND it is the same.
@@ -22,15 +22,17 @@ const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 // The morning goes the other way round: the sky gets gold in the east, the first sun lies on the tops of the hills and comes down to the plain, then it is day
 // day, lights: how much one sees of the cars on the roads, and of their lights (src/land-cars.js). The drivers switch them on a moment before the street lamps come on
 // glow: gold and rose over the hills, between the last sun and the blue hour, and before the first sun
+// ember: after the sun is gone the high clouds go grey first (lined), then the sky from the top and from the sides. The place where the sun went down stays red the longest: a low, narrow band on the hills, until the moon comes
+// sweep: the plain lies in the shade of the hills before a visitor high in the air loses the sun. So no wall is in the sun any more when its last piece goes
 // after: the bright sky where the sun went down (or will come up) still lights the land: soft, long shadows, so the land is never flat and dull under a bright sky. deep: at these moments the sky is a little darker. In the half dark neither dark nor light words are easy to read: the sky goes through it fast, and the words change in its middle (night)
 export function lightAt(t) {
   const am = t > 45, low = am ? 1 - smooth(61.5, ROUND, t) : smooth(EVENING, 19.5, t), down = smooth(21.6, 27.8, t), back = smooth(54.5, 61, t), dark = down * (1 - back), sun = 1 - down + smooth(56.6, 61.4, t);
   const lamps = t < LAMPS || t > 60 ? -1 : am ? 1 - smooth(52.5, 57, t) : Math.min(1, Math.max(0, t - DARK) / 8.6);                                            // the night picture: how dark; -1: not needed, its place holds the sunny day
   const lit = lamps < 0 ? 0 : am ? 1 - smooth(55.5, 59.8, t) : Math.min(1, (t - LAMPS) / 9.4);                                                                 // the lamps: in the morning they burn until the light is there, so the land is never dark without them
-  let cloud = mix3(DAY, LOW, smooth(EVENING, 19.5, t)); cloud = mix3(cloud, FIRE, smooth(19.5, 22.5, t)); cloud = mix3(cloud, DUSK, down); cloud = mix3(cloud, NIGHT, smooth(27.5, 36, t)); cloud = mix3(cloud, DUSK, smooth(52, 56, t)); cloud = mix3(cloud, LOW, smooth(56, 60, t)); cloud = mix3(cloud, DAY, smooth(61.5, ROUND, t));
-  return { low, sun, dark, lamps, lit, cloud, shade: dark, line: am ? lerp(3.4, -1.2, smooth(56.8, 61.8, t)) : -1.2, sweep: am || t < 19.6 ? 99 : lerp(24, -10, smooth(19.6, 23.2, t)), red: am ? 0 : smooth(19.4, 24, t), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (am ? 1 - smooth(60.5, ROUND, t) : 1), night: t > 26.6 && t < 55.4, day: 1 - smooth(20, 25.5, t) + smooth(57.5, 61.5, t), lights: smooth(LAMPS - 1.6, LAMPS + 1.4, t) * (1 - smooth(57, 60.5, t)),
-    after: am ? 0.5 * smooth(55, 58, t) * (1 - smooth(61, 63.5, t)) : 0.26 * smooth(20.5, 22.5, t) * (1 - smooth(23.6, 26.6, t)), deep: am ? 0.13 * smooth(56.8, 58.2, t) * (1 - smooth(60, 63, t)) : (0.13 * smooth(20, 23, t) + 0.17 * smooth(25.9, 27.2, t)) * (1 - smooth(28, 33, t)),
-    glow: smooth(16.5, 20.5, t) * (1 - smooth(24.4, 27.4, t)) + 0.9 * smooth(53.8, 58.2, t) * (1 - smooth(60, 64, t)) };
+  let cloud = mix3(DAY, LOW, smooth(EVENING, 19.5, t)); cloud = mix3(cloud, FIRE, smooth(19.5, 22.5, t)); cloud = mix3(cloud, ASH, smooth(23.8, 26.4, t)); cloud = mix3(cloud, NIGHT, smooth(27.5, 36, t)); cloud = mix3(cloud, DUSK, smooth(52, 56, t)); cloud = mix3(cloud, LOW, smooth(56, 60, t)); cloud = mix3(cloud, DAY, smooth(61.5, ROUND, t));
+  return { low, sun, dark, lamps, lit, cloud, shade: dark, line: am ? lerp(3.4, -1.2, smooth(56.8, 61.8, t)) : -1.2, sweep: am || t < 18.2 ? 99 : lerp(24, -12, smooth(18.2, 22.2, t)), red: am ? 0 : redness(t), ember: am ? 0 : smooth(24.4, 28.2, t), lined: am ? 1 : 1 - smooth(23.8, 26.4, t), clear: (0.045 * smooth(15, 20, t) + 0.15 * smooth(18.5, 23, t)) * (am ? 1 - smooth(60.5, ROUND, t) : 1), night: t > 26.6 && t < 55.4, day: 1 - smooth(20, 25.5, t) + smooth(57.5, 61.5, t), lights: smooth(LAMPS - 1.6, LAMPS + 1.4, t) * (1 - smooth(57, 60.5, t)),
+    after: am ? 0.5 * smooth(55, 58, t) * (1 - smooth(61, 63.5, t)) : 0.08 * smooth(20.5, 22, t) * (1 - smooth(22.6, 25, t)), deep: am ? 0.13 * smooth(56.8, 58.2, t) * (1 - smooth(60, 63, t)) : (0.13 * smooth(20, 23, t) + 0.17 * smooth(25.9, 27.2, t)) * (1 - smooth(28, 33, t)),
+    glow: smooth(16.5, 20.5, t) * (1 - smooth(27.4, 32.6, t)) + 0.9 * smooth(53.8, 58.2, t) * (1 - smooth(60, 64, t)) };
 }
 
 export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, onAside, more }) { // more(): one more picture is wanted now
@@ -83,7 +85,7 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, onAsi
     },
     values(orb) { // for the shader. orb: the sun and the moon as this frame sees them (sight() in src/land.js), or nothing
       if (!cloud) sky(); const q = lightAt(t), west = (orb && orb.west) || WEST, T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
-      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: [...west.map((v, i) => lerp(v, EAST[i], east)), orb ? east : 1], uSun: orb ? orb.uSun : [0, 0, 0, 0], uMoon: orb ? orb.uMoon : [0, 0, 0, 0], uOrb: orb ? orb.uOrb : [1, 1, 0, 0], uDot: orb ? orb.uDot : 1, uCloud: [...q.cloud, q.glow], uSoft: [q.after, q.deep, orb ? orb.back : 0, q.sweep], uRed: q.red };
+      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: [...west.map((v, i) => lerp(v, EAST[i], east)), orb ? east : 1], uSun: orb ? orb.uSun : [0, 0, 0, 0], uMoon: orb ? orb.uMoon : [0, 0, 0, 0], uOrb: orb ? orb.uOrb : [1, 1, 0, 0], uDot: orb ? orb.uDot : 1, uCloud: [...q.cloud, q.glow], uSoft: [q.after, q.deep, orb ? orb.back : 0, q.sweep], uEve: [q.red, q.ember, q.lined] };
     },
     free() { for (const k in pics) if (pics[k].t || pics[k].state === "ready") { gl.deleteTexture(pics[k].t); delete pics[k]; } on.set(0); asked = dawn = false; east = 0; reset(); },                                              // the camera is far away: give the memory back
     dispose() { dead = true; for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t); if (cloud) gl.deleteTexture(cloud.t); if (prog) gl.deleteProgram(prog.p); },

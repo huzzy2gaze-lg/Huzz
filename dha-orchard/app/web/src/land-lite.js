@@ -19,7 +19,7 @@ const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a
 
 // how much of each picture is there at a moment t of the day. A picture stays until the next one covers it. sun: the picture of the first sun is there; without it the day comes straight out of the night
 export function mixAt(t, sun = true) {
-  if (t <= NIGHT) return { low: t < 24 ? smooth(EVENING, 20, t) : 0, red: t < 27.6 ? smooth(20.4, 23.5, t) : 0, dusk: t < 34.8 ? smooth(24, 27.2, t) : 0, late: smooth(27.4, 34.6, t), early: 0, shade: 1 - smooth(16, 24, t), night: t > 26 };
+  if (t <= NIGHT) return { low: t < 24 ? smooth(EVENING, 20, t) : 0, red: t < 27.6 ? smooth(19.8, 22.6, t) : 0, dusk: t < 34.8 ? smooth(24, 27.2, t) : 0, late: smooth(27.4, 34.6, t), early: 0, shade: 1 - smooth(16, 24, t), night: t > 26 };
   return { low: 0, red: 0, dusk: 0, late: sun ? +(t < 59) : 1 - smooth(54, 62, t), early: sun ? smooth(51.6, 58.2, t) * (1 - smooth(59.4, 65.6, t)) : 0, shade: smooth(59, 65, t), night: t < (sun ? 55.2 : 57.4) };
 }
 
@@ -28,7 +28,7 @@ function face(name, light, grey) { // grey: how dark its seas are
   const n = 96, e = document.createElement("canvas"); e.className = name; e.width = e.height = n; const g = e.getContext("2d"), d = g.createImageData(n, n);
   for (let i = 0; i < n * n; i++) {
     const x = ((i % n) + 0.5) / (n / 2) - 1, y = 1 - (Math.floor(i / n) + 0.5) / (n / 2), r = Math.hypot(x, y); if (r > 1.02) continue; const u = x + 0.04 * Math.sin(7 * y + 2) + 0.03 * Math.sin(13 * x + 5 * y), v = y + 0.04 * Math.sin(8 * x + 1) + 0.03 * Math.sin(11 * y - 6 * x);
-    const sea = 0.92 * smooth(0.13, 1.17, SEA.reduce((q, s) => q + Math.exp((-0.75 * ((u - s[0]) ** 2 + (v - s[1]) ** 2)) / s[2] ** 2), 0)), k = (1 - grey * sea) * (0.6 + 0.4 * Math.sqrt(Math.max(0, 1 - r * r)));
+    const sea = 0.92 * smooth(0.13, 1.17, SEA.reduce((q, s) => q + Math.exp((-0.75 * ((u - s[0]) ** 2 + (v - s[1]) ** 2)) / s[2] ** 2), 0)), k = (1 - grey * sea) * (0.66 + 0.34 * Math.sqrt(Math.max(0, 1 - r * r)));
     for (let c = 0; c < 3; c++) d.data[4 * i + c] = 255 / (1 + (light[c] * k) ** -1.2121); d.data[4 * i + 3] = 255 * Math.min(1, Math.max(0, ((1 - r) * n) / 2 + 0.5));
   }
   g.putImageData(d, 0, 0); return e;
@@ -58,12 +58,12 @@ export function makeLite({ stage, before, set, ver = "", onSky, onAside }) {
   function heavens() {
     if (sky) sky.remove(); const [w, h] = BOX[set], l = SKYLINE[set]; sky = document.createElement("div"); sky.className = "heaven";
     sky.style.cssText = `width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;clip-path:polygon(0 0,${l.map((y, i) => `${((i / (l.length - 1)) * w).toFixed(1)}px ${y / 2}px`).join()},${w}px 0)`;
-    sky.innerHTML = `<div class="sun"><i class="hi"></i><i class="ring"></i><i class="lo"></i></div><div class="moon"><i class="ring"></i><i class="ring warm"></i></div>`; sky.lastChild.append(face("pale", [12.5, 11.6, 8.6], 0.62), face("warm", [15, 4.4, 1.7], 0.4)); box.append(sky); fit();
+    sky.innerHTML = `<div class="sun"><i class="hi"></i><i class="ring"></i><i class="lo white"></i><i class="lo"></i><i class="lo red"></i></div><div class="moon"><i class="ring"></i><i class="ring warm"></i></div>`; sky.lastChild.append(face("pale", [15, 14.6, 11.8], 0.46), face("warm", [15, 4.4, 1.7], 0.4)); box.append(sky); fit();
   }
   const where = () => spot || (spot = raw && size ? place({ ...raw, set, w: size[0], h: size[1] }) : null);
   function orb() {
     if (!full || !where() || (!sky && !(t > EVENING && t < 60))) return; const q = orbs(t, spot), c = spot.c; if (!sky) heavens();   // from the first evening on both get their place at every moment, also by day: there they wait, hidden
-    for (const e of [sky.firstChild, sky.lastChild]) { const o = q[e.className], s = e.style; s.opacity = o.on.toFixed(3); s.visibility = o.on ? "visible" : "hidden"; s.transform = `translate(${((o.x - c.x) / c.k).toFixed(2)}px,${((o.y - c.y) / c.k).toFixed(2)}px) scale(${(o.r / c.k / 50).toFixed(4)})`; s.setProperty("--deep", (o.deep ** (e === sky.firstChild ? 2.2 : 1)).toFixed(3)); s.setProperty("--seen", Math.max(0, 1 - (o.y - o.up) / (1.7 * o.r)).toFixed(3)); }
+    for (const e of [sky.firstChild, sky.lastChild]) { const o = q[e.className], s = e.style; s.opacity = o.on.toFixed(3); s.visibility = o.on ? "visible" : "hidden"; s.transform = `translate(${((o.x - c.x) / c.k).toFixed(2)}px,${((o.y - c.y) / c.k).toFixed(2)}px) scale(${(o.r / c.k / 50).toFixed(4)})`; s.setProperty("--deep", o.deep.toFixed(3)); if (o.red != null) { s.setProperty("--red", o.red.toFixed(3)); s.setProperty("--edge", smooth(0, 0.5, o.deep).toFixed(3)); s.setProperty("--gold", smooth(0.4, 1.05, o.deep).toFixed(3)); } s.setProperty("--seen", Math.max(0, 1 - (o.y - o.up) / (1.7 * o.r)).toFixed(3)); }
   }
   function fit() { if (size) for (const e of [air, sky]) if (e) e.style.transform = `translate(var(--side,0px),var(--drop,0px)) scale(${cover(set, ...size).k.toFixed(4)})`; } // like object-fit: cover
   function feel() { // a computer that needs more than 90 ms for one frame gets no clouds

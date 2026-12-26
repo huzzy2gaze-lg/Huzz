@@ -1,6 +1,6 @@
 // The light version of the living first screen (src/land-lite.js) needs finished pictures of the evening, the night and the first sun. This tool takes them from the live land.
 //   node tools/land/lite.cjs <p|w> <out folder> <name=second> [name=second …]      (a dev server must run: BASE=http://localhost:5173)
-//   for the site: low=20 red=23.7 dusk=27.2 late=44 early=58.2      then tools/land/lite.py makes public/land/lite-<name>-<p|w>.webp
+//   for the site: low=19.6 red=23 dusk=27.2 late=44 early=58.2      then tools/land/lite.py makes public/land/lite-<name>-<p|w>.webp
 // The seconds are the moments of the day in src/land-life.js. The driving cars are not in the pictures (nocars).
 const { chromium } = require('playwright'), fs = require('fs');
 const SIZE = { p: [900, 2068], w: [2160, 900] };
