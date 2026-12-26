@@ -1,7 +1,7 @@
 // Shared state, constants and small helpers.
 import { SIZES } from "./geo.js";
 
-export const G = { geo: null, raw: null, world: [0, 0, 1000, 800] };
+export const G = { geo: null, raw: null, world: [0, 0, 2096.1, 1715.6] }; // world: the size of the plan, until plotdata.json gives it
 
 export const S = {
   api: null, mode: null, user: null, me: null, booting: true, bootErr: null, live: "connecting",

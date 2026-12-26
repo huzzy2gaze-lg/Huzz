@@ -211,9 +211,10 @@ export async function makeLand(o) {
   const onLost = (e) => { e.preventDefault(); fail(new Error("graphics context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
 
   // ---- the plan on the land: lines, outlines, the mask of the blocks
+  const world = () => (typeof o.world === "function" ? o.world() : o.world) || [0, 0, 4367, 3575]; // the size of the plan. The plan data can come later than the land: so ask each time, do not keep the first answer
   const rope3 = (l, ring) => ropeMesh(ribbon(l.map((p) => map.toScene(p[0] * map.s, p[1] * map.s)), ring, groundAt));
   function setGeo(g) {
-    if (!g || S.dead || !tiles.length) { geo = g || geo; return; } if (g === geo && plan) return; geo = g; freePlan(); map = planMap(o.world || [0, 0, 4367, 3575], g);
+    if (!g || S.dead || !tiles.length) { geo = g || geo; return; } if (g === geo && plan) return; geo = g; freePlan(); map = planMap(world(), g);
     const names = Object.keys(g.blocks).slice(0, 9), edges = plotEdges(g, names), data = lineBuffer(edges, map, groundAt), r = map.toScene(map.rect[0], map.rect[1]), q = map.toScene(map.rect[2], map.rect[3]), c = blockMask(g, names, map, small ? 768 : 1024);
     const st = 28, vao = mesh(gl, null, null, [], { data, layout: [[0, 3, gl.FLOAT, false, st, 0], [1, 3, gl.FLOAT, false, st, 12], [2, 1, gl.FLOAT, false, st, 24]] }); let far = 0; for (let i = 0; i < data.length; i += 7) far = max(far, hypot(data[i] - GATE[0], data[i + 2] - GATE[1]));
     plan = { names, lines: vao, count: data.length / 7, far, mask: texture(gl, c).t, rect: [r[0], r[1], 1 / (q[0] - r[0]), 1 / (q[1] - r[1])], rims: names.map((b) => rimOf(J, g, b).map((h) => rope3(h, true))), net: (J.net || []).map((l) => rope3(points(l), false)) }; // net: all borders as single lines
@@ -229,7 +230,7 @@ export async function makeLand(o) {
     let t = 0.02, s = 0.02; while (t < 130 && above_(t) > 0) { s = max(0.012, t * 0.012); t += s; } if (t >= 130) return null;
     let lo = t - s, hi = t; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (above_(m) > 0) lo = m; else hi = m; } return [e[0] + d[0] * hi, e[1] + d[1] * hi, e[2] + d[2] * hi];
   }
-  const onPlan = (vb) => { const m = map || planMap(o.world || [0, 0, 4367, 3575], null), c = m.toScene(vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return [c[0], c[1], (vb[2] / 2) * m.k, (vb[3] / 2) * m.k]; };
+  const onPlan = (vb) => { const m = map || planMap(world(), null), c = m.toScene(vb[0] + vb[2] / 2, vb[1] + vb[3] / 2); return [c[0], c[1], (vb[2] / 2) * m.k, (vb[3] / 2) * m.k]; };
   const turned = (ms, az) => ms * (1 + 0.22 * smooth(0.9, 2, Math.abs(turn(az, -Math.PI / 2))));  // west is up on the plan. When the land must turn a quarter turn or more on the way (phones, the first picture), the flight takes a little longer, so the eye can follow
   function travel(from, to, vb, ms) {
     if (fly.done) { const d = fly.done; fly.done = null; d(); } fly.vb = onPlan(vb); fly.from = from; fly.to = to; fly.f = from; fly.ms = max(1, ms || 1); fly.t = 0;
@@ -258,7 +259,7 @@ export async function makeLand(o) {
     resize(w, h, d, drop, side) { if (!(w > 0 && h > 0)) return; const f = best(d, w, h), list = [drop || "", side || ""].join("/"); if (list !== [S.drop || "", S.side || ""].join("/")) { S.drop = drop; S.side = side; if (S.w === w && S.h === h && S.full === f) { setPoses(); look(); return wake(); } } if (S.w === w && S.h === h && S.full === f) return; S.w = w; S.h = h; S.full = f; S.top = quick(f); slow = []; size(f); setPoses(); look(); wake(); },
     project([x, y, z]) { const n = (strip && strip.names && held()) || at(), m = n.vp, Y = (y == null ? groundAt(x, z) : y) * (1 - n.flat), w = m[3] * x + m[7] * Y + m[11] * z + m[15], q = max(w, 1e-6); return { x: ((m[0] * x + m[4] * Y + m[8] * z + m[12]) / q + 1) * 0.5 * S.w, y: (1 - (m[1] * x + m[5] * Y + m[9] * z + m[13]) / q) * 0.5 * S.h, behind: w < n.near }; },
     ground: groundAt,
-    planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(o.world || [0, 0, 4367, 3575], null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
+    planAt(x, y) { const q = ray(x, y); if (!q) return null; const m = map || planMap(world(), null), p = m.toPlan(q[0], q[2]), [a, b, c, d] = m.rect; return p[0] >= a && p[1] >= b && p[0] <= c && p[1] <= d ? p : null; },
     blockAt(x, y) { if (!geo || !map) return null; const p = land.planAt(x, y); if (!p) return null; const a = p[0] / map.s, b = p[1] / map.s; for (const k in geo.blocks) { const q = geo.blocks[k], [x0, y0, x1, y1] = q.bbox; if (a >= x0 && b >= y0 && a <= x1 && b <= y1 && q.hull.some((h) => inside(h, a, b))) return k; } return null; },
     camForVB(vb) { const c = above(onPlan(vb), S.w, S.h), e = eye(c); return { pos: e.pos, look: c.look, up: e.u, tx: (c.ty * S.w) / S.h, ty: c.ty }; }, // the camera straight above a plan rectangle
     flyTo(vb, ms = 1200, via) { // via: a wider view on the way, the whole block
@@ -268,7 +269,7 @@ export async function makeLand(o) {
     get driven() { return road.draw.x; },                                                                                                // how far is the yellow road drawn? 0 to 1
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb, via) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb
-      const to = vb ? onPlan(vb) : fly.vb, n = vb ? view(f, to, via && onPlan(via)) : at(), m = n.vp, q = map || planMap(o.world || [0, 0, 4367, 3575], geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = to ? groundAt(to[0], to[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
+      const to = vb ? onPlan(vb) : fly.vb, n = vb ? view(f, to, via && onPlan(via)) : at(), m = n.vp, q = map || planMap(world(), geo), k = q.k * q.s, [x, z] = q.toScene(0, 0), y = to ? groundAt(to[0], to[1]) * (1 - n.flat) : 0, col = (a, b, w) => [((a + w) / 2) * S.w, ((w - b) / 2) * S.h, w];
       return [...col(m[0] * k, m[1] * k, m[3] * k), ...col(m[8] * k, m[9] * k, m[11] * k), ...col(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[3] * x + m[7] * y + m[11] * z + m[15])];
     },
     sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true. r.cut: [y, soft]: above this line of the screen the words dissolve
