@@ -69,7 +69,7 @@ export function unmountHome() {
   if (!H) return;
   H.off.abort(); H.io.forEach((o) => o.disconnect()); cancelAnimationFrame(H.raf);
   if (H.video) { H.video.pause(); H.video.removeAttribute("src"); H.video.load(); }
-  if (L) { L.sleep(true); L.sign(null); }
+  if (L) { L.sleep(true); L.sign(null); } if (H.lite) H.lite.stop(0);
   H = null;
 }
 
@@ -154,7 +154,7 @@ function measure() {
   if ((touch || document.body.classList.contains("mapmode")) && old && old.vw !== vw && H.y > 0) { // the phone was turned (or the window changed under the open plan): stay at the same place
     const to = pixels(spot2(H.y, marks(old)), marks(H.m)); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, touch ? 120 : 400); } edge();
+  if (H.lite) H.lite.size(sw, sh, set); if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, touch ? 120 : 400); } edge();
 }
 const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
 function edge(act = H.s.act) { const x = Math.round(left(act) * (1 - clamp((H.shade.sy || 0) / H.m.sh - 0.3, 0, 0.35) / 0.35)); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
@@ -192,7 +192,7 @@ function tick() {
   H.ridge.classList.toggle("gone", (H.live ? s.p : H.shown) > 0);
   if (s.block && s.block !== H.pan) panel(s.block);
   const news = s.act !== H.s.act || s.block !== H.s.block;
-  H.s = s;
+  H.s = s; overStill();
   if (news || fresh) { names(s); overlay(); } else if (!H.live) { if (shown() !== H.seen) overlay(); moved(); } // without the live land no frame says that the camera moved
   sign(y);
   H.root.classList.toggle("typing", !!H.typing);
@@ -284,21 +284,31 @@ const painted = () => new Promise((f) => {
   const is = (l) => l.some((e) => e.name === "first-contentful-paint"); if (is(performance.getEntriesByType("paint"))) return f(); setTimeout(f, 3000);
   try { new PerformanceObserver((l, o) => { if (is(l.getEntries())) { o.disconnect(); setTimeout(f, 60); } }).observe({ type: "paint", buffered: true }); } catch {}
 });
+// the light version of the living first screen (src/land-lite.js), without the live land. full: this device gets no live land, or the live land has no moving light here (too slow): clouds, evening and night. Else only the clouds, until the live light is there
+const lively = () => !saver() && !reduce() && (!/[?&]test\b/.test(location.search) || /[?&]life\b/.test(location.search));
+async function easy(full) {
+  const h = H; if (!h || !lively()) return; if (full) h.easy = true; if (!h.lites) h.lites = import("./land-lite.js").catch(() => ({}));
+  const { makeLite } = await h.lites; if (!makeLite || H !== h || (!h.easy && h.root.classList.contains("living"))) return; if (!h.m) measure();
+  if (!h.lite) { h.lite = makeLite({ stage: h.stage, before: h.shade, set: h.m.set, ver: V ? "?v=" + V : "", onSky: sky }); h.lite.size(h.m.sw, h.m.sh, h.m.set); drops(); if (/[?&]test\b/.test(location.search)) window.__lite = h.lite; }
+  if (h.easy) h.lite.all(); ask();
+}
+function overStill() { if (!H.lite) return; const s = H.s, map = document.body.classList.contains("mapmode"); H.lite.here(s.zone === 0 && !s.covered && (H.live ? s.p === 0 && !map && L.home : !H.pic), s.zone === 0 && (map || s.covered)); } // is the first picture on the screen, and does it stand still? Then the light version lies over it
 // the live land: it comes after the first picture, never in the way of it
 function startLand() {
   fetchViews();
   if (L) { attach(); return; }
-  if (dead || starting || saver() || reduce() || !window.WebGL2RenderingContext || !window.DecompressionStream) return;
+  const air = !window.WebGL2RenderingContext || !window.DecompressionStream; if (dead || air) painted().then(() => later(() => easy(true)));
+  if (dead || starting || saver() || reduce() || air) return;
   const go = () => {
     if (starting || dead || !H) return;
     starting = (async () => {
       const { makeLand } = await import("./land.js");
       if (!H) { starting = null; return; }
-      canvas = document.createElement("canvas"); canvas.setAttribute("aria-hidden", "true"); H.stage.insertBefore(canvas, H.stage.querySelector(".shade"));
+      canvas = document.createElement("canvas"); canvas.setAttribute("aria-hidden", "true"); H.stage.insertBefore(canvas, H.stage.querySelector(".lite,.shade"));
       if (!H.m) measure();
       canvas.style.cssText = `width:${H.m.sw}px;height:${H.m.sh}px`;
       landSet = H.m.set;
-      const l = await makeLand({ canvas, world: () => G.world, set: landSet, fine: /-x\.webp/.test(H.stills.querySelector('[data-still="hero"] img')?.currentSrc || ""), path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, side: H.m.side, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: sky, onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
+      const l = await makeLand({ canvas, world: () => G.world, set: landSet, fine: /-x\.webp/.test(H.stills.querySelector('[data-still="hero"] img')?.currentSrc || ""), path: PATH, version: V, baseUrl: "land/", reduced: false, drop: H.m.drop, side: H.m.side, before: () => { if (H && H.raf) { cancelAnimationFrame(H.raf); tick(); } }, onFrame: moved, onSky: lit, onTired: () => easy(true), onLost: lost, strict: !/[?&](test|demo)\b/.test(location.search) }); // strict: not in the tests, they have no graphics card
       while (H && !dead && !l.has(H.s.p || 0)) { l.jump(H.s.p || 0); await new Promise((r) => setTimeout(r, 200)); } // slow network: the still pictures stay until the land has its own
       if (dead) return l.dispose();
       L = l; if (!H) { L.sleep(true); return; }
@@ -306,20 +316,22 @@ function startLand() {
       attach();
     })().catch((e) => { console.warn("The live land did not start:", e && e.message); lost(); });
   };
+  painted().then(() => setTimeout(() => { if (H && !dead && !H.root.classList.contains("living")) easy(false); }, 2500)); // a slow network: the clouds do not wait for the live land
   const idle = () => painted().then(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 400)));
   if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
 }
 function attach() {
-  if (canvas.parentNode !== H.stage) H.stage.insertBefore(canvas, H.stage.querySelector(".shade"));
+  if (canvas.parentNode !== H.stage) H.stage.insertBefore(canvas, H.stage.querySelector(".lite,.shade"));
   canvas.style.cssText = ""; H.s = {}; H.dirty = true; H.live = true; H.signed = null;
   tick(); later(() => { if (L && H && G.geo) L.setGeo(G.geo); }); // the plan on the land is a longer sum: in a quiet moment
   requestAnimationFrame(() => { if (H && H.live) H.stage.classList.add("live"); });
-  L.live(!/[?&]test\b/.test(location.search) || /[?&]life\b/.test(location.search)); sky(L.sky); // in a test the light stands still, so that two pictures of one place are equal
+  L.live(!/[?&]test\b/.test(location.search) || /[?&]life\b/.test(location.search)); lit(L.sky); if (L.tired) easy(true); // in a test the light stands still, so that two pictures of one place are equal
 }
 // the living light of the first screen (src/land-life.js): clouds, sunset, night. The words on the sky and the button go with it
-function sky(v) {
+const lit = (v) => { if (H && H.lite) { if (H.lite.full) return; if (v) { H.lite.stop(); H.lite = null; } } sky(v); }; // from the live land. Its light is there: the clouds of the light version go
+function sky(v, eve = true) { // eve: the light version keeps the strip of hills until the evening
   if (!H) return; const [now, ready] = v.split(" "), b = H.root.querySelector("[data-daynight]"), night = now === "night"; H.dark = night;
-  H.root.classList.toggle("living", !!now); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
+  H.root.classList.toggle("living", !!now && eve); H.root.classList.toggle("nightsky", night); b.classList.toggle("in", !!ready);
   if (ready) { b.lastChild.textContent = night ? "Day" : "Night"; b.setAttribute("aria-label", night ? "Show the land in the day" : "Show the land at night"); }
   if (H.toned) tone(...H.toned); ask();                                               // the menu and the headline change in the same moment
 }
@@ -340,7 +352,7 @@ async function turned() { // the phone was turned: the other set of pictures. Fi
 function lost(e) {
   dead = true; if (e && e.message === "too slow") try { sessionStorage.setItem("wh_still", "1"); } catch {} // the next page load starts with the still pictures
   try { if (L) L.dispose(); } catch {} L = null; if (canvas) canvas.remove(); canvas = null; flight = null; sky("");
-  if (H) { H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); }
+  if (H) { H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); easy(true); }
 }
 export function geoReady() { later(() => { if (L && G.geo) L.setGeo(G.geo); if (H) { H.s = {}; ask(); } }); }
 function fetchViews() {
@@ -350,7 +362,7 @@ function fetchViews() {
 
 // the headline stands in the sky behind the hills: the live land draws the same words behind the ridge
 function sign(y) {
-  const m = H.m, h1 = H.h1; if (!H.live || !L || touch) { if (H.signed) { H.signed = null; H.stage.classList.remove("sign"); } return; }
+  const m = H.m, h1 = H.h1; if (!H.live || !L || touch || H.easy) { if (H.signed) { H.signed = null; H.stage.classList.remove("sign"); if (L) L.sign(null); } return; }
   if (H.signed && y > H.signed.gone) { if (!H.signed.off) { H.signed.off = true; L.sign(null); } return; }
   if (!H.signed) {
     if (y > m.sv || (document.fonts && !document.fonts.check("40px Gloock"))) return;
@@ -408,7 +420,7 @@ function names(s) {
   moved();
 }
 function moved() { // after every drawn frame of the land
-  if (!H || !H.m) return;
+  if (!H || !H.m) return; overStill();
   if (flight && L) return flight(L.sheet(), L.flown);
   const W = H.m.sw, B = H.m.sh, p = (H.strip && H.strip.names ? H.strip.p : H.s.p) || 0, side = H.s.zone === 1 ? left(H.s.act) : 0, free = H.s.act === "numbers" && H.m.free, roof = free ? free[0] - 6 : Math.max(H.m.phone && H.hdr.classList.contains("away") ? 0 : H.m.hdr, H.top || 0), low = free ? free[1] : H.strip && H.strip.names ? Math.min(B, H.strip.y) : B, list = []; // roof: the menu (a phone puts it away on the way down), the upper edge of the window, or the title above the scheme. low: two windows are open, the names belong to the upper one, so none stands in the lower one
   const own = H.s.block ? FIRST + PRICED.indexOf(H.s.block) : { gate: 1, where: 2, numbers: PLAN }[H.s.act] ?? Math.round(p), rest = H.mine && (H.live ? Math.abs(p - own) < 0.35 : shown() === own); // the live camera is near the place of these names, or their picture is on the screen
@@ -591,7 +603,7 @@ function click(e) {
   if (map) { e.stopPropagation(); return api.openMap(map.dataset.mapopen, null, null, map.tabIndex < 0 ? H.root.querySelector(`.sizes [data-size="${map.dataset.size}"]`) : map, map.dataset.size); } // a tap on the picture of the three plots does the same as its row, and the focus goes to the row
   if (air) return lookAround(air.dataset.around || H.s.block || "A");
   if (film) return filmClick(film.dataset.film);
-  if (t.closest("[data-daynight]")) { if (L) L.turn(); return; }
+  if (t.closest("[data-daynight]")) { if (H.lite && H.lite.full) H.lite.turn(); else if (L) L.turn(); return; }
   if (tab) return glide(H.m.rest[tab.dataset.tab3]);
   if (a && SECTIONS.includes(a.hash.slice(1)) && !e.metaKey && !e.ctrlKey) {
     e.preventDefault(); if (a.dataset.open) document.getElementById(a.dataset.open).open = true; // "What are these?" next to a price opens its answer

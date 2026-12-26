@@ -175,6 +175,7 @@ export async function makeLand(o) {
   function tick(t) {
     raf = 0; if (S.dead || S.asleep) return; if (o.before) { o.before(); if (S.dead || S.asleep) return; } // the page first tells where it is: the picture and the page move in the same frame
     if (S.dirty) quiet = false; const gap = clock ? t - clock : 0; if (quiet && gap > 0 && gap < 24) { raf = requestAnimationFrame(tick); return; } // for the light alone 30 frames in a second are enough
+    long = gap > 1000 ? long + 1 : 0; if (o.strict && long > 3) return fail(new Error("too slow")); // each frame needs more than a second: here only the still pictures help
     const dt = clock ? clamp(gap / 1000, 0, o.step || 0.05) : 1 / 60; // step: longest step of time in one frame (the tests use a long one)
     clock = t; let go = false;
     for (const s of [way, px, py]) go = s.step(dt) || go; const travel = go; for (const s of everything()) go = s.step(dt) || go;
@@ -189,9 +190,9 @@ export async function makeLand(o) {
   }
   function tempo(gap) { // the light has to run on a slow device too: fewer dots, or no moving light
     if (!o.strict || !gap || gap > 1000 || lag.push(gap) < 14) return; const mid = lag.sort((a, b) => a - b)[7], next = [1.75, 1.5, 1.25, 1].find((d) => d < S.dpr - 0.01); lag = []; if (mid < (S.dpr > 1.76 && small ? 42 : 55)) return;
-    if (next) { S.rest = next; size(next); } else life.tire();
+    if (next) { S.rest = next; size(next); } else { life.tire(); o.onTired && o.onTired(); }
   }
-  let rest = 0, ahead = 0, quiet = false, lag = [];                                // quiet: only the living light moves, the camera rests
+  let rest = 0, ahead = 0, quiet = false, lag = [], long = 0;                                // quiet: only the living light moves, the camera rests
   function pace(gap, flying) { // slow device: fewer dots while the camera flies (never more again). A steady 30 frames in a second is fine: phones do that to save power
     if (flying) { clearTimeout(rest); if (S.dpr !== S.top) size(S.top); } if (!flying || !gap || gap > 1000) return; slow.push(gap); if (slow.length < 12) return;
     const mid = slow.slice().sort((a, b) => a - b)[6], next = [1.5, 1.25, 1].find((d) => d < S.top - 0.01); S.ms = mid; slow = [];    // the middle value: one long frame does not count
@@ -266,6 +267,8 @@ export async function makeLand(o) {
       if (fly.f > 0) { fly.a = now.c; fly.air = light(); fly.flat = now.flat; fly.off = now.off; fly.low = now.low; fly.side = now.side; } else { fly.a = null; fly.air = fly.flat = fly.off = 0; fly.late = late(); fly.fade = lerp(0.36, 0.22, fly.late); fly.eve = 0.3; } fly.soon = 1 - (fly.late || 0); life.leave(); fly.via = via ? onPlan(via) : null; return travel(0, 1, vb, turned(ms, now.c.az));
     },
     flyBack(vb, ms = 1200) { const from = fly.t < 1 && fly.f > 0 ? fly.f : 1; fly.a = null; fly.air = fly.flat = fly.off = 0; way.set(way.goal); fly.late = max(late(), life.kept); if (from === 1) { fly.soon = 0; fly.via = null; fly.fade = lerp(lerp(0.36, 0.22, late()), 0.46, life.kept); fly.eve = life.kept ? 0 : 0.3; } return travel(from, 0, vb, turned(ms, poses[min(last, round(way.x))].az) * max(0.4, from) * (1 + 0.35 * life.kept)); }, // also from the middle of the way. Back to the first picture in the night: a little slower, and the evening falls during the second half
+    get home() { return way.goal < 0.02 && way.x < 0.02 && fly.f === 0 && fly.t >= 1; },                                                  // the camera rests at the first picture
+    get tired() { return life.tired; },                                                                                                  // this device is too slow for the living light
     get driven() { return road.draw.x; },                                                                                                // how far is the yellow road drawn? 0 to 1
     get flown() { return fly.f; },                                                                                                       // how far is the flight to the plan? 0 to 1
     sheet(f, vb, via) { // where the plan lies on the stage: 3 x 3 numbers, column by column, for (x, y, 1) of the plan. It lies as high as the ground under the goal. f, vb: at the later moment f of a flight from here to vb

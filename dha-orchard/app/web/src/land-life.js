@@ -55,19 +55,19 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
   const job = (list) => { const next = () => want && !tired && !dead && list.find((n) => !pics[n]); return next() ? () => { const k = next(); return k ? load(k) : Promise.resolve(); } : null; };
   return {
     first: () => job(["lit", "dim"]), rest: () => (have("lit", "dim") ? job(t > EVENING || hold ? ["low", "dusk", "late", "early"] : ["low", "dusk", "late"]) : null),                     // the next picture to load, or nothing
-    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get pale() { return pale.x; }, get time() { return t; }, get dark() { return on.x * lightAt(t).dark; }, get drive() { const q = lightAt(t); return { clock: wind, day: q.day, lights: q.lights, dark: q.dark }; }, get kept() { return kept ? lightAt(t).dark : 0; },   // kept: how dark will it be at the end of the way back?
+    get names() { return NAMES.filter((k) => pics[k] && pics[k].t).map((k) => `light-${k}-${set}`); }, get held() { return NAMES.some((k) => pics[k] && pics[k].t); }, get x() { return on.x; }, get sky() { return says; }, get tired() { return tired; }, get pale() { return pale.x; }, get time() { return t; }, get dark() { return on.x * lightAt(t).dark; }, get drive() { const q = lightAt(t); return { clock: wind, day: q.day, lights: q.lights, dark: q.dark }; }, get kept() { return kept ? lightAt(t).dark : 0; },   // kept: how dark will it be at the end of the way back?
     leave() { kept = kept || (on.x > 0 && (t > EVENING || k < 1 || !!hold)); },     // a flight to the plan starts here
     want(v) { if (want !== v) { want = v; this.poke(); wake(); } },
     poke() { spent = 0; if (!speed.goal) speed.to(1, 900); },                      // the visitor is still here
     turn() { // the button: from day to night, or back
-      hold = (hold || says.split(" ")[0]) === "night" ? "day" : "night"; from = t; to = hold === "night" ? 46 : t > 40 ? ROUND : Math.min(t, 10); k = 0; this.poke(); wake(); return hold;
+      hold = (hold || says.split(" ")[0]) === "night" ? "day" : "night"; from = hold === "night" && t > 59 ? t - ROUND : t; to = hold === "night" ? 46 : t > 40 ? ROUND : Math.min(t, 10); k = 0; this.poke(); wake(); return hold;
     },
     tire() { tired = true; wake(); },                                              // this device is too slow for it
     go(v) { wind += v - t; t = v; dawn = t > 40 && have("early"); east = +(dawn && t < 62); wake(); },               // to another moment of the day
     step(dt, here, back = 0, away = false) { // here: the camera rests at the first picture. back: so many ms until it is there again. away: it is at another picture of the page. True: another frame is needed
       const home = here || (kept && back > 0 && back < 900), goal = want && !tired && home && have("lit", "dim") ? 1 : 0, dark = have("low", "dusk", "late"); if (on.goal !== goal) on.to(goal, goal ? (kept && back ? back : 1400) : 600);
       let moves = on.step(dt); if (goal) moves = speed.step(dt) || speed.x > 0 || moves;
-      if (goal && hold && k < 1) { if (hold === "day" || dark) { k = Math.min(1, k + dt / 4.6); t = lerp(from, to, k * k * (3 - 2 * k)) % ROUND; wind += dt; } moves = true; }
+      if (goal && hold && k < 1) { if (hold === "day" || dark) { k = Math.min(1, k + dt / 4.6); t = (lerp(from, to, k * k * (3 - 2 * k)) + ROUND) % ROUND; wind += dt; } moves = true; }
       else if (goal && hold === "night") { spent += dt; if (spent > REST && speed.goal) speed.to(0, 3000); } // the night stays, the cars go on
       else if (goal) { const d = dt * speed.x; spent += dt; if (!hold) { t += d; if (t > EVENING && t < 40 && !dark) t = EVENING; if (t >= ROUND) t -= ROUND; } if (spent > REST && speed.goal && t > 3 && t < EVENING) speed.to(0, 3000); } // the evening waits for its pictures
       if (goal) wind += dt * speed.x;
