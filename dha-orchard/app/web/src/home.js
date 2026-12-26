@@ -154,7 +154,14 @@ function measure() {
   if ((touch || document.body.classList.contains("mapmode")) && old && old.vw !== vw && H.y > 0) { // the phone was turned (or the window changed under the open plan): stay at the same place
     const to = pixels(spot2(H.y, marks(old)), marks(H.m)); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (H.lite) H.lite.size(sw, sh, set); if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, touch ? 120 : 400); } edge();
+  H.m.sky = freeSky(sw); if (H.lite) { H.lite.size(sw, sh, set); H.lite.heaven(H.m.sky); } if (L) { L.heaven(H.m.sky); L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, touch ? 120 : 400); } edge();
+}
+// the free sky of the first screen (src/land-sky.js): the sun goes down between two words of the headline, the moon comes up in the free sky to the right of it
+function freeSky(sw) {
+  const words = [], h1 = H.h1;
+  for (const w = document.createTreeWalker(h1, 4); w.nextNode(); ) for (const m of w.currentNode.data.matchAll(/\S+/g)) { const g = document.createRange(); g.setStart(w.currentNode, m.index); g.setEnd(w.currentNode, m.index + m[0].length); const b = g.getClientRects()[0]; if (b && b.width) words.push(b); }
+  if (!words.length) return null; const low = Math.max(...words.map((b) => b.bottom)), high = Math.min(...words.map((b) => b.top)), last = words.filter((b) => b.bottom > low - b.height / 2), gaps = last.slice(1).map((b, i) => (last[i].right + b.left) / 2), want = sw / 4, end = last[last.length - 1].right, [y, tall] = H.m.h1, hdr = document.querySelector(".hdr");
+  return { gap: gaps.length ? gaps.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a)) : want, end, side: (H.m.side && H.m.side[0]) || 0, drop: (H.m.drop && H.m.drop[0]) || 0, top: sw - end < 70 ? ((hdr ? hdr.offsetHeight : 0) + y) / 2 : y + tall / 2 / Math.max(1, Math.round((low - high) / last[0].height)) }; // a phone has no room beside the headline: there the moon goes up over it
 }
 const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
 function edge(act = H.s.act) { const x = Math.round(left(act) * (1 - clamp((H.shade.sy || 0) / H.m.sh - 0.3, 0, 0.35) / 0.35)); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
@@ -289,7 +296,7 @@ const lively = () => !saver() && !reduce() && (!/[?&]test\b/.test(location.searc
 async function easy(full) {
   const h = H; if (!h || !lively()) return; if (full) h.easy = true; if (!h.lites) h.lites = import("./land-lite.js").catch(() => ({}));
   const { makeLite } = await h.lites; if (!makeLite || H !== h || (!h.easy && h.root.classList.contains("living"))) return; if (!h.m) measure();
-  if (!h.lite) { h.lite = makeLite({ stage: h.stage, before: h.shade, set: h.m.set, ver: V ? "?v=" + V : "", onSky: sky }); h.lite.size(h.m.sw, h.m.sh, h.m.set); drops(); if (/[?&]test\b/.test(location.search)) window.__lite = h.lite; }
+  if (!h.lite) { h.lite = makeLite({ stage: h.stage, before: h.shade, set: h.m.set, ver: V ? "?v=" + V : "", onSky: sky }); h.lite.size(h.m.sw, h.m.sh, h.m.set); h.lite.heaven(h.m.sky); drops(); if (/[?&]test\b/.test(location.search)) window.__lite = h.lite; }
   if (h.easy) h.lite.all(); ask();
 }
 function overStill() { if (!H.lite) return; const s = H.s, map = document.body.classList.contains("mapmode"); H.lite.here(s.zone === 0 && !s.covered && (H.live ? s.p === 0 && !map && L.home : !H.pic), s.zone === 0 && (map || s.covered)); } // is the first picture on the screen, and does it stand still? Then the light version lies over it
@@ -322,7 +329,7 @@ function startLand() {
 }
 function attach() {
   if (canvas.parentNode !== H.stage) H.stage.insertBefore(canvas, H.stage.querySelector(".lite,.shade"));
-  canvas.style.cssText = ""; H.s = {}; H.dirty = true; H.live = true; H.signed = null;
+  canvas.style.cssText = ""; H.s = {}; H.dirty = true; H.live = true; H.signed = null; L.heaven(H.m.sky);
   tick(); later(() => { if (L && H && G.geo) L.setGeo(G.geo); }); // the plan on the land is a longer sum: in a quiet moment
   requestAnimationFrame(() => { if (H && H.live) H.stage.classList.add("live"); });
   L.live(!/[?&]test\b/.test(location.search) || /[?&]life\b/.test(location.search)); lit(L.sky); if (L.tired) easy(true); // in a test the light stands still, so that two pictures of one place are equal

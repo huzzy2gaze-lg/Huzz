@@ -1,6 +1,7 @@
 // The light version of the living first screen (src/land-lite.js): for a device without the live 3D land, and only its clouds while the live land is on its way.
-//   node tests/flow-lite.cjs [port] [still|wait|lost|slow]      (a test build on "vite preview", default port 4173; about 2 minutes for all)
+//   node tests/flow-lite.cjs [port] [still|sky|wait|lost|slow]      (a test build on "vite preview", default port 4173; about 2 minutes for all)
 //   still: no WebGL 2 (phone, laptop): clouds, evening, night, the button, a scroll, the plan, a turned phone, less motion, data saver   wait: the pictures of the live light come late
+//   sky: the sun and the moon on many screens: the sun goes down between two words of the headline, the moon never lies behind a word
 //   lost: the graphics card stops the live land   slow: a visitor on a computer without a graphics card (only here: not with ?test)
 const { chromium } = require('playwright');
 const args = process.argv.slice(2), PORT = args.find((v) => /^\d+$/.test(v)) || 4173, U = `http://localhost:${PORT}`, only = args.find((v) => /^[a-z]+$/.test(v)), GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
@@ -31,6 +32,23 @@ const errors = (p) => { const l = []; p.on('pageerror', (e) => l.push(e.message.
     }
     for (const [t, o, init, url] of [['less motion', { reducedMotion: 'reduce' }, () => {}, '/?demo&test&life'], ['data saver', {}, () => Object.defineProperty(navigator, 'connection', { value: { saveData: true, addEventListener() {} } }), '/?demo&test&life'], ['a test', {}, () => {}, '/?demo&test']]) {
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ...o }), p = await c.newPage(); await p.addInitScript(() => { delete window.WebGL2RenderingContext; }); await p.addInitScript(init); await p.goto(U + url); await p.waitForTimeout(4500); const s = await see(p); ok(!s.box && !s.night, `${t}: only the still picture`); await c.close();
+    }
+    await b.close();
+  }
+  if (has('sky')) { // both versions take the places from src/land-sky.js. Here the sun and the moon are elements of the page, so their places are easy to measure
+    const b = await chromium.launch();
+    for (const [w, h, mob] of [[390, 844, 1], [390, 660, 1], [360, 640, 1], [320, 568, 1], [430, 932, 1], [844, 390, 1], [820, 1180, 1], [1024, 1366, 1], [1180, 820, 1], [1000, 1000, 0], [1280, 720, 0], [1440, 900, 0], [1920, 1080, 0], [2560, 1080, 0]]) {
+      const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: !!mob, hasTouch: !!mob, serviceWorkers: 'block' }), p = await c.newPage(), errs = errors(p); await p.addInitScript(() => { delete window.WebGL2RenderingContext; }); await p.goto(`${U}/?demo&test&life`);
+      await p.waitForFunction(() => window.__lite && __lite.full && __lite.loaded.includes('cloud') && document.fonts.check('40px Gloock'), null, { timeout: 30000 }); await p.evaluate(() => __lite.go(15)); await p.waitForFunction(() => __lite.loaded.length === 5, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        const words = [], st = document.createElement('style'); st.textContent = '.heaven>div{transition:none!important}'; document.head.append(st); await new Promise((f) => setTimeout(f, 300));
+        for (const t = document.createTreeWalker(document.querySelector('.mega'), 4); t.nextNode(); ) for (const m of t.currentNode.data.matchAll(/\S+/g)) { const g = document.createRange(); g.setStart(t.currentNode, m.index); g.setEnd(t.currentNode, m.index + m[0].length); const q = g.getClientRects()[0]; if (q && q.width) words.push({ t: m[0], l: q.left, r: q.right, a: q.top + q.height * 0.18, b: q.bottom - q.height * 0.16 }); }
+        const at = (n) => { const e = document.querySelector('.heaven .' + n), q = e.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2, r: q.width / 2, on: getComputedStyle(e).visibility === 'visible' ? +e.style.opacity : 0 }; }, hit = [];
+        let moon = null, first = null; for (let t = 28.3; t < 59.4; t += 0.3) { __lite.go(t); const m = at('moon'); if (!m.on) continue; first = first || m; moon = m; for (const q of words) if (m.x + m.r > q.l && m.x - m.r < q.r && m.y + m.r > q.a && m.y - m.r < q.b) hit.push(q.t); }
+        __lite.go(16); const high = at('sun'); __lite.go(23.8); const sun = at('sun'); __lite.go(27); const gone = at('sun').on, low = Math.max(...words.map((q) => q.b)), line = words.filter((q) => q.b > low - 4); return { hit, moon, first, high, sun, gone, gap: line.some((q, i) => i && Math.abs(sun.x - (line[i - 1].r + q.l) / 2) < 3) };
+      });
+      ok(!r.hit.length && r.moon && r.moon.x + r.moon.r < w && r.moon.y - r.moon.r > 0 && r.moon.y < r.first.y - 3 * r.moon.r, `${w} x ${h}: the moon comes up in the free sky`, r.hit.slice(0, 3).join(' ') || `${Math.round(r.first.x)}, ${Math.round(r.first.y)} to ${Math.round(r.moon.x)}, ${Math.round(r.moon.y)}`);
+      ok(r.gap && r.high.on > 0.9 && r.sun.y > r.high.y + 3 * r.sun.r && r.gone === 0, `${w} x ${h}: the sun goes down between two words`, `${Math.round(r.high.x)}, ${Math.round(r.high.y)} to ${Math.round(r.sun.x)}, ${Math.round(r.sun.y)}`); if (errs.length) ok(false, `${w} x ${h}: errors`, errs.join(' | ')); await c.close();
     }
     await b.close();
   }

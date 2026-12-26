@@ -5,13 +5,14 @@
 //   early: the first sun, from the other side. It loads only for a visitor who stays until the evening
 // LIFE and HEAVEN in src/land-shaders.js mix them for every dot. This file has the clock, the pictures and the numbers for the shader.
 import { tween, smooth, lerp } from "./land-path.js";
+import { journey } from "./land-sky.js";
 import * as SH from "./land-shaders.js";
 import { program, texture, picture } from "./land-gl.js";
 
 export const ROUND = 66, EVENING = 14, LAMPS = 23.6, DARK = 25.4;                // seconds: a day with its night; the sun starts to go down; the first lamps come on while the last light is still on the hills; the blue of the night comes over the land
 const BLOWN = 363;                                                                 // the wind blows since so long: at the first moment all the scheme lies in the sun, and the first shadow of a cloud comes over it after 6 seconds
 const REST = 170;                                                                  // so long without a sign of the visitor, then the clouds slow down and stop (battery)
-const WEST = [0.27066, -0.96267], EAST = [0.13917, 0.99027];                         // where the sun goes down, and where it comes up: north, east
+const WEST = [0.27066, -0.96267], EAST = [0.13917, 0.99027];                         // where the light of the sun goes, and where it comes up: north, east. On the first screen the glow stands where one sees the sun go down (src/land-sky.js)
 const NAMES = ["lit", "dim", "low", "dusk", "late", "early"], DAY = [6.3, 5.4, 3.9], LOW = [9.5, 3.5, 1.5], DUSK = [0.9, 0.5, 0.42], NIGHT = [0.16, 0.19, 0.27];
 const mix3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
@@ -35,7 +36,7 @@ export function lightAt(t) {
 export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more }) { // more(): one more picture is wanted now
   // onSky(what the visitor sees): "" the still picture, "day" or "night"; + " ready" when the pictures of the evening are there too. The menu and the headline change colour at the same moment
   const on = tween(0), pale = tween(0), pics = {}; const speed = tween(1); let t = 0, wind = 0, spent = 0, want = false, says = "", cloud = null, prog = null, dead = false, tired = false;
-  let hold = null, from = 0, to = 0, k = 1;                                         // the visitor chose "day" or "night": the light goes there and stays
+  let hold = null, way = null, k = 1;                                               // the visitor chose "day" or "night": the light goes there and stays
   let dawn = false, asked = false, east = 0;                                        // the picture of the first sun is there in time for this morning; it was asked for; the bright side of the sky: 0 west, 1 east. Without that picture the light comes back where it went
   let kept = false;                                                                 // the plan was opened in the evening or at night: the way back ends in the same light
   const reset = () => { t = wind = 0; hold = null; k = 1; kept = false; };
@@ -60,14 +61,14 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
     want(v) { if (want !== v) { want = v; this.poke(); wake(); } },
     poke() { spent = 0; if (!speed.goal) speed.to(1, 900); },                      // the visitor is still here
     turn() { // the button: from day to night, or back
-      hold = (hold || says.split(" ")[0]) === "night" ? "day" : "night"; from = hold === "night" && t > 59 ? t - ROUND : t; to = hold === "night" ? 46 : t > 40 ? ROUND : Math.min(t, 10); k = 0; this.poke(); wake(); return hold;
+      hold = (hold || says.split(" ")[0]) === "night" ? "day" : "night"; way = hold === "night" ? journey(t > 59 ? t - ROUND : t, 46, true) : journey(t, t > 40 ? ROUND : Math.min(t, 10)); k = 0; this.poke(); wake(); return hold;
     },
     tire() { tired = true; wake(); },                                              // this device is too slow for it
     go(v) { wind += v - t; t = v; dawn = t > 40 && have("early"); east = +(dawn && t < 62); wake(); },               // to another moment of the day
     step(dt, here, back = 0, away = false) { // here: the camera rests at the first picture. back: so many ms until it is there again. away: it is at another picture of the page. True: another frame is needed
       const home = here || (kept && back > 0 && back < 900), goal = want && !tired && home && have("lit", "dim") ? 1 : 0, dark = have("low", "dusk", "late"); if (on.goal !== goal) on.to(goal, goal ? (kept && back ? back : 1400) : 600);
       let moves = on.step(dt); if (goal) moves = speed.step(dt) || speed.x > 0 || moves;
-      if (goal && hold && k < 1) { if (hold === "day" || dark) { k = Math.min(1, k + dt / 4.6); t = (lerp(from, to, k * k * (3 - 2 * k)) + ROUND) % ROUND; wind += dt; } moves = true; }
+      if (goal && hold && k < 1) { if (hold === "day" || dark) { k = Math.min(1, k + dt / way.s); t = (way.at(k) + ROUND) % ROUND; wind += dt; } moves = true; }
       else if (goal && hold === "night") { spent += dt; if (spent > REST && speed.goal) speed.to(0, 3000); } // the night stays, the cars go on
       else if (goal) { const d = dt * speed.x; spent += dt; if (!hold) { t += d; if (t > EVENING && t < 40 && !dark) t = EVENING; if (t >= ROUND) t -= ROUND; } if (spent > REST && speed.goal && t > 3 && t < EVENING) speed.to(0, 3000); } // the evening waits for its pictures
       if (goal) wind += dt * speed.x;
@@ -78,9 +79,9 @@ export function makeLife({ gl, url, set, file, wake, calm, limited, onSky, more 
       const l = lightAt(t), night = goal && l.night ? 1 : 0, now = !goal ? "" : (night ? "night" : "day") + (dark ? " ready" : ""); if (now !== says) { says = now; if (pale.goal !== night) pale.to(night, goal ? 220 : 450); onSky && onSky(now); } // the headline changes at once, when the sky behind it is half dark: on a slow way it takes the colour of the sky
       return pale.step(dt) || moves;
     },
-    values() { // for the shader
-      if (!cloud) sky(); const q = lightAt(t), T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
-      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: WEST.map((v, i) => lerp(v, EAST[i], east)), uCloud: [...q.cloud, q.glow], uSoft: [q.after, q.deep] };
+    values(orb) { // for the shader. orb: the sun and the moon as this frame sees them (sight() in src/land.js), or nothing
+      if (!cloud) sky(); const q = lightAt(t), west = (orb && orb.west) || WEST, T = (k, or) => (have(k) ? pics[k].t : pics[or].t);
+      return { tS0: T("dim", "dim"), tS1: T("dusk", "dim"), tU0: q.lamps >= 0 ? T("late", "lit") : T("lit", "lit"), tU1: dawn ? pics.early.t : T("low", "lit"), tCloud: cloud.t, uLife: [on.x, q.shade, q.low, q.sun], uWind: [(BLOWN + wind) * 0.17, (BLOWN + wind) * 0.52, wind * 0.018, wind * 0.055], uLamp: [q.line, q.lamps, q.dark, -q.clear], uLit: t > 45 ? -q.lit : q.lit, uSide: [...west.map((v, i) => lerp(v, EAST[i], east)), orb ? east : 1], uSun: orb ? orb.uSun : [0, 0, 0, 0], uMoon: orb ? orb.uMoon : [0, 0, 0, 0], uOrb: orb ? orb.uOrb : [1, 1, 0, 0], uDot: orb ? orb.uDot : 1, uCloud: [...q.cloud, q.glow], uSoft: [q.after, q.deep, orb ? orb.back : 0] };
     },
     free() { for (const k in pics) if (pics[k].t || pics[k].state === "ready") { gl.deleteTexture(pics[k].t); delete pics[k]; } on.set(0); asked = dawn = false; east = 0; reset(); },                                              // the camera is far away: give the memory back
     dispose() { dead = true; for (const k in pics) if (pics[k].t) gl.deleteTexture(pics[k].t); if (cloud) gl.deleteTexture(cloud.t); if (prog) gl.deleteProgram(prog.p); },

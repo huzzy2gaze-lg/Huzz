@@ -9,6 +9,7 @@ import * as SH from "./land-shaders.js";
 import { program, mesh, texture, picture } from "./land-gl.js";
 import { makeLife } from "./land-life.js";
 import { makeCars } from "./land-cars.js";
+import { orbs, cover, ridge } from "./land-sky.js";
 
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
@@ -31,11 +32,11 @@ export async function makeLand(o) {
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null, side: o.side || null };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, via: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, air: 0, late: 0, soon: 0, fade: 0.36, eve: 0.3, low: 0, side: 0, done: null };
-  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, heaven = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
   const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0], uCloud: [0, 0, 0, 0], uSoft: [0, 0] };
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0, 1], uSun: [0, 0, 0, 0], uMoon: [0, 0, 0, 0], uOrb: [1, 1, 0, 0], uDot: 1, uCloud: [0, 0, 0, 0], uSoft: [0, 0, 0] };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -137,6 +138,13 @@ export async function makeLand(o) {
     if (!strip || fly.f > 0 || fly.a || fly.t < 1) return null; if (strip.n) return strip.n;
     const p = clamp(strip.p, 0, last), i = min(floor(p), last); const c = between(poses[i], poses[min(i + 1, last)], p - i); return (strip.n = through(c, { p, i, t: p - i, flat: 0, off: 0, low: c.low || 0, side: c.side || 0 }));
   };
+  // the sun and the moon: a place on the first screen -> a direction in the world -> the dots where this frame sees it
+  function sight(n) {
+    if (!heaven || !poses[0]) return null; const c = poses[0], e = eye(c), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], W = canvas.width, H = canvas.height, tx = (c.ty * S.w) / S.h, s = { ...heaven, set, w: S.w, h: S.h, side: (S.side && S.side[0]) || 0, drop: (S.drop && S.drop[0]) || 0 }, q = orbs(life.time, s);
+    const aim = (x, y) => { const X = (2 * x) / S.w - 1 - (c.side || 0), Y = 1 - (2 * y) / S.h + (c.low || 0), d = e.f.map((v, i) => v + e.r[i] * tx * X + e.u[i] * c.ty * Y), l = hypot(...d); return d.map((v) => v / l); };
+    const at = (o) => { const d = aim(o.x, o.up), z = dot(d, n.eye.f); return !o.on || z < 0.05 ? [0, 0, 0, 0] : [W * (0.5 + 0.5 * (dot(d, n.eye.r) / (z * n.tx) + (n.side || 0))), H * (0.5 + 0.5 * (dot(d, n.eye.u) / (z * n.ty) - (n.low || 0))), o.on, o.deep]; }, k = H / S.h;
+    const w = aim(s.gap, ridge(set, cover(set, S.w, S.h, s.side, s.drop), s.gap)), l = hypot(w[0], w[2]); return { uSun: at(q.sun), uMoon: heaven.disc ? at(q.moon) : [-1e5, -1e5, q.moon.on, q.moon.deep], uOrb: [q.sun.r * k * heaven.disc || 1e-3, q.moon.r * k * heaven.disc || 1e-3, (q.sun.y - q.sun.up) * k, (q.moon.y - q.moon.up) * k], uDot: (2 * n.ty) / H, back: q.sun.back, west: [w[0] / l, w[2] / l] };
+  }
   function draw() {
     calls = tris = 0; const n = look(), up = held();
     if (up) { paint(up, 0, strip.y); paint(n, strip.y, S.h); } else paint(n);
@@ -151,7 +159,7 @@ export async function makeLand(o) {
     const h0 = stills[n.i].haze, h1 = (stills[n.i + 1] || stills[n.i]).haze, hz = h0 * (h1 / h0) ** (h1 > h0 ? 1 - (1 - n.t) ** 4 : n.t) * (1 - n.off * 0.6), // from thin to full air the haze comes back early: the far land, which no still shows here, stays soft
       free = 1 - smooth(0, 0.12, fly.f);
     const lit = fly.f > 0 ? light() : 0, day = smooth(0.08, 0.46, lit), night = stills[n.i].night ? (A ? 2 : 1) : stills[n.i + 1] && stills[n.i + 1].night ? smooth(0.25, 0.75, n.t) : 0; // without the night still: the blue evening of the live land, never black
-    const living = A && A.i === 0 && life.x > 0 && life.values();                  // first of all: the first time it draws the clouds into a picture of its own, and that changes the state of the graphics card
+    const living = A && A.i === 0 && life.x > 0 && life.values(sight(n));                  // first of all: the first time it draws the clouds into a picture of its own, and that changes the state of the graphics card
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); if (part) { const a = round(y0 * S.dpr), b = round(y1 * S.dpr); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, W, b - a); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [lerp(0.2, 0.38, day), lerp(0.24, 0.38, day), lerp(0.2, 0.26, day)] : [0.38, 0.38, 0.26]), lit], life: living });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
@@ -283,6 +291,7 @@ export async function makeLand(o) {
     setGeo,
     sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = quiet = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
     live(v) { life.want(!!v && !reduced); feed(); },                                                                                     // the living light of the first picture: on or off (it starts when its pictures are there)
+    heaven(s) { heaven = s && { disc: 1, ...s }; wake(); },                                                                              // where the sun goes down and the moon comes up on the first screen: { gap, end, top } (src/land-sky.js). disc: 0 draws only their light: the pictures of the light version (tools/land/lite.cjs)
     light(t) { life.go(t); },                                                                                                            // tests: go to a moment of its day (seconds)
     get sky() { return life.sky; },                                                                                                      // what the visitor sees now: "" (the still light), "day" or "night"; + " ready" when the evening can come
     turn() { const v = life.turn(); feed(); return v; },                                                                                 // the button of the visitor: to the night, or back to the day

@@ -95,6 +95,10 @@
 .stage.live .stills{visibility:hidden;transition:visibility 0s .4s}
 /* the light version of the living first screen (src/land-lite.js): the pictures of the evening and the night, and the plane with the shade of the clouds */
 .stage .lite{overflow:hidden;pointer-events:none}.stage.live .lite{transition-duration:.25s}.stage .lite img,.stage .lite canvas{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .25s linear}.stage .lite canvas{inset:auto;left:0;top:0;width:auto;height:auto;will-change:transform}
+.heaven{position:absolute;left:50%;top:50%}.heaven>div{position:absolute;left:-50px;top:-50px;width:100px;height:100px;visibility:hidden;transition:transform .25s linear,opacity .25s linear;will-change:transform}.heaven i,.stage .lite .heaven canvas{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;opacity:1;visibility:inherit;transition:opacity .25s linear}
+.heaven .hi{left:-300%;top:-300%;width:700%;height:700%;opacity:calc(1 - var(--deep));background:radial-gradient(circle closest-side,#FFFEF9 14%,rgba(255,254,248,.95) 20%,rgba(255,253,246,.76) 29%,rgba(255,252,243,.46) 43%,rgba(255,251,240,.22) 59%,rgba(255,250,238,.08) 78%,rgba(255,250,238,0))}
+.heaven .lo{opacity:var(--deep);background:#FAF0A5}.heaven .sun .ring{left:-200%;top:-200%;width:500%;height:500%;opacity:calc(var(--deep)*var(--seen));background:radial-gradient(circle closest-side,rgba(251,226,132,.95) 19%,rgba(249,217,118,.7) 28%,rgba(246,205,104,.42) 42%,rgba(243,192,92,.18) 62%,rgba(240,182,84,0))}
+.heaven .moon .ring{left:-250%;top:-250%;width:600%;height:600%;background:radial-gradient(circle closest-side,rgba(196,214,232,.34) 16%,rgba(170,196,222,.2) 27%,rgba(150,182,212,.1) 48%,rgba(140,172,205,.03) 74%,rgba(140,172,205,0))}.stage .lite .heaven .warm{opacity:var(--deep)}
 /* the shade keeps the text readable; it never covers the block in focus */
 .stage .shade{position:absolute;inset:0;pointer-events:none}
 .stage .shade::before,.stage .shade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
