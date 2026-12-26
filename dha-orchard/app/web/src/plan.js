@@ -3,9 +3,9 @@
 //   .ground  the land from straight above, made in Blender from the official plan (tools/blender/plan_land.py). One small picture of all
 //            the land is always there, so no place is ever empty. Sharp tiles lie over it, in three levels, only where the visitor looks.
 //   .paper   FGEHA's official drawing as one small picture: the other look of the plan, when the visitor asks for it.
-//   .veil    the visitor chose a block: the land around it gets darker (one dark picture with a hole of the shape of the block).
+//   .veil    the visitor chose a block: the land around it gets darker (a dark picture with a hole of the shape of the block, and a small one for the land far out).
 //   .still   a link to the plan: the picture of the block page. It goes when the sharp land under it is there. The drawing on it is the same.
-//   .dusk    the visitor chose a size of plot: a dark veil over the window, and on it
+//   .dusk    the visitor chose a size of plot: a dark veil over the land (a pale one over the official drawing), and on it
 //   .glow    all plots of this size as gold light (one picture of the whole plan). It runs over the land from the main gate.
 //   .sheet   one view as a drawing (SVG): the plots, their numbers and the names that are printed on the official plan. While the view
 //            moves it only slides and grows (work for the graphics card). At rest a new sheet comes in softly over the old one.
@@ -14,7 +14,7 @@
 // A view is a rectangle [x, y, w, h] in plan units with the shape of the window. The camera of the live land can hold the plan too
 // (follow): then the plan lies on the land at its true place, until the camera looks straight down (src/land.js, "sheet").
 // Every plot, street and number is where FGEHA's plan has it. The plan shows no stock: only plots, numbers and the plot that is open.
-import { G, esc, ptsStr, sizeLabel } from "./core.js";
+import { G, esc, ptsStr, sizeLabel, tapDone } from "./core.js";
 import { ACTIVE } from "./geo.js";
 import LAND from "./plan-land.json";
 import NAMES from "./plan-names.json";
@@ -90,11 +90,17 @@ function busiest(b, ex, ey) {
 // the border of a block as a calm line, the same as on the live land and in the pictures of the blocks
 const calm_ = {}, calmOf = (b) => (calm_[b] = calm_[b] || RIMS[b].map(calmRim)), rings = {}, ring = (b) => (rings[b] = rings[b] || calmOf(b).map((l) => "M" + l.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L") + "Z").join(""));
 const SHADE = [-700, -700, 3500, 3116];
-function shade(b) { // dark land with a hole for the block. At its far edges it ends softly
-  const c = document.createElement("canvas"), g = c.getContext("2d"), w = (c.width = 1600), k = w / SHADE[2], h = (c.height = round(SHADE[3] * k)), e = round(380 * k);
+function dark(w, [, , a, b], soft) { // a dark plate over a part of the land. soft: it ends softly at its four edges
+  const c = document.createElement("canvas"), g = c.getContext("2d"), k = (c.width = w) / a, h = (c.height = round(b * k)), e = round(380 * k);
   const fade = (x, y, x1, y1, r) => { const s = g.createLinearGradient(x, y, x1, y1); s.addColorStop(0, "#000"); s.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = s; g.fillRect(...r); };
-  g.fillStyle = "#06191D"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-out"; fade(0, 0, e, 0, [0, 0, e, h]); fade(w, 0, w - e, 0, [w - e, 0, e, h]); fade(0, 0, 0, e, [0, 0, w, e]); fade(0, h, 0, h - e, [0, h - e, w, e]);
-  g.setTransform(k, 0, 0, k, -SHADE[0] * k, -SHADE[1] * k); g.fillStyle = "#000"; g.fill(new Path2D(ring(b))); c.className = "glass"; return c;
+  g.fillStyle = "#06191D"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-out"; c.className = "glass";
+  if (soft) { fade(0, 0, e, 0, [0, 0, e, h]); fade(w, 0, w - e, 0, [w - e, 0, e, h]); fade(0, 0, 0, e, [0, 0, w, e]); fade(0, h, 0, h - e, [0, h - e, w, e]); }
+  return [c, g, k];
+}
+function shade(b) { // dark land with a hole for the block, and a small plate for the land far out: it begins where the first one ends
+  const [c, g, k] = dark(1600, SHADE, true), [f, q, m] = dark(490, LAND.under), at = (v, i) => (v - LAND.under[i]) * m;
+  q.drawImage(c, at(SHADE[0], 0), at(SHADE[1], 1), SHADE[2] * m, SHADE[3] * m);
+  g.setTransform(k, 0, 0, k, -SHADE[0] * k, -SHADE[1] * k); g.fillStyle = "#000"; g.fill(new Path2D(ring(b))); return [[f, LAND.under], [c, SHADE]];
 }
 // the smoothest way between two views (van Wijk and Nuij): for a far goal it flies up a little, so the eye keeps the place
 function way(a, b) {
@@ -167,15 +173,15 @@ export function makePlan(layer, o) {
   const ringHTML = () => (chosen ? `<path class="under" d="${ring(chosen)}"/><path d="${ring(chosen)}"/>` : "");
   function choose(b) { // the block of the visitor keeps its outline, and the land around it steps back. null: all blocks are the same
     if (b === chosen) return; chosen = b; for (const e of veil.children) { e.classList.remove("on"); setTimeout(() => e.remove(), 340); } for (const s of sheets) { s.el.querySelector(".ring").innerHTML = ringHTML(); for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("me", e.dataset.bl === b); }
-    if (b) { const c = shade(b); lay(c, c.width, c.height, SHADE[0], SHADE[1], SHADE[2] / c.width); veil.append(c); void c.offsetWidth; c.classList.add("on"); }
+    if (b) for (const [c, v] of shade(b)) { lay(c, c.width, c.height, v[0], v[1], v[2] / c.width); veil.append(c); void c.offsetWidth; c.classList.add("on"); }
   }
   // the plots of one size: gold on a dark land. A light runs over the land from the main gate, then each plot has a sharp edge. z: "1K", "14M", "10M" (src/geo.js), null = all plots are the same again
   let lit = null, wave = 0; const GOLD = "#F0C05A", GATE = [238, 41], ofSize = () => Object.values(G.geo.plots).filter((p) => p.size === lit), inView = (p, v) => p.cx > v[0] - 9 && p.cx < v[0] + v[2] + 9 && p.cy > v[1] - 9 && p.cy < v[1] + v[3] + 9;
   const less = (b) => !!lit && G.geo.blocks[b].plots.filter((p) => p.size === lit).length < 10;   // a block with (nearly) no plot of this size: its letter is pale
   const sizeHTML = (v) => { const d = lit ? ofSize().filter((p) => inView(p, v)).map((p) => `M${ptsStr(p.pts)}Z`).join("") : ""; return d ? `<path d="${d}"/>` : ""; };
   function light(z) {
-    if (z === lit) return; lit = z; cancelAnimationFrame(wave); layer.classList.toggle("sized", !!z); for (const c of glow.children) { c.classList.remove("on"); setTimeout(() => c.remove(), 300); } for (const s of sheets) for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("less", less(e.dataset.bl));
-    const edges = () => { layer.classList.remove("rising"); if (live && !ended && sheets.length) { sheets[sheets.length - 1].stale = true; rest(); } else for (const s of sheets) if (!s.bare) s.el.querySelector(".size").innerHTML = sizeHTML(s.v); }; if (!z) return edges();
+    if (z === lit) return; lit = z; cancelAnimationFrame(wave); layer.classList.toggle("sized", !!z); for (const c of glow.children) { c.classList.remove("on"); setTimeout(() => c.remove(), 300); } for (const s of sheets) { s.el.querySelector(".size").innerHTML = ""; for (const e of s.el.querySelectorAll(".bl")) e.classList.toggle("less", less(e.dataset.bl)); }
+    const edges = () => { layer.classList.remove("rising"); for (const s of sheets) if (!s.bare) s.el.querySelector(".size").innerHTML = sizeHTML(s.v); if (live && !ended && sheets.length) { sheets[sheets.length - 1].stale = true; rest(); } }; if (!z) return edges();
     const c = document.createElement("canvas"), u = phone() ? 1 : 1.4, g = c.getContext("2d"), list = ofSize().map((p) => [hypot(p.cx - GATE[0], p.cy - GATE[1]), p.pts]).sort((a, b) => a[0] - b[0]), end = list[list.length - 1][0]; let i = 0, t0 = 0;
     c.width = round(W() * u); c.height = round(H() * u); lay(c, c.width, c.height, 0, 0, 1 / u); g.scale(u, u); g.fillStyle = GOLD; glow.append(c); void c.offsetWidth; c.classList.add("on"); layer.classList.add("rising");
     const more = (now) => { if (dead || lit !== z) return; t0 = t0 || now; const f = calm() ? 1 : clamp((now - t0) / 1150), far = f * (1.7 - 0.7 * f) * end; g.beginPath(); for (; i < list.length && (f === 1 || list[i][0] <= far); i++) list[i][1].forEach((q, j) => (j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.fill(); if (f < 1) wave = requestAnimationFrame(more); else edges(); }; wave = requestAnimationFrame(more);
@@ -192,7 +198,7 @@ export function makePlan(layer, o) {
   function sheet(at, bare) { // bare: only the outline of the block. A sheet reaches a little over the edges of the window, so a small movement shows no empty strip
     const k = ww / at[2], far = bare || isFar(at), M = bare ? 0.6 : far ? 0 : phone() ? 0.2 : 0.11, v = [at[0] - at[2] * M, at[1] - at[3] * M, at[2] * (1 + 2 * M), at[3] * (1 + 2 * M)], w = ww * (1 + 2 * M), h = wh * (1 + 2 * M);
     const need = look === "paper" && !bare && k * min(3, devicePixelRatio || 1) > 1.05 ? parts(v) : [], el = div("sheet");
-    let s = need.map(([f, x, y, w, h]) => `<image href="${url(f)}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none"/>`).join(""), lab = "", line = "";
+    let s = need.map(([f, x, y, w, h]) => `<image href="${url(f)}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" preserveAspectRatio="none"/>`).join(""), lab = "", line = ""; if (s) s += `<rect class="pale" x="${v[0].toFixed(2)}" y="${v[1].toFixed(2)}" width="${v[2].toFixed(2)}" height="${v[3].toFixed(2)}"/>`;
     if (!bare) for (const b in G.geo.blocks) for (const h of outline(b)) s += `<polygon class="bcard hit" data-b="${b}" points="${h}"/>`;
     if (!far) {
       const [x0, y0] = v, x1 = v[0] + v[2], y1 = v[1] + v[3];
@@ -202,7 +208,7 @@ export function makePlan(layer, o) {
       if (look === "land") for (const q of NAMES.names) if (q[1] > x0 && q[1] < x1 && q[2] > y0 && q[2] < y1) lab += named(q, k);
     } else if (!bare && (look === "land" || k < 0.35)) for (const b in G.geo.blocks) { const z = clamp(k / 0.3, 1, 1.5), r = (13.5 * z) / k, own = G.geo.blocks[b].label, [x, y] = chosen && b !== chosen ? seat(b, own, at, k, r * k) : own; if (x == null) continue; const n = (q) => (q / k).toFixed(1), mid = `x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"`; lab += `<g class="bl${b === chosen ? " me" : ""}${less(b) ? " less" : ""}" data-bl="${b}"><circle class="bdot" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/><text class="bname" ${mid} font-size="${n(17 * z)}">${b}</text><rect class="btag" x="${(x - 52 / k).toFixed(1)}" y="${(y - 18 / k).toFixed(1)}" width="${n(104)}" height="${n(36)}" rx="${n(5)}"/><text class="btext" ${mid} font-size="${n(24)}">Block ${b}</text></g>`; }
     el.style.cssText = `width:${w}px;height:${h}px;opacity:0`;
-    el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="size" style="--sw:${min(0.7, 1.5 * k).toFixed(2)}px">${bare ? "" : sizeHTML(v)}</g><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
+    el.innerHTML = `<svg role="img" aria-label="${look === "land" ? "The land of DHA Margalla Orchard from above, with the plots and the plot numbers of the official plan" : "The official layout plan of DHA Margalla Orchard with the plot numbers"}" class="${far ? "far" : ""}" viewBox="${v.map((q) => q.toFixed(3)).join(" ")}" preserveAspectRatio="none">${s}<path class="edges" d="${line}"/><g class="size${need.length ? " own" : ""}" style="--sw:${min(0.7, 1.5 * k).toFixed(2)}px">${bare ? "" : sizeHTML(v)}</g><g class="ring">${ringHTML()}</g><g class="labels">${lab}</g><g class="pick">${bare ? "" : pickHTML()}</g></svg>`;
     for (const q of sheets) { const g = q.el.firstElementChild; g.removeAttribute("role"); g.setAttribute("aria-hidden", "true"); q.el.classList.add("old"); }
     box.append(el); drawn = performance.now(); const n = { el, at: at.slice(), v, w, h, ww, wh, on: 0, far, bare, ready: within(700, Promise.all(need.map(([f]) => load(url(f))))) }; sheets.push(n); return n;
   }
@@ -245,8 +251,13 @@ export function makePlan(layer, o) {
     return around(cx, cy, k, t, f);
   }
   const over = (b, goal) => wholeBlock(b, ww, wh, bars()[0], goal);
-  // a plot: the plot, its street and its neighbours; the plot stands in the middle of the part above its card
-  function plotView(id, card = 0) { const p = G.geo.plots[id], [t] = bars(), k = clamp((phone() ? 27 : 31) / fontOf(p) / 1.15, phone() ? 4 : 4.6, phone() ? 5.4 : 6.2); return around(p.cx, p.cy, k, t, phone() ? card : 0); }
+  // a plot: the plot, its street and its neighbours. It stands in the middle of the part that its card leaves free: of the window, or above the card (a phone), or beside it (a phone or a tablet on its side)
+  function plotView(id, card) {
+    const p = G.geo.plots[id], [t] = bars(), k = clamp((phone() ? 27 : 31) / fontOf(p) / 1.15, phone() ? 4 : 4.6, phone() ? 5.4 : 6.2), mid = around(p.cx, p.cy, k, t, 0); if (!card) return mid;
+    const [x0, y0, x1] = card, y = t + (wh - t) / 2, above = around(p.cx, p.cy, k, t, wh - y0); if (x1 - x0 > ww - 2) return above;
+    if (ww / 2 + min(...p.pts.map((q) => q[0] - p.cx)) * k > x1 + 24 || y + max(...p.pts.map((q) => q[1] - p.cy)) * k < y0 - 24) return mid;                    // the card does not reach the middle
+    const z = layer.querySelector(".zoom"), end = phone() || !z ? ww : z.offsetLeft; return min(end - x1, wh - t) > y0 - t ? [p.cx - (x1 + end) / 2 / k, p.cy - y / k, ww / k, wh / k] : above;
+  }
   const shaped = (v) => { const k = min(ww / v[2], wh / v[3]), w = ww / k, h = wh / k; return [v[0] + v[2] / 2 - w / 2, v[1] + v[3] / 2 - h / 2, w, h]; };
   function inside(v) { // not farther out than the whole plan, not closer than one plot, and never off the plan
     const most = whole()[2] * 1.25, w = clamp(v[2], phone() ? 30 : 60, most), h = (w * wh) / ww, cx = clamp(v[0] + v[2] / 2, 0, W()), cy = clamp(v[1] + v[3] / 2, 0, H()); return [cx - w / 2, cy - h / 2, w, h];
@@ -299,8 +310,8 @@ export function makePlan(layer, o) {
     found() { if (goal && !calm()) { spot.classList.add("found"); } },
     pick(id) { if (id === picked) return; picked = id; for (const s of sheets) s.el.querySelector(".pick").innerHTML = pickHTML(); if (!id) api.aim(null); if (live) tell(); },
     resize() { // the window has a new shape: the same middle, the same scale
-      const w = layer.clientWidth, h = layer.clientHeight; if (!w || !h || (w === ww && h === wh) || !view) { if (w && h) { ww = w; wh = h; } return; }
-      const k = ww / view[2], c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; ww = w; wh = h; view = [c[0] - w / (2 * k), c[1] - h / (2 * k), w / k, h / k]; if (!live) return; stop(); cur = flat(view); place(); restSoon(120);
+      const w = layer.clientWidth, h = layer.clientHeight; if (!w || !h || (w === ww && h === wh) || !view) { if (w && h) { ww = w; wh = h; } return false; }
+      const k = ww / view[2], c = [view[0] + view[2] / 2, view[1] + view[3] / 2]; ww = w; wh = h; view = [c[0] - w / (2 * k), c[1] - h / (2 * k), w / k, h / k]; if (!live) return false; stop(); cur = flat(view); place(); restSoon(120); return true;
     },
     dispose() { dead = true; stop(); clearTimeout(resting); cancelAnimationFrame(wave); if (ro) ro.disconnect(); },
   };
@@ -334,7 +345,7 @@ export function makePlan(layer, o) {
   });
   const up = (e) => {
     if (!fingers.delete(e.pointerId)) return; if (fingers.size) return hold(); layer.classList.remove("drag");
-    if (!moved) { if (e.type === "pointerup") tap(e); if (!ended) restSoon(60); return; }
+    if (!moved) { if (e.type === "pointerup") { tapDone(); tap(e); } if (!ended) restSoon(60); return; }
     const a = trail[0], b = trail[trail.length - 1], dt = a && b ? b[0] - a[0] : 0, my = run; let vx = dt > 8 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / dt : 0, vy = dt > 8 && e.timeStamp - b[0] < 60 ? (b[2] - a[2]) / dt : 0;  // dots in a millisecond
     if (calm() || hypot(vx, vy) < 0.25) return restSoon(40);
     let t = performance.now(); const slide = (now) => { if (my !== run || dead || fingers.size) return; const g = min(50, now - t), k = view[2] / ww; t = now; hand([view[0] - vx * g * k, view[1] - vy * g * k, view[2], view[3]]); const s = exp(-g / 210); vx *= s; vy *= s; if (hypot(vx, vy) > 0.03) raf = requestAnimationFrame(slide); else restSoon(20); }; raf = requestAnimationFrame(slide); // the plan runs on a little and comes to rest

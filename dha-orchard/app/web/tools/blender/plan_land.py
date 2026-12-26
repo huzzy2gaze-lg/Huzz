@@ -37,7 +37,7 @@ def soft(a):                                                                    
     x = np.clip(a.astype(np.float32) / 255, 0, 1); L = (x @ np.float32([.11, .59, .30]))[..., None]; return np.clip(x ** .94 + np.float32([.46, .50, .30]) * np.clip(1 - L / .42, 0, 1) ** 1.6 * .15, 0, 1) * 255
 def shade(a, u0, v0, ppu):                                                          # darker and greyer outside of the scheme
     h, w = a.shape[:2]; U, V = np.meshgrid(u0 + (np.arange(0, w, 8) + .5) / ppu, v0 + (np.arange(0, h, 8) + .5) / ppu); d = cv2.resize(far(U, V).astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR); t = np.clip((d - 4) / 130, 0, 1); t = (t * t * (3 - 2 * t))[..., None]
-    a = soft(a); g = a @ np.float32([.114, .587, .299]); return a + ((a * .72 + g[..., None] * .28) * np.float32([.70, .66, .64]) - a) * t
+    a = soft(a); g = a @ np.float32([.114, .587, .299]); return a + ((a * .72 + g[..., None] * .28) * np.float32([.72, .70, .685]) - a) * t
 def picture(p):
     f = f"{WORK}/png/{p['n']}.png"; e = f"{WORK}/exr/{p['n']}.exr"; os.makedirs(WORK + '/png', exist_ok=True)
     if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(e): subprocess.run([sys.executable, HERE + '/finish.py', LAND, e, f, '--ortho', '1', '--state', 'plan'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -54,7 +54,7 @@ def piece(p):                                                                   
     q = LV[l]; ppu = 512 / q['tile']; a = shade(a, q['x0'] + p['i'] * q['tile'] - MAR / ppu, q['y0'] + p['j'] * q['tile'] - MAR / ppu, ppu)
     if l == 1:                                                                      # at the outer border this level gets as soft as the small picture under it: no edge shows where the tiles end
         h, w = a.shape[:2]; X, Y = np.meshgrid(p['i'] * q['tile'] + (np.arange(w) - MAR + .5) / ppu, p['j'] * q['tile'] + (np.arange(h) - MAR + .5) / ppu); d = np.minimum(np.minimum(X, q['nx'] * q['tile'] - X), np.minimum(Y, q['ny'] * q['tile'] - Y))
-        for s, d0 in ((3., 420), (8., 230)): t = np.clip(1 - d / d0, 0, 1)[..., None]; a = a + (cv2.GaussianBlur(a, (0, 0), s) - a) * np.clip(t * 1.6, 0, 1)
+        for s, d0 in ((3., 250), (8., 150)): t = np.clip(1 - d / d0, 0, 1)[..., None]; a = a + (cv2.GaussianBlur(a, (0, 0), s) - a) * np.clip(t * 1.6, 0, 1)
     for j in range(p['j'], p['j'] + round((p['h'] - 2 * MAR) / 512)):
         for i in range(p['i'], p['i'] + round((p['w'] - 2 * MAR) / 512)):
             if (j, i) not in want[l]: continue

@@ -5,7 +5,7 @@
 // "reduce motion") the same views are still pictures, and the page works the same.
 import { homeHTML, PARTS, still, f2 } from "./home-view.js";
 import { PRICED } from "./content.js";
-import { S, G } from "./core.js";
+import { S, G, oneTap } from "./core.js";
 import { planAhead } from "./plan.js";
 import { calmRim, points, soften } from "./rims.js";
 import "./home.css";
@@ -105,17 +105,24 @@ function mount(root) {
 
 // ---------------------------------------------------------------- the frame: read the scroll position once, then set everything
 const ask = () => { if (H && !H.raf) H.raf = requestAnimationFrame(tick); };
-const marks = (m) => [0, m.f0, m.w0, m.p0, m.l0, m.z0, m.m0, m.n0, m.end];
+// a place on the page as "this section, and so far in it". A phone that is turned has other heights: there the same place is at another number of pixels
+const marks = (m) => { let t = 0; return [0, m.f0, ...m.knots.slice(0, -1).map((k) => k[0]), ...m.papers, m.z0, ...m.papers2, m.n0, m.end].map((v) => (t = Math.max(t, v))); }, spot2 = (y, a) => { let i = a.length - 2; while (i > 0 && a[i] > y) i--; return [i, clamp((y - a[i]) / Math.max(1, a[i + 1] - a[i]))]; }, pixels = ([i, t], a) => Math.round(a[i] + (a[i + 1] - a[i]) * t);
+export const placeNow = () => ({ w: innerWidth, y: Math.round(scrollY), at: H && H.m ? spot2(scrollY, marks(H.m)) : null });
+export const placeOf = (q) => (!q || q.y == null ? null : q.w === innerWidth ? q.y : q.at && H && H.m ? pixels(q.at, marks(H.m)) : null);   // where this place is now, in pixels
+// a step of our own in the browser history (the plan, the view from the air). When it closes, the browser would put the page to the old number of pixels: after a turn of the phone this is another section. So the page keeps its place itself until the step is over. (Once more after 600 ms: the way back in the history can end later than the plan)
+let over = 0; const restore = (v) => { try { history.scrollRestoration = v; } catch {} };
+export const ownStep = (state) => { clearTimeout(over); restore("manual"); history.pushState({ ...state, ...placeNow() }, ""); }, stepOver = () => { clearTimeout(over); restore("auto"); over = setTimeout(restore, 600, "auto"); };
+const backTo = (q) => { const y = placeOf(q); if (y != null && Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: "instant" }); };
 function measure() {
   const old = H.m, y = scrollY, at = (e) => { const r = e.getBoundingClientRect(); return [r.top + y, r.height]; };
   const vw = document.documentElement.clientWidth, vh = innerHeight, phone = matchMedia("(max-width:760px)").matches, sv = H.pin.clientHeight || vh;
-  // phones: a low screen gets smaller words. From heights that stay the same when the bars of the browser hide
-  const lv = H.stage.clientHeight, tall = vw / lv < 0.95; H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700); document.documentElement.classList.toggle("tiny", phone && tall && sv <= 600);
+  // phones: a low screen gets smaller words. From heights that stay the same when the bars of the browser hide. tall: an upright window. Wider than a phone, the styles decide it: their width has the scroll bar in it, and both must agree
+  const lv = H.stage.clientHeight, tall = phone ? H.stage.clientWidth / lv < 0.95 : matchMedia("(max-aspect-ratio:19/20)").matches; H.root.classList.toggle("lowscr", phone && sv <= 640); H.root.classList.toggle("lowpan", phone && sv <= 780); H.root.classList.toggle("lowest", phone && sv <= 700); document.documentElement.classList.toggle("tiny", phone && tall && sv <= 600);
   const [f0, fh] = at(H.filmsec), [w0] = at(H.where), [p0, ph] = at(H.prices), [l0] = at(H.light), [z0, zh] = at(H.wipe), [m0] = at(H.light2), [n0] = at(H.night), stack = phone || tall, gap = stack ? parseFloat(getComputedStyle(H.cols[1]).marginTop) : 0, [w1, wh] = at(H.wrap), c2 = stack ? at(H.cols[1])[0] - gap : w0 + H.cols[0].offsetHeight, hold = stack ? 0 : w1 + wh - sv - c2; // stack: the land stands in windows above the words (phones and upright tablets). c2: the second column, there the window above it. hold: so long the finder of a wide screen stays in its place
-  const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = sw / sh < 0.95 ? "p" : "w", calm = reduce();
+  const PL = ph - sv, sw = H.stage.clientWidth, sh = H.stage.clientHeight, set = tall ? "p" : "w", calm = reduce();
   H.m = {
     vw, vh, sv, phone, stack, set, sw, sh, calm, hdr: H.hdr.offsetHeight, bar: H.bar.offsetHeight || (H.m && H.m.bar) || (phone ? 67 : 0), h1: [H.h1.offsetTop + (H.h1.offsetParent || H.root).offsetTop, H.h1.offsetHeight], f0, fh, filmEnd: f0 + fh, full: calm ? f0 - 0.4 * sv : f0 + 0.5 * sv, boxH: H.box.offsetHeight,
-    w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, tall, m0, n0, e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
+    w0, c2, hold, p0, PL, l0, z0, ZL: zh - sv, tall, m0, n0, papers: [...H.light.querySelectorAll(".paper")].map((e) => at(e)[0]), papers2: [...H.light2.querySelectorAll(".paper")].map((e) => at(e)[0]), e1: at(H.root.querySelector(".p-enc + .paper"))[0], end: document.documentElement.scrollHeight - vh,
     // the camera: scroll position -> place on the path. It flies to the whole plan while "Every plot has a number" comes in, then it rests at every block
     // (stack: the land is seen through a window above the words of each part; the camera flies while the window comes in.
     // wide: the words of the finder fade in when the camera is there, and fade out before it leaves for Block A)
@@ -142,11 +149,10 @@ function measure() {
   for (const e of [...H.night.querySelectorAll(".nightsay,.formcard,.nightways"), H.root.querySelector(".ft")]) { const [t, h] = at(e); H.m.texts.push([t, t + h]); }
   H.gate = place(GATE, 1);
   if (H.signed && (H.signed.sw !== sw || H.signed.sh !== sh)) H.signed = null; // the headline has a new size and place
-  if (touch && old && old.vw !== vw && H.y > 0) { // the phone was turned: stay at the same place of the same section
-    const a = marks(old), b = marks(H.m); let i = a.length - 2; while (i > 0 && a[i] > H.y) i--;
-    const to = b[i] + (b[i + 1] - b[i]) * clamp((H.y - a[i]) / Math.max(1, a[i + 1] - a[i])); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
+  if ((touch || document.body.classList.contains("mapmode")) && old && old.vw !== vw && H.y > 0) { // the phone was turned (or the window changed under the open plan): stay at the same place
+    const to = pixels(spot2(H.y, marks(old)), marks(H.m)); if (Math.abs(to - scrollY) > 0.2 * sv) scrollTo({ top: to, behavior: "instant" });
   }
-  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, 400); } edge();
+  if (L) { L.resize(sw, sh, devicePixelRatio, H.m.drop, H.m.side); clearTimeout(H.turn); if (set !== landSet) H.turn = setTimeout(turned, touch ? 120 : 400); } edge();
 }
 const left = (act) => (act === "numbers" ? 0 : H.m.colR); // the words of this place end here: names and lines on the land stay to the right of it
 function edge(act = H.s.act) { const x = Math.round(left(act) * (1 - clamp((H.shade.sy || 0) / H.m.sh - 0.3, 0, 0.35) / 0.35)); H.stage.style.setProperty("--words", x + "px"); if (L) L.words(x - 14, x && x + 110); }            // lines on the land end softly before the words (on a phone the words stand below the land)
@@ -316,9 +322,17 @@ function sky(v) {
   if (H.toned) tone(...H.toned); ask();                                               // the menu and the headline change in the same moment
 }
 const later = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 500));
-function turned() { // the phone was turned: the other set of pictures
-  if (!H || !L || H.typing || H.m.set === landSet || document.body.classList.contains("mapmode")) return;
-  L.dispose(); L = null; canvas.remove(); canvas = null; starting = null; sky("");
+let turns = 0;
+async function turned() { // the phone was turned: the other set of pictures. First the still picture of this place is ready under the land, then the old land goes: so the first screen never shows in between. Without a network the old land stays. Under an open plan nobody sees the change, and the way back ends at the right picture
+  const my = ++turns, no = () => my !== turns || !H || !L || H.typing || H.m.set === landSet, soft = () => { if (my === turns && H) H.stills.classList.remove("cut"); }, at = () => (H.m.stack ? Math.max(H.nth, H.s.p) : H.s.p), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let n = 0, ok = false; !ok;) {
+    if (no() || n > 60) return soft();
+    if (flight) { await wait(120); continue; }                                        // the camera is on its way to the plan or back
+    const i = Math.round(at()); H.stills.classList.add("cut"); pictures(at()); const img = H.stills.querySelector(`[data-still="${PATH[i]}"] img`);
+    if (H.pic === i && img && img.complete && img.naturalWidth) { await img.decode().catch(() => {}); if (no()) return soft(); ok = !flight && Math.round(at()) === i; }
+    if (!ok) await wait(n++ < 10 ? 60 : 250);
+  }
+  const s = H.stills; setTimeout(() => s.classList.remove("cut"), 700); L.dispose(); L = null; canvas.remove(); canvas = null; starting = null; sky("");
   H.live = false; H.shown = null; H.signed = null; H.stage.classList.remove("live", "sign"); H.s = {}; ask(); startLand();
 }
 function lost(e) {
@@ -595,14 +609,14 @@ function click(e) {
 let around = null;
 const aroundCode = () => import("./around.js");
 async function lookAround(b) {
-  if (around) return; around = {}; let view = null; const sorry = (t) => { around = null; api.toast(t, "err"); };
-  const popped = () => view && view.close("back"), then = (to) => { if (/^#plan/.test(to)) api.openMap(to.slice(-1).toUpperCase(), null); else { keepPlace(); if (location.hash !== to) return (location.hash = to); api.pick(to.slice(-1).toUpperCase()); goTo("book", true); } }; // the address is there already: nothing would happen by itself
+  if (around) return; around = {}; oneTap(); let view = null; const from = placeNow(), hold = () => requestAnimationFrame(() => { backTo(from); stepOver(); }), sorry = (t) => { around = null; api.toast(t, "err"); };
+  const popped = () => view && view.close("back"), then = (to) => { stepOver(); if (/^#plan/.test(to)) api.openMap(to.slice(-1).toUpperCase(), null); else { keepPlace(); if (location.hash !== to) return (location.hash = to); api.pick(to.slice(-1).toUpperCase()); goTo("book", true); } }; // the address is there already: nothing would happen by itself
   const code = await aroundCode().catch(() => null); if (!code) return sorry("The view did not load. Check your internet connection, then reload the page."); if (!H) return (around = null);
   view = code.openAround({ block: b, book: (k) => "#book-" + k.toLowerCase(), plan: (k) => "#plan-" + k.toLowerCase(), onClose(how, to) {
-    around = null; removeEventListener("popstate", popped); stageAsleep(false); if (how === "back") return;
-    if (to) addEventListener("popstate", () => then(to), { once: true }); history.back();
+    around = null; oneTap(); removeEventListener("popstate", popped); stageAsleep(false); if (how === "back") return hold();
+    addEventListener("popstate", to ? () => then(to) : hold, { once: true }); history.back();
   } });
-  if (!view) return sorry("The view does not open in this browser."); around = view; history.pushState({ around: 1 }, ""); addEventListener("popstate", popped); stageAsleep(true);
+  if (!view) return sorry("The view does not open in this browser."); around = view; oneTap(); ownStep({ around: 1 }); addEventListener("popstate", popped); stageAsleep(true);
 }
 const aroundAhead = (e) => { const t = e.target.closest && e.target.closest("[data-around]"); if (t && !around && !t._ahead) { t._ahead = true; aroundCode().then((m) => m.ahead(t.dataset.around || H.s.block || "A")).catch(() => {}); } }; // the pointer is on the button: the first small picture loads already
 function keys(e) {
@@ -656,7 +670,7 @@ function targetOf(id) {
   const e = H.root.querySelector("#" + id), h = e && !m.phone && e.querySelector("h2"); if (e && (id === "checks" || e.tagName === "DETAILS")) return top(e) - m.hdr - (m.phone ? 12 : 26); return e ? Math.max(0, h ? Math.min(top(e) - 24, top(h) - m.hdr - 28) : top(e)) : 0; // the heading stands free under the menu
 }
 // the place that the visitor leaves goes into this step of the browser history: Back then comes to the same place, not to the start of the section (src/main.js, hashchange)
-export const keepPlace = () => { try { history.replaceState({ ...history.state, y: Math.round(scrollY), w: innerWidth }, ""); } catch {} };
+export const keepPlace = () => { try { history.replaceState({ ...history.state, ...placeNow() }, ""); } catch {} };
 // a short dip to dark: the page changes while nothing is to be seen
 function dip(change) {
   const v = document.createElement("div"); v.className = "dip"; document.body.append(v); void v.offsetWidth; v.classList.add("on");
@@ -693,9 +707,12 @@ export async function flyIn(view, win, onFrame, ms, block, via) { H.hdr.classLis
 export async function flyOut(view, win, onFrame, ms) { flight = onFrame; await L.flyBack(onStage(view, win), ms); if (flight === onFrame) flight = null; }
 // the page comes back from the plan. On a phone the words can hide most of the land (the keyboard moved the page): then the page
 // goes so far down that the land is open above the words and the search still stands on the screen
-export function homePlace(y) {
-  const m = H && H.m; if (!m || !m.phone || y < m.c2 || y > m.p0 - m.sv) return y;
-  return Math.round(clamp(H.root.querySelector("#homeFind").getBoundingClientRect().bottom + scrollY - (m.sv - m.bar - 14), m.c2, y));   // m.bar: the bar itself has no height while the plan is open
+// After a turn (button: the one that opened the plan) the page has another layout: when the visitor came from the finder, it stands on the screen again, on a wide screen in its full strength
+export function homePlace(y, button) {
+  const m = H && H.m, mine = m && button && H.cols[1].contains(button), low = () => H.root.querySelector("#homeFind").getBoundingClientRect().bottom + scrollY - (m.sv - m.bar - 14);   // m.bar: the bar itself has no height while the plan is open
+  if (mine) return Math.round(m.stack ? Math.max(m.c2, low()) : clamp(y, m.c2 - 0.1 * m.sv, m.c2 + m.hold - 0.5 * m.sv));
+  if (!m || !m.phone || y < m.c2 || y > m.p0 - m.sv) return y;
+  return Math.round(clamp(low(), m.c2, y));
 }
 export function mapModeOff() { // the page is back: the strip of hills stands at once on the same hills of the land, so the headline is never in front of them
   if (!H) return; const r = H.ridge, st = r.style; st.transition = "none"; void r.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => { st.transition = ""; }));

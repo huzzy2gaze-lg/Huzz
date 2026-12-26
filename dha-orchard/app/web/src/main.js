@@ -6,7 +6,7 @@ import { createApi, bookPlain, TABLES } from "./api/index.js";
 import { go, focusPlot, blinkPlot, fromHash, attachMap, resetLift, setHash } from "./map.js";
 import { logo } from "./brand/logo.js";
 
-import { renderHome, unmountHome, geoReady, keepPlace } from "./home.js";
+import { renderHome, unmountHome, geoReady, keepPlace, placeOf, stepOver } from "./home.js";
 import { waHref } from "./home-view.js";
 import { bookSummary } from "./book-options.js";
 import { sitePage, siteModel, isPlace, hashNow, sitePageFor, sectionOf, isHome, toSection, planReady, planFailed, closeMap, renderLayer, leaveMap, findPlot, adSource, plotNo } from "./site.js";
@@ -312,7 +312,7 @@ window.addEventListener("hashchange", () => {
     if (S.mapOpen) leaveMap(); // a link from the plan (for example "Book a call") leaves it
     S.area = "site"; S.sitePage = isPlace(h) ? sitePageFor(h) : "home"; S.ui = {};
     render();
-    const was = history.state || {}; if (!isHome()) window.scrollTo(0, 0); else if (here && !/^plan/.test(sectionOf(h)) && was.y != null && was.w === innerWidth) window.scrollTo({ top: was.y, behavior: "instant" }); // Back: to the same place, not to the start of its section (keepPlace in src/home.js). A link to the plan opens the plan again
+    const was = placeOf(history.state); if (!isHome()) window.scrollTo(0, 0); else if (here && !/^plan/.test(sectionOf(h)) && was != null) window.scrollTo({ top: was, behavior: "instant" }); // Back: to the same place, not to the start of its section (keepPlace in src/home.js). A link to the plan opens the plan again
     else if (h || !here) toSection(isPlace(h) ? h : "home"); // an address without a section and without a kept place: the browser keeps the place itself
     return;
   }
@@ -616,10 +616,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && S.
 (async function boot() {
   const at = hashNow(), known = isPlace(at); if (known) S.sitePage = sitePageFor(at); // an unknown address shows the home page. A person who is signed in goes to the sales system: index.html hides the home page for them
   render();
-  if (homeFirst() && known) {
-    const plan = /^plan/.test(sectionOf(at)), was = history.state || {}, kept = !plan && was.y != null && was.w === innerWidth; toSection(at);
-    if (kept) scrollTo({ top: was.y, behavior: "instant" }); // Back from a block page, or a new load of the page: the same place, not the start of its section
-    else if (!plan) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(at); }); S._at = scrollY;
+  if (homeFirst() && (known || history.scrollRestoration === "manual")) { // manual: the page was loaded again while the plan or the view from the air was open (ownStep in src/home.js). Then the browser does not put the page to its place
+    const plan = /^plan/.test(sectionOf(at)), was = plan ? null : placeOf(history.state); if (known) toSection(at);
+    if (was != null) scrollTo({ top: was, behavior: "instant" }); // Back from a block page, or a new load of the page: the same place, not the start of its section
+    else if (known && !plan) document.fonts.ready.then(() => { if (Math.abs(scrollY - S._at) < 4) toSection(at); }); S._at = scrollY; stepOver();
   }
   addEventListener("pagehide", () => { if (isHome() && S.area === "site" && !S.mapOpen) keepPlace(); });
   adSource(); // keep the ad that brought the visitor

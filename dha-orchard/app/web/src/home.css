@@ -87,7 +87,7 @@
 .stage{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;background:linear-gradient(#6f9bc4 0,#cfd9d6 34%,#55676d 42%,#1b3036 100%);overflow:hidden;contain:strict}
 .stage.off{visibility:hidden}
 .stage .still,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.stills,.stills2{position:absolute;inset:0}.stage .still{opacity:0;transition:opacity .6s ease}
+.stills,.stills2{position:absolute;inset:0}.stage .still{opacity:0;transition:opacity .6s ease}.stills.cut .still{transition:none}
 .stage .still.on{opacity:1}
 .stage .still img{width:100%;height:100%;object-fit:cover;object-position:calc(50% + var(--side,0px)) calc(50% + var(--drop,0px));display:block} /* --drop: on phones and upright tablets the subject stands in the middle of the free part of the screen. --side: on tablets on their side the block stands beside the words, whole (home.js) */
 .stage canvas{opacity:0;transition:opacity .35s ease;touch-action:pan-y}
@@ -178,7 +178,8 @@
 .hm .heroend .btn.line.how{background:none;border-color:transparent;padding:0 14px 0 10px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px;text-decoration-color:rgba(234,241,238,.55)}@media (hover:hover){.hm .heroend .btn.how:hover{background:none;text-decoration-color:currentColor}}
 .heroend .acts{display:contents}.hm .heroend .sun{width:56px;padding:0;border-radius:50%}.sun span{display:none}.sun svg{flex:none}
 /* wide screens: the shade has the size of the words and goes with them. Two soft edges, to the right and to the top (one mask for each), so the land beside them stays clear */
-@media (min-width:761px) and (min-height:481px) and (min-aspect-ratio:19/20){
+/* wide windows. 190001/200000: a hair more than 19/20, so that a window of exactly 19:20 gets the rules for upright windows only */
+@media (min-width:761px) and (min-height:481px) and (min-aspect-ratio:190001/200000){
   .stage .shade::before{background:none}
   .heroend{width:auto;right:var(--m);justify-items:start}.act .heroend{pointer-events:none}.act .heroend :is(p,.btn){pointer-events:auto}
   .hm .heroend .sun{position:absolute;right:0;bottom:0} /* alone in the right corner, on the page margin */
@@ -228,7 +229,7 @@
 .facts .num,.numbar .src{display:none} /* where the words stand in a column, the line under the title says it */
 /* wide screens: the finder is a screen of its own. The title stands above the scheme, the finder is one bar below it, and between them the whole
    scheme lies in full daylight. The words stay in their place while the camera rests; src/home.js fades them in and out */
-@media (min-width:761px) and (min-aspect-ratio:19/20){
+@media (min-width:761px) and (min-aspect-ratio:190001/200000){
   .a-where > .col{position:sticky;top:0}
   .numwrap{height:260vh;height:260svh;margin-top:-60vh;margin-top:-60svh} /* it begins while the words before it still go: so the title fades in at its place, and does not travel over the scheme */
   #numbers{position:sticky;top:0;height:100vh;height:100svh;min-height:0;width:auto;margin:0;padding:calc(var(--hdr) + clamp(4px,1.8svh,20px)) var(--m) clamp(10px,1.7svh,22px);justify-content:space-between;gap:16px;pointer-events:none}
@@ -245,11 +246,11 @@
   .numbar .facts div{display:flex;align-items:baseline;gap:9px}.numbar .facts dt,.numbar .facts dd{font-size:16px;line-height:1.3}
   .numbar{position:relative}.numbar .note{position:absolute;right:clamp(18px,1.8vw,28px);bottom:clamp(9px,1.3svh,14px);font-size:16px;line-height:1.3}
 }
-@media (hover:hover) and (min-width:761px) and (min-aspect-ratio:19/20){.hm .numbar > .link:hover{background:rgba(255,255,255,.12)}}
-@media (min-width:1001px) and (max-width:1239px) and (min-aspect-ratio:19/20){.numbar .note{position:static;grid-column:1/-1;margin-top:-9px}} /* the source has a line of its own */
-@media (min-width:1001px) and (max-width:1160px) and (min-aspect-ratio:19/20){.numbar{grid-template-columns:minmax(0,320px) minmax(0,1fr) auto;column-gap:20px}.hm .numbar > .link{padding:0 15px}}
-@media (min-width:761px) and (max-width:1000px) and (min-aspect-ratio:19/20){.numhead .src{display:inline}.numbar{grid-template-columns:minmax(0,1fr) auto}.numbar .sale{grid-area:2/1/3/3}.numbar .sale .link{display:inline}.hm .numbar :is(.facts,.note){display:none}}
-@media (min-width:761px) and (max-height:480px) and (min-aspect-ratio:19/20){.hm .numhead .lead,.hm .numbar :is(.sale,.facts,.note),.numbar .find label span{display:none}.numbar{padding:8px 10px}.hm .numbar :is(select,input,.btn,.link){height:44px;min-height:44px}} /* a phone on its side: only the title, the land and the finder */
+@media (hover:hover) and (min-width:761px) and (min-aspect-ratio:190001/200000){.hm .numbar > .link:hover{background:rgba(255,255,255,.12)}}
+@media (min-width:1001px) and (max-width:1239px) and (min-aspect-ratio:190001/200000){.numbar .note{position:static;grid-column:1/-1;margin-top:-9px}} /* the source has a line of its own */
+@media (min-width:1001px) and (max-width:1160px) and (min-aspect-ratio:190001/200000){.numbar{grid-template-columns:minmax(0,320px) minmax(0,1fr) auto;column-gap:20px}.hm .numbar > .link{padding:0 15px}}
+@media (min-width:761px) and (max-width:1000px) and (min-aspect-ratio:190001/200000){.numhead .src{display:inline}.numbar{grid-template-columns:minmax(0,1fr) auto}.numbar .sale{grid-area:2/1/3/3}.numbar .sale .link{display:inline}.hm .numbar :is(.facts,.note){display:none}}
+@media (min-width:761px) and (max-height:480px) and (min-aspect-ratio:190001/200000){.hm .numhead .lead,.hm .numbar :is(.sale,.facts,.note),.numbar .find label span{display:none}.numbar{padding:8px 10px}.hm .numbar :is(select,input,.btn,.link){height:44px;min-height:44px}} /* a phone on its side: only the title, the land and the finder */
 
 .hm [tabindex="-1"]:focus{outline:none}
 /* 4 prices */
@@ -344,7 +345,7 @@
 .drawn .vl,.drawn .nm,.drawn .gap,.drawn .dot{transition:opacity .4s ease .5s}
 /* the plot sizes */
 /* the three plot sizes: a picture from above, the words lie on it */
-.szpic{position:relative;border-radius:8px;overflow:hidden;background:#6f7140;color:#fff}.szpic img{display:block;width:100%;height:auto}
+.szbox{container-type:inline-size}.szpic{position:relative;border-radius:8px;overflow:hidden;background:#6f7140;color:#fff}.szpic img{display:block;width:100%;height:auto}
 .szpic p::before{content:"";position:absolute;z-index:-1;inset:-.7em -2.1em -.45em -1.5em;background:radial-gradient(closest-side,rgba(14,20,8,.66),rgba(14,20,8,.52) 46%,rgba(14,20,8,.2) 78%,rgba(14,20,8,0))} /* the shade is as wide as the words, so the roofs stay bright */
 .szpic p{position:absolute;z-index:1;margin:0;padding:0 0 clamp(5px,.75vw,11px) 1px;white-space:nowrap;font:600 clamp(15px,1.12vw,19px)/1.15 var(--body);text-shadow:0 1px 7px rgba(14,20,8,.8)}.szpic p b{display:block;font:400 clamp(21px,1.9vw,34px)/1.12 var(--disp)}
 .szpic [data-size]{cursor:pointer}.szpic i{position:absolute;border-radius:3px;transition:background-color .2s ease,box-shadow .2s ease}
@@ -389,7 +390,7 @@
 .w-night{opacity:var(--b,0)}
 .wipepin::after{content:"";position:absolute;top:calc(var(--hdr) + 6px);bottom:0;-webkit-mask-image:linear-gradient(#0000,#000 34px);mask-image:linear-gradient(#0000,#000 34px);width:2px;left:calc(100% - var(--edge,0)*100%);background:rgba(255,255,255,.85);opacity:var(--eo,0)}
 .wipesay{position:absolute;left:0;right:0;bottom:0;padding:130px var(--m) clamp(28px,5vh,52px);background:linear-gradient(0deg,rgba(6,20,24,.82),rgba(6,20,24,.66) 46%,rgba(6,20,24,0));color:#fff;display:grid;gap:14px}
-@media (min-aspect-ratio:19/20){.wipesay{padding-top:190px;background:radial-gradient(112% 100% at 0 100%,rgba(6,20,24,.9),rgba(6,20,24,.74) 34%,rgba(6,20,24,.4) 58%,rgba(6,20,24,.12) 76%,rgba(6,20,24,0) 90%)}} /* only the corner behind the words is dark: the plot beside them stays bright */
+@media (min-aspect-ratio:190001/200000){.wipesay{padding-top:190px;background:radial-gradient(112% 100% at 0 100%,rgba(6,20,24,.9),rgba(6,20,24,.74) 34%,rgba(6,20,24,.4) 58%,rgba(6,20,24,.12) 76%,rgba(6,20,24,0) 90%)}} /* only the corner behind the words is dark: the plot beside them stays bright */
 @media (max-height:480px){.plotline .pt{display:none}}
 .wipesay h2{display:grid}.wipesay h2 span{transition:opacity .35s ease}
 .wipe .h-home{opacity:.6}.wipe.home .h-home{opacity:1}.wipe.home .h-plot{opacity:.74} /* the line of the other picture steps back, but it stays easy to read */
@@ -595,7 +596,7 @@
 /* what helps to find the way: all blocks in a small picture, the letters of the blocks, the zoom. They come when the plan stands still */
 .mini,.zoom,.xblocks,.xtools{position:absolute;z-index:2;opacity:0;visibility:hidden;transition:opacity .28s ease,visibility 0s .28s}
 .xmaplayer.in :is(.mini,.zoom,.xblocks,.xtools){opacity:1;visibility:visible;transition:opacity .28s ease}
-.xmaplayer:is(.out,.whole) .mini,.xmaplayer.out :is(.zoom,.xblocks,.xtools){opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s .16s}
+.xmaplayer:is(.out,.whole,.tight) .mini,.xmaplayer.out :is(.zoom,.xblocks,.xtools){opacity:0;visibility:hidden;transition:opacity .16s ease,visibility 0s .16s}
 .hm .mini{right:var(--m);top:calc(var(--hdr) + 20px);width:184px;padding:12px;border-radius:10px;background:var(--abyss);color:#fff;box-shadow:0 8px 28px rgba(3,18,20,.34)}
 .mini svg{display:block;width:100%;height:auto;overflow:visible}.mini polygon{fill:#6F9391;stroke:var(--abyss);stroke-width:9;transition:fill .2s ease}.mini polygon.on{fill:#E2607F}
 .mini rect{fill:rgba(255,255,255,.1);stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke}
@@ -613,6 +614,8 @@
 .hm .bysize select{appearance:none;-webkit-appearance:none;width:auto;height:52px;padding:0 40px 0 18px;border:0;border-radius:10px;background:var(--abyss) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23D8E4E2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") calc(100% - 16px) 50%/12px 8px no-repeat;color:#D8E4E2;font:600 16px/1 var(--body);box-shadow:0 8px 28px rgba(3,18,20,.34);cursor:pointer;transition:background-color .16s ease,color .16s ease}
 .hm .bysize select option{background:#fff;color:#06252A}.hm .sized .bysize select{background-color:var(--gold);color:var(--abyss);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2306252A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E")}
 .dusk,.glow{position:absolute;pointer-events:none;opacity:0}.dusk{inset:0;background:#04181A;transition:opacity .4s ease}.sized .dusk{opacity:.58}
+/* the official drawing stays light: pale paper and gold plots. .pale and .own: the same two on the sharp parts of the drawing, which lie over the light */
+.xmaplayer[data-look="paper"] .dusk{background:#F3F5F5}.hm .sheet .pale{fill:#F3F5F5;opacity:0;pointer-events:none;transition:opacity .4s ease}.hm .sized .sheet .pale{opacity:.58}.hm .xmaplayer[data-look="paper"] .sheet svg:not(.far) .size path{stroke:#7A5F22;stroke-opacity:.8}.hm .xmaplayer[data-look="paper"] .sheet .size.own path{fill:#F0C05A;fill-opacity:.8}
 .glow{left:0;top:0;width:0;height:0;transform-origin:0 0;opacity:1;will-change:transform,opacity;transition:opacity .3s ease}.near .glow{opacity:.5}
 .glow canvas{position:absolute;left:0;top:0;transform-origin:0 0;opacity:0;transition:opacity .28s ease}.glow canvas.on{opacity:.92}
 .hm .sheet .size path{fill:none;stroke:#FFE7A8;stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}.hm .sheet .far .size path{stroke:#6E4F12;stroke-opacity:.62;stroke-width:var(--sw,.7px)} /* on a small plan the edges are finer, or they make the gold brown */
@@ -710,7 +713,7 @@
   .bothpic{--h:calc(100vw*var(--bothp));height:calc(var(--h) + 44px);margin-top:20px}.bothin{top:0}.bothpic::after{bottom:44px;background:linear-gradient(180deg,var(--abyss),rgba(6,37,42,.36) 3.5%,rgba(6,37,42,0) 9%),linear-gradient(0deg,var(--abyss),rgba(6,37,42,.5) 5%,rgba(6,37,42,0) 14%)}
   .bl-w{display:none}.bl-p{display:block}.bothpic path{stroke-width:5.5}.bothpic .lw{stroke-width:5;stroke-dasharray:.1 14}
   .lt{left:var(--px);top:var(--py);transform:translateX(-50%);padding:9px 12px 8px;gap:4px}.lt.e{transform:translate(-50%,-100%)}.lt b{font-size:28px}.lt.km{padding:4px 7px 3px;font-size:15px;transform:translate(calc(-100% - 9px),-50%)}.lt:is(.o,.e){box-shadow:0 0 0 1px rgba(169,196,196,.36)}
-  .ec-w{display:none}.ec-p{display:block}.szbox{margin-inline:calc(-1*var(--m))}.szpic{border-radius:0}.szbox{container-type:inline-size}
+  .ec-w{display:none}.ec-p{display:block}.szbox{margin-inline:calc(-1*var(--m))}.szpic{border-radius:0}
   .szbox figcaption{padding-inline:var(--m);font-size:15px}
   .whohead{display:block}.hm .plain{font-size:17px;padding:0;margin-top:14px}.gatepic{margin-top:20px}.gatepic > div{height:66.6vw}.gatepic img{object-position:50% 50%}.gatepic figcaption{font-size:15px}
   .who4{display:block;margin-top:20px}.who4 li{display:block;padding:15px 0 17px}.who4 .wh{font-size:clamp(23px,6.6vw,28px)}.who4 .wh b{display:inline}.who4 .wd{margin-top:6px}.who4 .wl{gap:2px;margin-top:7px}.who4 .wl > span{display:flex;align-items:baseline;gap:9px}.who4 .wl .link{font-size:17px;flex:none}.who4 small{margin:0}
@@ -751,11 +754,11 @@
   .mapsearch{flex:1;min-width:0}.mapsearch .grow{flex:1;min-width:0}.hm .mapsearch input{width:100%;min-width:0}.hm .mapsearch select{padding:0 8px}.hm .mapsearch .btn{padding:0 14px}
   .xerr{padding:11px 16px;text-align:left}
   .hm .mini{right:12px;top:calc(var(--hdr) + 12px);width:112px;padding:8px}
-  .hm .xtools{inset:0;display:block}.looks,.bysize{position:absolute;left:12px}.looks{top:calc(var(--hdr) + 12px)}.bysize{bottom:calc(112px + env(safe-area-inset-bottom,0px))} /* the size stands at the thumb, above the letters: there the land has a free corner */
+  .hm .xtools{inset:0;display:block}.looks,.bysize{position:absolute;left:12px}.looks{top:calc(var(--hdr) + 12px)}.bysize{bottom:calc(var(--strip,100px) + 12px)} /* the size stands at the thumb, above the letters: there the land has a free corner. --strip: the height of the letters with their line, larger with large text (src/site.js) */
   .hm .looks button{padding:0 11px;font-size:15px}.hm .bysize select{font-size:16px;padding-left:15px}
   .xblocks{left:0;right:0;bottom:0;border-radius:0;box-shadow:none;grid-template-columns:repeat(8,1fr);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
   .xblocks p{padding:0 8px 4px;font-size:16px}.hm .xblocks button{height:48px;font-size:20px}
-  .zoom{right:12px;bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .zoom{right:12px;bottom:calc(var(--strip,100px) + 12px)}
   .tip{display:none!important}
   .cards{left:0;right:0;bottom:0;width:auto}
   .plotcard{border-radius:14px 14px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom,0px));animation:sheetup .42s var(--sheet)}.plotcard.bye{transform:translateY(101%);opacity:1}
@@ -766,7 +769,18 @@
 @media (max-width:760px) and (max-height:660px){.xmaplayer.whole .zoom{opacity:0;visibility:hidden}} /* the whole plan on a low window: no button lies on the land. Two fingers, or a tap on a block, go closer */
 @media (max-width:760px) and (max-height:560px){.xmaplayer.whole .bysize{left:auto;right:12px;top:calc(var(--hdr) + 12px);bottom:auto}} /* and the choice of the size goes to the free corner at the top */
 @media (min-width:600px) and (max-height:480px){.xmaplayer.whole .xblocks{opacity:0;visibility:hidden}}
-@media (max-width:760px) and (max-height:480px){.hm .mini{right:74px}} /* a phone on its side: the small map stands beside the zoom, not under it */
+@media (min-width:540px) and (max-height:480px){ /* a phone on its side: the card of a plot is small and stands at the left, the plot stands in the middle of the part beside it */
+  .cards{left:var(--m);right:auto;bottom:12px;width:min(344px,58vw)}
+  .hm .plotcard{border-radius:12px;padding:14px 16px 16px;gap:4px;max-height:calc(100vh - var(--hdr) - 24px);max-height:calc(100svh - var(--hdr) - 24px);overflow-y:auto;animation-name:cardup}.hm .plotcard.bye{transform:translateY(14px);opacity:0}
+  .hm .plotcard h3{font-size:28px;padding-right:88px}.hm .plotcard p{font-size:16px;line-height:1.36}.hm .plotcard .x{top:6px;right:6px}.hm .plotcard .send{right:50px}
+  .plotcard .row{margin-top:8px;gap:8px;flex-wrap:nowrap}.hm .plotcard .row .btn{min-height:46px;font-size:16px;padding:0 12px;flex:0 1 auto;white-space:nowrap}.hm .plotcard .row .rose{flex:1 0 auto}
+  .xmaplayer:has(.plotcard:not(.bye)) :is(.mini,.xtools){opacity:0;visibility:hidden}
+}
+@media (min-width:540px) and (max-height:290px){.hm .plotcard h3{font-size:24px}.hm .plotcard p + p{display:none}} /* the lowest windows: name, size and the two buttons */
+@media (min-width:480px) and (max-width:760px) and (max-height:480px){.hm .mini{right:74px}} /* a phone on its side: the small map stands beside the zoom, not under it */
+@media (max-width:760px) and (max-height:330px){.bysize{left:190px;top:calc(var(--hdr) + 12px);bottom:auto}.hm .zoom [data-z="fit"]{display:none}} /* a very low one: the size stands beside the look, and the zoom has two buttons */
+@media (min-width:761px) and (max-height:480px){.hm .mini{right:calc(var(--m) + 62px);top:calc(var(--hdr) + 8px);width:112px;padding:8px}}
+@media (min-width:761px) and (max-width:1100px) and (min-aspect-ratio:1/1),(min-width:761px) and (max-height:560px){.xmaplayer.whole .xblocks{grid-template-columns:auto}.xmaplayer.whole .xblocks p{padding:10px 14px}.hm .xmaplayer.whole .xblocks button{display:none}} /* the whole plan in a small wide window: only the line, the letters would lie on Block G. A tap on the land opens a block */
 @media (max-width:345px){.hdnav button{display:none!important}.hm .pan .poss{font-size:15px}}.hm .link{max-width:100%}
 @media (max-width:385px){.hdnav{gap:14px}.hm .brand{gap:7px}.hm .brand span{font-size:20px}}
 @media (max-width:360px){.hdnav{gap:12px}.hm .brand span{font-size:19px}.hm .cb{min-width:66px}.cbar .btn{padding:0 12px}}
@@ -799,8 +813,9 @@
   .hm .pan .row{gap:8px;flex-wrap:nowrap}.hm .pan .btn{min-height:42px;padding:0 clamp(9px,1.5vw,18px);font-size:15.5px;white-space:nowrap}.view{font-size:16px;line-height:1.25}}
 @media (min-width:761px) and (max-height:380px){.pin{align-items:safe center}.pan{gap:2px}.outl td{height:24px}} /* the lowest of them: every line of the price card stays below the menu */
 @media (min-width:761px) and (max-height:350px){.pcol{gap:3px;padding-bottom:3px}.hm .tabs3 button{min-height:34px}.pan{gap:2px}.fig small{line-height:1.15}.outl td{height:23px}.hm .pan .btn{min-height:39px}} /* with the bars of its browser */
-@container (max-width:520px){.szpic p{font-size:15px;padding-bottom:3px}.szpic p b{font-size:17px}} /* a small picture */
+@container (max-width:440px){.szpic p{font-size:15px;padding-bottom:3px}.szpic p b{font-size:17px}}@container (max-width:345px){.szpic p{font-size:14px;padding-bottom:2px}.szpic p b{font-size:15px}} /* a small picture: the words above the longest plot need room */
 @container (max-width:500px){.hm .sizes .szgo{font-size:0;gap:0}.hm .sizes button{font-size:16px}} /* a narrow row: only the arrow, the words stay for a screen reader */
+@supports not (container-type:inline-size){@media (max-width:560px){.szpic p{font-size:15px;padding-bottom:3px}.szpic p b{font-size:min(17px,4.7vw)}.hm .sizes .szgo{font-size:0;gap:0}.hm .sizes button{font-size:16px}}} /* iOS 15 does not know @container */
 @media (max-width:760px) and (max-height:530px){.pcol h2,.pan .say{display:none}.pcol{gap:6px}.fig b{font-size:44px}.pan .outl,.pan .row{margin-top:6px}.outl td{height:28px}.pcol .note{font-size:14px;line-height:1.3}}
 @supports (height:100lvh){.hm{--ry:calc(50lvh - .145*max(100lvh,41.67vw))}}
 /* an upright screen (a phone, an upright tablet) has the tall picture, as in still(): there the ridge stands at another place */
@@ -827,8 +842,8 @@
   .nightgrid{padding-top:34vh;padding-top:34svh}
 }
 @media (min-width:761px) and (max-aspect-ratio:4/5){.hm .mega{font-size:min(6.5vw,(var(--ry) - var(--hdr))/1.9)}} /* the high hill at the right side of the tall picture begins behind the last letter */
-@media (min-width:761px) and (max-width:1180px) and (min-height:481px) and (min-aspect-ratio:19/20){.stage .shade::before{background:radial-gradient(64% 88% at 3% 100%,rgba(6,37,42,0.930) 20.0%,rgba(6,37,42,0.904) 28.0%,rgba(6,37,42,0.833) 36.0%,rgba(6,37,42,0.729) 44.0%,rgba(6,37,42,0.603) 52.0%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.327) 68.0%,rgba(6,37,42,0.201) 76.0%,rgba(6,37,42,0.097) 84.0%,rgba(6,37,42,0.026) 92.0%,rgba(6,37,42,0.000) 100.0%)}}
-@media (max-width:760px) and (max-height:480px) and (min-aspect-ratio:19/20){ /* a small phone on its side */
+@media (min-width:761px) and (max-width:1180px) and (min-height:481px) and (min-aspect-ratio:190001/200000){.stage .shade::before{background:radial-gradient(64% 88% at 3% 100%,rgba(6,37,42,0.930) 20.0%,rgba(6,37,42,0.904) 28.0%,rgba(6,37,42,0.833) 36.0%,rgba(6,37,42,0.729) 44.0%,rgba(6,37,42,0.603) 52.0%,rgba(6,37,42,0.465) 60.0%,rgba(6,37,42,0.327) 68.0%,rgba(6,37,42,0.201) 76.0%,rgba(6,37,42,0.097) 84.0%,rgba(6,37,42,0.026) 92.0%,rgba(6,37,42,0.000) 100.0%)}}
+@media (max-width:760px) and (max-height:480px) and (min-aspect-ratio:190001/200000){ /* a small phone on its side */
   .hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega :is(.ln,.l2 .ln){display:inline}.mega .br{display:none}.heroend{gap:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}.heroend{right:auto;width:min(340px,54vw)}.hm .heroend .lead,.hm .truth{max-width:none}.heroend .ask{margin-top:0}.hm .heroend .lead{font-size:16px;line-height:1.4}.hm .lead .full{display:none}.hm .lead .short{display:inline}.hm .heroend .btn{min-height:44px;padding:0 17px;font-size:16px}.hm .truth{font-size:14px}
   .heroend::before{display:none}.stage .shade::before{background:linear-gradient(90deg,rgba(6,37,42,0.930) 34.0%,rgba(6,37,42,0.904) 37.8%,rgba(6,37,42,0.833) 41.6%,rgba(6,37,42,0.729) 45.4%,rgba(6,37,42,0.603) 49.2%,rgba(6,37,42,0.465) 53.0%,rgba(6,37,42,0.327) 56.8%,rgba(6,37,42,0.201) 60.6%,rgba(6,37,42,0.097) 64.4%,rgba(6,37,42,0.026) 68.2%,rgba(6,37,42,0.000) 72.0%);-webkit-mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%);mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%)}
   .pan{grid-template-columns:auto minmax(0,11.6em) minmax(0,1fr)}.pan .outl{grid-area:1/3/3/4;margin:0}}
@@ -837,5 +852,5 @@
 /* ---------------------------------------------------------------- less motion: the pictures change by a soft fade, nothing flies */
 @media (prefers-reduced-motion:reduce){.hm *,.hm *::before,.hm *::after{transition-duration:.01ms!important;animation:none!important}.stage .still{transition:opacity .4s ease!important}}
 /* high contrast mode of the system */
-@media (forced-colors:active){.outl i{border:1px solid CanvasText}.tag span{border:1px solid CanvasText}}
+@media (forced-colors:active){.outl i{border:1px solid CanvasText}.tag span{border:1px solid CanvasText}.hm .sizes .szgo::after{forced-color-adjust:none;background:CanvasText}.hm :is(.looks,.xblocks) button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-4px}.hm .bysize select,.hm .sized .bysize select{appearance:auto;-webkit-appearance:auto;background-image:none}}
 }

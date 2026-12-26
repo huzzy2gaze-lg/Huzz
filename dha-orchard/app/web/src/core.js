@@ -106,6 +106,15 @@ export function stackHTML(s) {
   return ["available", "prebooked", "sold_pending", "sold"].map((k) => `<i style="width:${(s[k] / t) * 100}%;background:${STATUS[k].color}"></i>`).join("");
 }
 
+// A double tap: the second tap comes when another layer lies at this place already (the plan has opened or closed). It belongs to the first tap and does nothing
+const last = { x: -1e9, y: 0, until: 0, second: false, done: false };
+export const oneTap = () => { last.until = performance.now() + 600; };
+// A tap that did its work when the finger went up (a plot on the plan). Its click comes a moment later, and then a button of the new card can stand under the finger: this click does nothing
+export const tapDone = () => { last.done = true; };
+if (typeof window !== "undefined") {
+  addEventListener("pointerdown", (e) => { last.done = false; last.second = performance.now() < last.until && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 32; if (last.second) e.stopImmediatePropagation(); else { last.x = e.clientX; last.y = e.clientY; } }, true);
+  addEventListener("click", (e) => { if ((last.second || last.done) && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // detail 0: a click by a key
+}
 export function toast(msg, kind) {
   const t = $("#toast");
   if (!t) return;

@@ -1,14 +1,14 @@
 // The public website of WH Ventures: the state of the page, the numbered plan over the home page, sign-in and the account.
 // The home page itself is src/home-view.js (its HTML) and src/home.js (its behaviour).
 // It shows the official plan and the blocks, never our stock or our clients.
-import { S, G, esc, hooks, toast } from "./core.js";
+import { S, G, esc, hooks, toast, oneTap } from "./core.js";
 import { SITE_DEFAULTS, PRICED, outlook } from "./content.js";
 export { SITE_DEFAULTS };
 import { SIZES, ACTIVE } from "./geo.js";
 import { makePlan, miniHTML, WAY, WAY2 } from "./plan.js";
 import { head, foot, waHref, ICON } from "./home-view.js";
 import SQUARE from "./block-views.json";
-import { setHome, keepPlace, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
+import { setHome, keepPlace, ownStep, stepOver, placeNow, placeOf, canFly, landPoint, landSheet, flyIn, flyOut, mapModeOff, stageAsleep, homePlace, goTo } from "./home.js";
 
 // One home page. The names of its sections work as addresses (#prices), and so do the names of the old pages.
 const OLD = { experience: "home", blocks: "numbers", outlook: "prices", contact: "book" };
@@ -39,7 +39,7 @@ export function siteModel() {
 // It opens over the home page in one movement: the camera of the live land flies straight to the block or the plot, the plan comes
 // in over the land at its true place, and a sharp drawing with the numbers waits at the end. "Back" is the same way up.
 // The drawing itself and its movements are in src/plan.js; this part opens it, closes it and shows the card of a plot.
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches, phone = () => innerWidth <= 760;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms)), frame = () => new Promise((r) => requestAnimationFrame(r));
 const soft = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const saved = () => (S.account && S.account.saved) || [];
@@ -51,9 +51,9 @@ let P = null;            // the open plan (src/plan.js)
 let turn = 0;            // each opening, search and closing has its number: an older one stops
 let arriving = false;    // the view is still on its way to the plot: its card waits
 let before = null;       // the button that opened the plan: the focus goes back to it
-let pushed = false, from = [0, 0]; // the plan has its own step in the history, so the Back button of a phone closes it
+let pushed = false, from = null, gone = -1e9; // the plan has its own step in the history, so the Back button of a phone closes it. from: the place of the page under it (src/home.js, placeNow). gone: when the plan closed
 const layerOf = () => document.querySelector(".xmaplayer");
-const hold = () => { if (innerWidth === from[0] && Math.abs(scrollY - from[1]) > 1) scrollTo({ top: from[1], behavior: "instant" }); }; // a step back makes some browsers go to the start of the section
+const hold = () => { const y = placeOf(from); if (y != null && Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: "instant" }); }; // a step back makes some browsers go to the start of the section, and after a turn of the phone to a wrong place
 
 function layerHTML(at) {
   return `<div class="xmaplayer whole" role="dialog" aria-modal="true" aria-label="The numbered plan" tabindex="-1">
@@ -86,8 +86,9 @@ function drawCard() {
   if (old && !old.classList.contains("bye")) { c.classList.add("still"); old.replaceWith(c); } else { if (old) old.remove(); box.append(c); }  // from plot to plot the card stays, only its words change
   if (keep) { const e = c.querySelector("[data-saveplot]"); if (e) e.focus({ preventScroll: true }); }
 }
-function cardHeight(id) { // on a phone the plot stands in the middle of the part above its card
-  const box = layerOf().querySelector(".cards"), t = document.createElement("div"), was = S.sitePlot; t.style.cssText = "position:absolute;left:0;right:0;visibility:hidden"; S.sitePlot = id; t.innerHTML = cardHTML(id); S.sitePlot = was; box.append(t); const h = t.firstElementChild.offsetHeight; t.remove(); return h;
+function cardBox(id) { // where the card of this plot will stand in the window (left, top, right, bottom): the plot comes to the middle of the part that it leaves free
+  const l = layerOf(), box = l.querySelector(".cards"), t = document.createElement("div"), was = S.sitePlot; t.style.cssText = "position:absolute;left:0;right:0;visibility:hidden"; S.sitePlot = id; t.innerHTML = cardHTML(id); S.sitePlot = was; box.append(t); const h = t.firstElementChild.offsetHeight; t.remove();
+  const r = box.getBoundingClientRect(), o = l.getBoundingClientRect(); return [r.left - o.left, r.bottom - o.top - h, r.right - o.left, r.bottom - o.top];
 }
 // a phone closes its keyboard first, then the window is measured (while the keyboard is there, some browsers show half a window)
 async function keyboardGone() {
@@ -100,7 +101,7 @@ function stand() { // the flight is over: the plan stands still and answers. The
   p.land().then(() => { if (P !== p || l.dataset.closing) return; l.classList.add("solid"); document.body.classList.add("mapopen"); stageAsleep(true); });
 }
 // the plots of one size as gold light. No plot of this size in the window, or nearly none in this block: the whole plan comes back
-let sized = null;                                                                                 // a size that waits for the file of the plan
+let sizing = 0, sized = null;                                                                                 // a size that waits for the file of the plan
 const ofSize = (b, z) => G.geo.blocks[b].plots.filter((p) => p.size === z).length, few = (b, z) => ofSize(b, z) < 10;
 function bySize(z) {
   if (!P) return; const l = layerOf(), qb = l.querySelector("#qb"), b = where[0]; l.querySelector("#qs").value = z || ""; P.light(z || null); for (const e of l.querySelectorAll("[data-goblock]")) e.classList.toggle("less", !!z && few(e.dataset.goblock, z));
@@ -112,25 +113,30 @@ let where = [null, true, false];                                                
 function helpLine() { // what the visitor sees, and what a tap does now
   const l = layerOf(), [b, far, small] = where, z = P && P.lit, t = z && SIZES[z].label; if (!l) return;
   l.querySelector(".xblocks p").textContent = !z ? (far ? "Choose a block, or type a plot number." : small ? "Tap the land to see the plot numbers." : "Tap a plot to see its details.")
-    : b && !far && !ofSize(b, z) ? `Block ${b} has no ${t} plots.` : !far && !flying && !P.sees() ? `No ${t} plots in this part.` : `Gold: ${t}. ${far ? "Tap to go closer." : small ? "Tap to see numbers." : "Tap a plot for details."}`;
+    : b && !far && !ofSize(b, z) ? `Block ${b} has no ${t} plots.` : !flying && !P.sees() ? `No ${t} plots in this part.` : `Gold: ${t}. ${far ? "Tap to go closer." : small ? "Tap to see numbers." : "Tap a plot for details."}`;
 }
 // a new wish in the middle of the way in: the flight ends first, then the plan moves on (a cut in the air looks like a fault)
 let flying = false, next = null, again = null, part = [0.36, 0.66];                              // part: in this part of the flight the plan comes over the land
-const goBlock = (b, at) => { if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; const v = P.blockView(b, at); P.choose(b); P.go(v); };   // on a phone the first tap on a block shows all of it, the second one its numbers
+const goBlock = (b, at) => { noError(); if (flying) { next = () => goBlock(b, at); return; } turn++; stand(); S.findBlock = b; arriving = false; S.sitePlot = null; renderLayer(); const l = layerOf(); l.querySelector("#q").value = ""; l.querySelector("#qb").value = b; const v = P.blockView(b, at); P.choose(b); P.go(v); };   // on a phone the first tap on a block shows all of it, the second one its numbers
 async function goPlot(id) { // from the place where the visitor is to a plot
   if (flying) { next = () => goPlot(id); P.pick(id); P.aim(id); return; }
   const my = ++turn; stand(); S.findBlock = G.geo.plots[id].block; S.sitePlot = null; arriving = true; renderLayer(); await keyboardGone(); if (my !== turn || !P) return;
-  S.sitePlot = id; P.resize(); P.choose(S.findBlock); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardHeight(id))); if (my === turn && P) arrive();
+  S.sitePlot = id; P.resize(); P.choose(S.findBlock); P.pick(id); P.aim(id); await P.go(P.plotView(id, cardBox(id))); if (my === turn && P) arrive();
 }
 function arrive() { arriving = false; drawCard(); P.found(); }
 const handlers = {
-  onPlot(id) { // a tap: the card opens. The view moves only when the plot is under the card or too small to read
+  onPlot(id) { // a tap: the card opens. The view moves only when the plot is under the card or a button, or too small to read
     if (!id) { if (S.sitePlot) { S.sitePlot = null; renderLayer(); } return; }
     turn++; arriving = false; S.sitePlot = id; S.findBlock = G.geo.plots[id].block; P.choose(S.findBlock); P.aim(null); renderLayer();
-    const p = G.geo.plots[id], v = P.view, k = innerWidth / v[2], x = (p.cx - v[0]) * k, y = (p.cy - v[1]) * k, foot = phone() ? cardHeight(id) : 0, wide = innerWidth, high = innerHeight;
-    if (k * p.sh < 14 || x < 36 || x > wide - 36 || y < 110 || y > high - foot - 36 || (!phone() && x < 0.047 * wide + 460 && y > high - 330)) P.go(P.plotView(id, foot));
+    const p = G.geo.plots[id], v = P.view, k = innerWidth / v[2], X = p.pts.map((q) => (q[0] - v[0]) * k), Y = p.pts.map((q) => (q[1] - v[1]) * k), c = cardBox(id), [x0, y0, x1, y1] = [Math.min(...X) + 8, Math.min(...Y) + 8, Math.max(...X) - 8, Math.max(...Y) - 8];
+    const under = (l, t, r, b) => x1 > l && x0 < r && y1 > t && y0 < b, seen = [...layerOf().querySelectorAll(".mini,.zoom,.looks,.bysize,.xblocks")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect());
+    if (k * p.sh < 14 || x0 < 0 || x1 > innerWidth || y0 < layerOf().querySelector(".xbar").offsetHeight || y1 > innerHeight || under(...c) || seen.some((r) => under(r.left, r.top, r.right, r.bottom))) P.go(P.plotView(id, c));
   },
   onBlock: (b, at) => goBlock(b, at),
+  onSize() { // the phone was turned: as soon as the window stands still, the plot comes to the free part beside its card, or the whole plan fills the window again
+    if (!P || !P.resize()) return; clearTimeout(sizing); const p = P, my = turn;
+    sizing = setTimeout(() => { if (P !== p || my !== turn || flying || arriving) return; if (S.sitePlot) P.go(P.plotView(S.sitePlot, cardBox(S.sitePlot)), 260); else if (layerOf().classList.contains("whole")) P.go(P.whole(), 260); }, 110);
+  },
   onView(b, far, small) { // the letters, the search and the small picture say which block this is
     const l = layerOf(); if (!l) return; where = [b, far, small]; helpLine(); for (const e of l.querySelectorAll("[data-goblock]")) e.setAttribute("aria-pressed", e.dataset.goblock === b);
     const s = l.querySelector("#qb"); if (b && document.activeElement !== s && !l.querySelector("#q").value) s.value = b;
@@ -147,13 +153,16 @@ export async function openMap(b, pt, plot, back, size) {
     waiting = b === "all" ? "plan" : "plan-" + b.toLowerCase(); asked = performance.now(); sized = size; uncover(); return toast("The plan is loading. It opens in a moment.");
   }
   const site = document.querySelector("[data-home]"); if (!site || (b !== "all" && !G.geo.blocks[b])) return;
-  const my = ++turn, at = pt ? landPoint(pt) : null; from = [innerWidth, scrollY]; before = back || document.activeElement;
-  if (!/^#plan/.test(location.hash)) { keepPlace(); history.pushState({ plan: 1 }, ""); pushed = true; }
+  const my = ++turn, at = pt ? landPoint(pt) : null; from = placeNow(); before = back || document.activeElement; oneTap();
+  if (!/^#plan/.test(location.hash)) { keepPlace(); ownStep({ plan: 1 }); pushed = true; }
   S.mapOpen = b; S.sitePlot = null; S.findBlock = b === "all" ? null : b; arriving = !!plot; shown = ""; size = size || sized; sized = null; where = [plot ? plot.split("-")[0] : S.findBlock, !plot && b === "all", false];
-  const t = document.createElement("div"); t.innerHTML = layerHTML(plot ? plot.split("-")[0] : b === "all" ? "A" : b); const layer = t.firstElementChild; site.append(layer); if (plot) layer.querySelector("#q").value = plot.split("-")[1] || "";
+  const t = document.createElement("div"); t.innerHTML = layerHTML(plot ? plot.split("-")[0] : b === "all" ? "A" : b); const layer = t.firstElementChild, strip = layer.querySelector(".xblocks"), looks = layer.querySelector(".looks"), mini = layer.querySelector(".mini"); site.append(layer);
+  if (plot) layer.querySelector("#q").value = plot.split("-")[1] || "";
+  // the height of the letters, and with very large text the small map makes room for "Official plan"
+  const room = new ResizeObserver(() => { layer.style.setProperty("--strip", strip.offsetHeight + "px"); const a = looks.getBoundingClientRect(), b = mini.getBoundingClientRect(); layer.classList.toggle("tight", b.width > 0 && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom); }); for (const e of [strip, looks, layer]) room.observe(e);
   document.body.style.setProperty("--bar", innerWidth - document.documentElement.clientWidth + "px"); document.body.classList.add("mapmode"); document.body.classList.toggle("mapover", !byLink() && !canFly()); // the page fades away and does not scroll. No live land in the window (the lower half of the page): the page stays, and the plan comes in over it
   if (plot) await keyboardGone(); if (my !== turn) return;
-  P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardHeight(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
+  P = makePlan(layer, handlers); const view = plot ? P.plotView(plot, cardBox(plot)) : b === "all" ? P.whole() : P.blockView(b, at), win = [layer.clientWidth, layer.clientHeight];
   const own = plot ? plot.split("-")[0] : b === "all" ? null : b; if (own) { P.choose(own); handlers.onView(own, false, !plot && innerWidth < innerHeight); } if (plot) { S.sitePlot = plot; P.pick(plot); }   // the letter of the block, its outline and its line of help are there from the start
   flying = true; next = null; let here = false; const come = () => { if (here || my !== turn) return; here = true; layer.classList.add("in"); if (plot && !next) arrive(); if (size) bySize(size); };   // the card and the buttons come while the view settles
   if (byLink() && SQUARE[b]) { // the plan starts at the place of the picture, takes over from it, and moves to its first view
@@ -180,29 +189,33 @@ export function findPlot(b, n) {
   if (!G.geo.plots[b + "-" + n]) { const k = G.geo.blocks[b].plots.map((p) => p.num).filter((v) => v != null); l.querySelector("#q").select(); return say(`Block ${b} has no plot ${n}. Its numbers go from ${Math.min(...k)} to ${Math.max(...k)}.`); }
   say(""); if (!matchMedia("(pointer:fine)").matches && document.activeElement) document.activeElement.blur(); goPlot(b + "-" + n);
 }
+const noError = () => { const m = document.querySelector(".xerr"); if (m && !m.hidden) { m.hidden = true; document.getElementById("q").setAttribute("aria-invalid", "false"); } }; // the visitor goes on: the message about a wrong number does not stay
 function put() { uncover(); const l = layerOf(); if (P) P.dispose(); P = null; flying = false; next = null; if (l) l.remove(); S.mapOpen = null; arriving = false; document.body.classList.remove("mapopen", "mapmode", "mapback", "mapover"); }
 export async function closeMap() {
   const layer = layerOf(); if (!S.mapOpen || !layer || layer.dataset.closing) return;
-  const [a, z] = flying ? part : [0.4, 0.8]; turn++; flying = false; next = null; if (pushed) { pushed = false; history.back(); }
-  layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) { P.aim(null); P.light(null); } drawCard(); // the plot stays rose until the plan is gone
-  document.body.classList.remove("mapopen"); from[1] = homePlace(from[1]); hold(); stageAsleep(false);
+  const [a, z] = flying ? part : [0.4, 0.8]; turn++; flying = false; next = null; if (pushed) { pushed = false; gone = performance.now(); history.back(); }
+  oneTap(); layer.dataset.closing = 1; layer.classList.add("out"); layer.classList.toggle("quiet", !!S.sitePlot); layer.inert = true; arriving = false; S.sitePlot = null; if (P) { P.aim(null); P.light(null); } drawCard(); // the plot stays rose until the plan is gone
+  document.body.classList.remove("mapopen"); let y = placeOf(from);
+  if (y != null) { if (from.w !== innerWidth && before && before.closest && before.closest(".paper")) { const r = before.getBoundingClientRect(); y = Math.round(r.top + scrollY - (innerHeight - r.height) / 2); } from = { w: innerWidth, y: homePlace(y, from.w !== innerWidth && before) }; } hold(); // after a turn of the phone: the row that the visitor tapped stands in the middle
+  stageAsleep(false);
   const fly = P && canFly(); document.body.classList.toggle("mapover", !fly);
   if (fly) { const p = P, win = [layer.clientWidth, layer.clientHeight]; layer.classList.remove("in", "solid"); p.ahead(WAY.map((f) => landSheet(f, p.view, win)).reverse()); await flyOut(p.view, win, (m, f) => { p.follow(m, soft(a, z, f)); if (f < 0.1) document.body.classList.add("mapback"); /* the words come when the land is nearly still, never over a moving picture */ }, 1200); }
   else { layer.classList.add("fadeout"); await wait(240); }
-  put(); hold(); mapModeOff();
+  put(); hold(); mapModeOff(); stepOver();
   if (/^#plan/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   if (before && before.isConnected && before !== document.body) before.focus({ preventScroll: true });
   if (again) { const q = again; again = null; openMap(...q); }
 }
 // a link in the plan ("Book a call about this plot") leaves it at once
-export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); hooks.render(); return step; }
+export function leaveMap() { const step = pushed; pushed = false; turn++; put(); mapModeOff(); stepOver(); hooks.render(); return step; }
 if (typeof window !== "undefined") {
   for (const [k, by] of [["pointerdown", true], ["keydown", false]]) addEventListener(k, () => document.body.classList.toggle("byhand", by), { capture: true, passive: true });
-  addEventListener("popstate", () => { if (!S.mapOpen) return; requestAnimationFrame(hold); if (pushed) { pushed = false; closeMap(); } });
+  addEventListener("popstate", () => { if (!S.mapOpen && performance.now() - gone > 500) return; requestAnimationFrame(hold); if (S.mapOpen && pushed) { pushed = false; closeMap(); } });
   addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-goblock],[data-show]"); if (!t || !P || !layerOf().contains(t)) return; if (t.dataset.goblock) return goBlock(t.dataset.goblock);
     P.show(t.dataset.show); for (const b of layerOf().querySelectorAll("[data-show]")) b.setAttribute("aria-pressed", b.dataset.show === P.look); });
-  addEventListener("change", (e) => { if (e.target.id === "qs" && S.mapOpen) bySize(e.target.value); });
-  addEventListener("input", (e) => { if (e.target.id === "q" && S.mapOpen) { const m = document.querySelector(".xerr"); if (m) m.hidden = true; e.target.setAttribute("aria-invalid", "false"); } });
+  addEventListener("change", (e) => { if (S.mapOpen && /^q[sb]$/.test(e.target.id)) { noError(); if (e.target.id === "qs") bySize(e.target.value); } });
+  addEventListener("input", (e) => { if (e.target.id === "q" && S.mapOpen) noError(); });
+  addEventListener("pointerdown", (e) => { if (S.mapOpen && !(e.target.closest && e.target.closest(".mapsearch"))) noError(); }, { capture: true, passive: true });
   addEventListener("keydown", (e) => {
     if (!S.mapOpen) return;
     if (e.key === "Escape") { if (S.sitePlot && !arriving) { S.sitePlot = null; hooks.render(); } else closeMap(); }
