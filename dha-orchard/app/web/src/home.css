@@ -50,7 +50,7 @@
   --disp:"Gloock","Gloock R",Georgia,serif;--body:"Instrument Sans","Instrument R",system-ui,-apple-system,"Segoe UI",sans-serif;
   --out:cubic-bezier(.23,1,.32,1);--enter:cubic-bezier(.16,1,.3,1);--move:cubic-bezier(.77,0,.175,1);--sheet:cubic-bezier(.32,.72,0,1);
   --m:max(clamp(20px,4.6vw,88px),(100vw - 1760px)/2,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); /* the page margin, the same for every section. On a phone on its side it is at least as wide as the camera island */
-  --hdr:80px;--ry:calc(50vh - .145*max(100vh,41.67vw));   /* the ridge of the hills in the first picture: its place on the screen, also where the picture is cropped (41.67vw: the height of the picture when it is as wide as the screen) */
+  --hdr:80px;--sar:env(safe-area-inset-right,0px);--ry:calc(50vh - .145*max(100vh,41.67vw));   /* the ridge of the hills in the first picture: its place on the screen, also where the picture is cropped (41.67vw: the height of the picture when it is as wide as the screen) */
   color:var(--abyss);background:var(--abyss);font:400 17px/1.55 var(--body);font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased;
   display:block;min-height:0;position:relative;isolation:isolate
 }
@@ -97,8 +97,8 @@
 .stage .lite{overflow:hidden;pointer-events:none}.stage.live .lite{transition-duration:.25s}.stage .lite img,.stage .lite canvas{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .25s linear}.stage .lite canvas{inset:auto;left:0;top:0;width:auto;height:auto;will-change:transform}
 .heaven{position:absolute;left:50%;top:50%}.heaven>div{position:absolute;left:-50px;top:-50px;width:100px;height:100px;visibility:hidden;transition:transform .25s linear,opacity .25s linear;will-change:transform}.heaven i,.stage .lite .heaven canvas{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;opacity:1;visibility:inherit;transition:opacity .25s linear}
 .heaven .hi{left:-300%;top:-300%;width:700%;height:700%;opacity:calc(1 - var(--deep));background:radial-gradient(circle closest-side,#FFFEF9 14%,rgba(255,254,248,.95) 20%,rgba(255,253,246,.76) 29%,rgba(255,252,243,.46) 43%,rgba(255,251,240,.22) 59%,rgba(255,250,238,.08) 78%,rgba(255,250,238,0))}
-.heaven .lo{opacity:var(--deep);background:#FAF0A5}.heaven .sun .ring{left:-200%;top:-200%;width:500%;height:500%;opacity:calc(var(--deep)*var(--seen));background:radial-gradient(circle closest-side,rgba(251,226,132,.95) 19%,rgba(249,217,118,.7) 28%,rgba(246,205,104,.42) 42%,rgba(243,192,92,.18) 62%,rgba(240,182,84,0))}
-.heaven .moon .ring{left:-250%;top:-250%;width:600%;height:600%;background:radial-gradient(circle closest-side,rgba(196,214,232,.34) 16%,rgba(170,196,222,.2) 27%,rgba(150,182,212,.1) 48%,rgba(140,172,205,.03) 74%,rgba(140,172,205,0))}.stage .lite .heaven .warm{opacity:var(--deep)}
+.heaven .lo{opacity:var(--deep);background:radial-gradient(circle closest-side,#FDFCE2 0,#FDFBDF 50%,#FDFAD5 80%,#FDF8C1 94%,#FDF28D)}.heaven .sun .ring{left:-200%;top:-200%;width:500%;height:500%;opacity:calc(var(--deep)*var(--seen));background:radial-gradient(circle closest-side,rgba(253,231,140,.72) 17%,rgba(252,228,130,.56) 22%,rgba(252,225,124,.3) 40%,rgba(251,222,118,.13) 60%,rgba(250,218,112,.04) 80%,rgba(250,216,110,0))}
+.heaven .moon .ring{left:-250%;top:-250%;width:600%;height:600%;opacity:calc(1 - .75*var(--deep));background:radial-gradient(circle closest-side,rgba(196,214,232,.34) 16%,rgba(170,196,222,.2) 27%,rgba(150,182,212,.1) 48%,rgba(140,172,205,.03) 74%,rgba(140,172,205,0))}.heaven .moon .ring.warm{background:radial-gradient(circle closest-side,rgba(236,190,128,.36) 16%,rgba(214,170,122,.2) 27%,rgba(190,150,118,.09) 48%,rgba(180,145,118,.03) 74%,rgba(180,145,118,0))}.stage .lite .heaven .warm{opacity:var(--deep)}
 /* the shade keeps the text readable; it never covers the block in focus */
 .stage .shade{position:absolute;inset:0;pointer-events:none}
 .stage .shade::before,.stage .shade::after{content:"";position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
@@ -139,9 +139,9 @@
 .hdr[data-tone="light"]{color:#fff}
 .hdr::before,.hdr::after{content:"";position:absolute;inset:0;z-index:-1;opacity:0;pointer-events:none;transition:opacity .2s ease} /* two layers, a soft shade and a full colour: each keeps its colour while it fades, so words and ground change together */
 .hdr[data-tone="light"]::before,.hdr[data-tone="dark"]::after,.hdr[data-tone="paper"]::after{opacity:1}
-.hdr::before{background:linear-gradient(180deg,rgba(6,37,42,.72) 0%,rgba(6,37,42,.7) 18%,rgba(6,37,42,.65) 34%,rgba(6,37,42,.54) 47%,rgba(6,37,42,.39) 60%,rgba(6,37,42,.22) 73%,rgba(6,37,42,.08) 86%,rgba(6,37,42,0) 100%);bottom:-64px} /* white words on a bright sky: 4.5 to 1 */
+.hdr::before{--c:6 37 42;background:linear-gradient(180deg,rgb(var(--c)/.72) 0%,rgb(var(--c)/.7) 18%,rgb(var(--c)/.65) 34%,rgb(var(--c)/.54) 47%,rgb(var(--c)/.39) 60%,rgb(var(--c)/.22) 73%,rgb(var(--c)/.08) 86%,rgb(var(--c)/0) 100%);bottom:-64px} /* white words on a bright sky: 4.5 to 1 */
 @media (max-height:780px){.hdr::before{bottom:-34px}} /* a low window: the heading of the prices stands close under the menu */
-.hdr::before{transform-origin:50% 0;transition:opacity .2s ease,transform .3s ease}.hm.nightsky .hdr::before{transform:scaleY(.62)} /* the night sky is dark itself: a short shade is enough, so it does not lie on the headline */
+.hdr::before{transform-origin:50% 0;transition:opacity .2s ease,transform .3s ease}.hm.nightsky .hdr::before{--c:4 22 50;transform:scaleY(.62)} /* the night sky is dark itself: a short shade in its own blue is enough, so it does not lie on the headline */
 .hdr[data-tone="dark"]{color:#fff}.hdr::after{background-color:var(--abyss);transition:opacity .2s ease,background-color 0s .2s}.hdr:is([data-tone="dark"],[data-tone="paper"])::after{transition:opacity .2s ease,background-color .2s ease}
 .hdr[data-tone="paper"]::after{background-color:var(--mist);box-shadow:0 1px 0 rgba(6,37,42,.12)}
 .hdr.away{transform:translateY(-110%)}
@@ -176,7 +176,7 @@
 .stage.sign ~ main .mega{color:transparent} /* the picture draws the same words behind the hills */
 .heroend{position:absolute;left:var(--m);bottom:clamp(26px,5vh,54px);width:min(560px,100% - 2*var(--m));color:#fff;display:grid;gap:22px}
 /* the living light of the first screen (src/land-life.js): at night the words on the sky turn light; the strip of hills is a picture of the day, so it goes */
-.hm.living .ridge{opacity:0}.hm .mega{transition:color .2s ease,opacity .3s ease}.hm.nightsky .mega{color:var(--mist)}
+.hm.living .ridge{opacity:0}.hm .mega{transition:color .2s ease,opacity .3s ease;transform-origin:0 0}.hm.easy .mega{transition:color .2s ease,opacity .3s ease,translate .25s linear,scale .25s linear}.hm.nightsky .mega{color:var(--mist)} /* in the evening the headline makes room for the sun and the moon: it goes up and gets a little smaller (home.js, stepAside) */
 .hm .sun{opacity:0;visibility:hidden}.hm .sun.in{opacity:1;visibility:visible;transition:background-color .16s ease,transform .12s ease,opacity .6s ease}
 .sun svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sun .day,.nightsky .sun .moon{display:none}.nightsky .sun .day{display:block}
 .heroend .lead{max-width:20.5em}.heroend .ask{display:block;margin-top:.35em;text-wrap:balance}.heroend .ask b{font-weight:600}.heroend .when{white-space:nowrap}
@@ -851,6 +851,8 @@
 @media (max-width:760px) and (max-height:480px) and (min-aspect-ratio:190001/200000){ /* a small phone on its side */
   .hm .mega{font-size:min(5.6vw,(var(--ry) - var(--hdr))/1.15);bottom:calc(100svh - var(--ry) + .15em)}.mega :is(.ln,.l2 .ln){display:inline}.mega .br{display:none}.heroend{gap:8px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}.heroend{right:auto;width:min(340px,54vw)}.hm .heroend .lead,.hm .truth{max-width:none}.heroend .ask{margin-top:0}.hm .heroend .lead{font-size:16px;line-height:1.4}.hm .lead .full{display:none}.hm .lead .short{display:inline}.hm .heroend .btn{min-height:44px;padding:0 17px;font-size:16px}.hm .truth{font-size:14px}
   .heroend::before{display:none}.stage .shade::before{background:linear-gradient(90deg,rgba(6,37,42,0.930) 34.0%,rgba(6,37,42,0.904) 37.8%,rgba(6,37,42,0.833) 41.6%,rgba(6,37,42,0.729) 45.4%,rgba(6,37,42,0.603) 49.2%,rgba(6,37,42,0.465) 53.0%,rgba(6,37,42,0.327) 56.8%,rgba(6,37,42,0.201) 60.6%,rgba(6,37,42,0.097) 64.4%,rgba(6,37,42,0.026) 68.2%,rgba(6,37,42,0.000) 72.0%);-webkit-mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%);mask-image:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.5) 39%,#000 50%)}
+  .ridge{-webkit-mask-image:linear-gradient(180deg,#000 calc(var(--ry) + .5vh),transparent calc(var(--ry) + 4vh));mask-image:linear-gradient(180deg,#000 calc(var(--ry) + .5vh),transparent calc(var(--ry) + 4vh))} /* the hills in front of the headline end at once: the first line of words stands close under them, on the dark ground */
+  @media (min-height:341px){.stage .shade::before{-webkit-mask-image:linear-gradient(180deg,transparent calc(var(--ry) + 1.5vh),rgba(0,0,0,.5) calc(var(--ry) + 7vh),#000 calc(var(--ry) + 12.5vh));mask-image:linear-gradient(180deg,transparent calc(var(--ry) + 1.5vh),rgba(0,0,0,.5) calc(var(--ry) + 7vh),#000 calc(var(--ry) + 12.5vh))}}@media (max-height:340px){.stage .shade::before{background-size:116% 100%}} /* the dark ground begins at the hills, so the sun behind them stays clean. In a lower window the words stand on the hills and need it */
   .pan{grid-template-columns:auto minmax(0,11.6em) minmax(0,1fr)}.pan .outl{grid-area:1/3/3/4;margin:0}}
 @supports not (height:100lvh){.hm .mega{bottom:calc(100vh - var(--ry) - .05em)}} /* browsers before 2022 */
 

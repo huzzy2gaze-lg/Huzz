@@ -1,5 +1,5 @@
 # Files of the light version of the living first screen (src/land-lite.js):
-#   python3 tools/land/lite.py <folder with low-w.png, dusk-w.png, late-w.png, early-w.png and the same with -p>      -> public/land/lite-<name>-<p|w>.webp
+#   python3 tools/land/lite.py <folder with low-w.png, red-w.png, dusk-w.png, late-w.png, early-w.png and the same with -p>      -> public/land/lite-<name>-<p|w>.webp
 #   python3 tools/land/lite.py cloud                                                                                   -> public/land/lite-cloud.webp
 # The cloud picture holds only the shade (one dark colour, more or less transparent). It is one round: its right edge fits its left edge, so the page puts several side by side and moves them.
 # Its upper edge is the far side of the land: there the shade gets thin, so that no line shows under the hills.
@@ -32,5 +32,5 @@ if __name__ == '__main__':
     if sys.argv[1] == 'cloud': p = f'{OUT}/lite-cloud.webp'; cloud().save(p, quality=20, alpha_quality=70, method=6); print(p, os.path.getsize(p))
     else:
         for v, size in SIZE.items():
-            for n in ('low', 'dusk', 'late', 'early'):
+            for n in ('low', 'red', 'dusk', 'late', 'early'):
                 p = f'{OUT}/lite-{n}-{v}.webp'; Image.open(f'{sys.argv[1]}/{n}-{v}.png').convert('RGB').resize(size, Image.LANCZOS).save(p, quality=66 if n != 'late' else 72, method=6); print(p, os.path.getsize(p))

@@ -4,10 +4,10 @@
 // from the same camera (tools/land/lite.cjs, tools/land/lite.py), and they come and go at the same moments as the light in src/land-life.js.
 // The shade of the clouds is one small picture on a flat plane, the ground. The browser itself moves this plane and draws it in
 // perspective (CSS): near clouds go fast, far clouds go slowly. That is little work, so a weak phone does it too.
-import { BOX, SKYLINE, SEA, cover, orbs, journey } from "./land-sky.js";
+import { BOX, SKYLINE, SEA, cover, orbs, journey, place, aside, follow, words } from "./land-sky.js";
 
 const ROUND = 66, EVENING = 14, NIGHT = 46, REST = 170;                              // seconds, as in src/land-life.js. REST: so long without a sign of the visitor, then the clouds stop (battery)
-const NAMES = ["low", "dusk", "late", "early"];                                      // the last sun, the first lamps, the night, the first sun of the next day
+const NAMES = ["low", "red", "dusk", "late", "early"];                               // the last sun, the red sky after it, the first lamps, the night, the first sun of the next day
 // The camera of the first picture (public/land/land.json, hero-w and hero-p) for a picture 1000 px high. box: its size. f: focal length. y: the horizon. up: how high the camera is
 // above the ground, in units of the land (337 m). far: how deep the plane is, wide: how wide one round of clouds is. n: rounds side by side. px: pixels of one round. s: seconds for
 // one round. at: where the clouds start: first the scheme lies in the sun, then the first shade comes over it
@@ -19,16 +19,16 @@ const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a
 
 // how much of each picture is there at a moment t of the day. A picture stays until the next one covers it. sun: the picture of the first sun is there; without it the day comes straight out of the night
 export function mixAt(t, sun = true) {
-  if (t <= NIGHT) return { low: t < 27.4 ? smooth(EVENING, 20.5, t) : 0, dusk: t < 34 ? smooth(20.8, 26.6, t) : 0, late: smooth(26.2, 33.2, t), early: 0, shade: 1 - smooth(16, 25, t), night: t > 29 };
-  return { low: 0, dusk: 0, late: sun ? +(t < 59) : 1 - smooth(54, 62, t), early: sun ? smooth(51.6, 58.2, t) * (1 - smooth(59.4, 65.6, t)) : 0, shade: smooth(59, 65, t), night: t < (sun ? 55.2 : 57.4) };
+  if (t <= NIGHT) return { low: t < 24 ? smooth(EVENING, 20, t) : 0, red: t < 27.6 ? smooth(20.4, 23.5, t) : 0, dusk: t < 34.8 ? smooth(24, 27.2, t) : 0, late: smooth(27.4, 34.6, t), early: 0, shade: 1 - smooth(16, 24, t), night: t > 26 };
+  return { low: 0, red: 0, dusk: 0, late: sun ? +(t < 59) : 1 - smooth(54, 62, t), early: sun ? smooth(51.6, 58.2, t) * (1 - smooth(59.4, 65.6, t)) : 0, shade: smooth(59, 65, t), night: t < (sun ? 55.2 : 57.4) };
 }
 
 // the face of the moon as in src/land-shaders.js: pale high in the sky, warm at the hills
-function face(name, light) {
+function face(name, light, grey) { // grey: how dark its seas are
   const n = 96, e = document.createElement("canvas"); e.className = name; e.width = e.height = n; const g = e.getContext("2d"), d = g.createImageData(n, n);
   for (let i = 0; i < n * n; i++) {
     const x = ((i % n) + 0.5) / (n / 2) - 1, y = 1 - (Math.floor(i / n) + 0.5) / (n / 2), r = Math.hypot(x, y); if (r > 1.02) continue; const u = x + 0.04 * Math.sin(7 * y + 2) + 0.03 * Math.sin(13 * x + 5 * y), v = y + 0.04 * Math.sin(8 * x + 1) + 0.03 * Math.sin(11 * y - 6 * x);
-    const sea = 0.92 * smooth(0.3, 0.95, SEA.reduce((q, s) => q + Math.exp((-0.75 * ((u - s[0]) ** 2 + (v - s[1]) ** 2)) / s[2] ** 2), 0)), k = (1 - 0.55 * sea) * (0.74 + 0.26 * Math.sqrt(Math.max(0, 1 - r * r)));
+    const sea = 0.92 * smooth(0.13, 1.17, SEA.reduce((q, s) => q + Math.exp((-0.75 * ((u - s[0]) ** 2 + (v - s[1]) ** 2)) / s[2] ** 2), 0)), k = (1 - grey * sea) * (0.6 + 0.4 * Math.sqrt(Math.max(0, 1 - r * r)));
     for (let c = 0; c < 3; c++) d.data[4 * i + c] = 255 / (1 + (light[c] * k) ** -1.2121); d.data[4 * i + 3] = 255 * Math.min(1, Math.max(0, ((1 - r) * n) / 2 + 0.5));
   }
   g.putImageData(d, 0, 0); return e;
@@ -36,12 +36,13 @@ function face(name, light) {
 
 // stage: the layer with the pictures. before: the layer over them. set: "w" or "p". ver: "?v=…"
 // onSky(says, eve): says is as in src/land-life.js: "" (only clouds), "day" or "night", + " ready" when the evening can come. eve: the light is no longer the light of the day
-export function makeLite({ stage, before, set, ver = "", onSky }) {
+// onAside({ q, up }): the headline makes room for the sun and the moon (src/land-sky.js, words)
+export function makeLite({ stage, before, set, ver = "", onSky, onAside }) {
   const box = document.createElement("div"); box.className = "still lite"; box.dataset.still = "hero"; box.setAttribute("aria-hidden", "true");
   box.innerHTML = NAMES.map((n) => `<img class="${n}" alt="">`).join(""); stage.insertBefore(box, before);
   const pic = {}, ready = new Set(), was = {}; for (const n of NAMES) pic[n] = box.querySelector("." + n);
-  let t = 0, here = false, full = false, dead = false, clock = 0, last = 0, spent = 0, soft = 0, says = "", eve = false, hold = null, way = null, k = 1, busy = false, tries = 0, back = 0, wind = null, air = null, sky = null, spot = null, size = null, tile = null, weak = false;
-  const dark = () => ready.has("low") && ready.has("dusk") && ready.has("late"), rest = () => spent > REST && (!!hold || !full || (t > 3 && t < EVENING));
+  let t = 0, here = false, full = false, dead = false, clock = 0, last = 0, spent = 0, soft = 0, says = "", eve = false, hold = null, way = null, k = 1, busy = false, tries = 0, back = 0, wind = null, air = null, sky = null, raw = null, spot = null, size = null, room = 0, kept = false, tile = null, weak = false;
+  const dark = () => ["low", "red", "dusk", "late"].every((n) => ready.has(n)), rest = () => spent > REST && (!!hold || !full || (t > 3 && t < EVENING));
 
   // ---- the plane with the clouds
   function ground() {
@@ -57,11 +58,12 @@ export function makeLite({ stage, before, set, ver = "", onSky }) {
   function heavens() {
     if (sky) sky.remove(); const [w, h] = BOX[set], l = SKYLINE[set]; sky = document.createElement("div"); sky.className = "heaven";
     sky.style.cssText = `width:${w}px;height:${h}px;margin:${-h / 2}px 0 0 ${-w / 2}px;clip-path:polygon(0 0,${l.map((y, i) => `${((i / (l.length - 1)) * w).toFixed(1)}px ${y / 2}px`).join()},${w}px 0)`;
-    sky.innerHTML = `<div class="sun"><i class="hi"></i><i class="ring"></i><i class="lo"></i></div><div class="moon"><i class="ring"></i></div>`; sky.lastChild.append(face("pale", [6.4, 6.1, 5.3]), face("warm", [4.8, 2.5, 0.95])); box.append(sky); fit();
+    sky.innerHTML = `<div class="sun"><i class="hi"></i><i class="ring"></i><i class="lo"></i></div><div class="moon"><i class="ring"></i><i class="ring warm"></i></div>`; sky.lastChild.append(face("pale", [12.5, 11.6, 8.6], 0.62), face("warm", [15, 4.4, 1.7], 0.4)); box.append(sky); fit();
   }
+  const where = () => spot || (spot = raw && size ? place({ ...raw, set, w: size[0], h: size[1] }) : null);
   function orb() {
-    if (!full || !spot || !size || (!sky && !(t > EVENING && t < 60))) return; const q = orbs(t, { ...spot, set, w: size[0], h: size[1] }); if (!sky) heavens();   // from the first evening on both get their place at every moment, also by day: there they wait, hidden
-    const c = cover(set, size[0], size[1], spot.side, spot.drop); for (const e of [sky.firstChild, sky.lastChild]) { const o = q[e.className], s = e.style; s.opacity = o.on.toFixed(3); s.visibility = o.on ? "visible" : "hidden"; s.transform = `translate(${((o.x - c.x) / c.k).toFixed(2)}px,${((o.y - c.y) / c.k).toFixed(2)}px) scale(${(o.r / c.k / 50).toFixed(4)})`; s.setProperty("--deep", (o.deep ** (e === sky.firstChild ? 2.2 : 1)).toFixed(3)); s.setProperty("--seen", Math.max(0, 1 - (o.y - o.up) / (1.7 * o.r)).toFixed(3)); }
+    if (!full || !where() || (!sky && !(t > EVENING && t < 60))) return; const q = orbs(t, spot), c = spot.c; if (!sky) heavens();   // from the first evening on both get their place at every moment, also by day: there they wait, hidden
+    for (const e of [sky.firstChild, sky.lastChild]) { const o = q[e.className], s = e.style; s.opacity = o.on.toFixed(3); s.visibility = o.on ? "visible" : "hidden"; s.transform = `translate(${((o.x - c.x) / c.k).toFixed(2)}px,${((o.y - c.y) / c.k).toFixed(2)}px) scale(${(o.r / c.k / 50).toFixed(4)})`; s.setProperty("--deep", (o.deep ** (e === sky.firstChild ? 2.2 : 1)).toFixed(3)); s.setProperty("--seen", Math.max(0, 1 - (o.y - o.up) / (1.7 * o.r)).toFixed(3)); }
   }
   function fit() { if (size) for (const e of [air, sky]) if (e) e.style.transform = `translate(var(--side,0px),var(--drop,0px)) scale(${cover(set, ...size).k.toFixed(4)})`; } // like object-fit: cover
   function feel() { // a computer that needs more than 90 ms for one frame gets no clouds
@@ -87,27 +89,28 @@ export function makeLite({ stage, before, set, ver = "", onSky }) {
     const n = performance.now(), dt = Math.min(1, (n - last) / 1000); last = n; spent += dt; if (tile) soft = Math.min(1, soft + dt / 2);
     if (full && hold) { if (k < 1 && (hold === "day" || dark())) { k = Math.min(1, k + dt / way.s); t = (way.at(k) + ROUND) % ROUND; } }
     else if (full) { t += dt; if (t > EVENING && t < 40 && !dark()) t = EVENING; if (t >= ROUND) t -= ROUND; }  // the evening waits for its pictures
-    show(); load(); if (rest()) run();
+    show(); move(dt); load(); if (rest()) run();
   }
+  function move(dt) { if (!full) return; const r = follow(room, full && here ? aside(t) : kept ? room : 0, dt); if (r !== room || dt > 9) { room = r; onAside && onAside(words(where(), room)); } } // the headline makes room for the sun and the moon
   function run() { // the clock and the clouds go only while somebody can see them
     const go = here && !dead && !document.hidden && !rest(); box.classList.toggle("on", here && !dead); if (wind) go && !weak ? wind.play() : wind.pause();
     if (go === !!clock) return; clearInterval(clock); clock = 0; if (go) { last = performance.now(); clock = setInterval(step, 200); }
   }
   const poke = () => { const slept = rest(); spent = 0; if (slept) run(); }, ears = [[document, "visibilitychange", run], [window, "pointermove", poke], [window, "scroll", poke], [window, "keydown", poke], [window, "touchstart", poke]];
   for (const [e, n, f] of ears) e.addEventListener(n, f, { passive: true });
-  const dawn = () => { back = 0; t = 0; hold = null; k = 1; show(); };
+  const dawn = () => { back = 0; t = 0; hold = null; k = 1; show(); move(99); };
 
   return {
     get time() { return t; }, get says() { return says; }, get full() { return full; }, get set() { return set; }, get loaded() { return [...(tile ? ["cloud"] : []), ...ready]; }, get wind() { return wind ? wind.currentTime : 0; }, get weak() { return weak; },
     all() { if (full) return; full = true; show(); load(); },                                                 // the live land will not come: this is the whole light now
-    size(w, h, s) { size = [w, h]; if (s !== set) { set = s; ready.clear(); hold = null; k = 1; t = 0; for (const n of NAMES) pic[n].removeAttribute("src"); if (sky) { sky.remove(); sky = null; } if (tile) { ground(); run(); } show(); load(); } fit(); }, // the phone was turned: the other pictures
-    heaven(v) { spot = v; orb(); },                                                                           // where the sun goes down and the moon comes up: what the page knows (src/land-sky.js)
+    size(w, h, s) { size = [w, h]; spot = null; if (s !== set) { set = s; ready.clear(); hold = null; k = 1; t = 0; for (const n of NAMES) pic[n].removeAttribute("src"); if (sky) { sky.remove(); sky = null; } if (tile) { ground(); run(); } show(); load(); } fit(); }, // the phone was turned: the other pictures
+    heaven(v) { raw = v; spot = null; orb(); if (room) move(99); },                                                                           // where the sun goes down and the moon comes up: what the page knows (src/land-sky.js)
     here(v, keep) { // is the first picture on the screen? keep: only the plan lies over it, so the day goes on later at the same moment. Else the next visit starts in the day
-      if (v || keep) { clearTimeout(back); back = 0; } else if (!back && (t || hold)) back = setTimeout(dawn, 700);
+      kept = !!keep; if (v || keep) { clearTimeout(back); back = 0; } else if (!back && (t || hold)) back = setTimeout(dawn, 700);
       if (v === here) return; here = v; spent = 0; run(); show(); load();
     },
     turn() { hold = (hold || (mixAt(t).night ? "night" : "day")) === "night" ? "day" : "night"; way = hold === "night" ? journey(t > 59 ? t - ROUND : t, NIGHT, true) : journey(t, t > 40 ? ROUND : Math.min(t, 10)); k = 0; spent = 0; run(); load(); }, // the button: from day to night, or back
-    go(v) { t = v; soft = 1; show(); load(); },                                                                // to another moment of the day (tests)
+    go(v) { t = v; soft = 1; show(); move(99); load(); },                                                                // to another moment of the day (tests)
     stop(ms = 1500) { // the living light of the live land is there: these clouds go
       if (dead) return; dead = true; run(); clearTimeout(back); for (const [e, n, f] of ears) e.removeEventListener(n, f); if (!ms) return box.remove(); box.style.transitionDuration = ms + "ms"; setTimeout(() => box.remove(), ms + 50);
     },

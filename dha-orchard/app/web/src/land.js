@@ -9,7 +9,7 @@ import * as SH from "./land-shaders.js";
 import { program, mesh, texture, picture } from "./land-gl.js";
 import { makeLife } from "./land-life.js";
 import { makeCars } from "./land-cars.js";
-import { orbs, cover, ridge } from "./land-sky.js";
+import { orbs, place, ridge, words as moved } from "./land-sky.js";
 
 const { min, max, floor, ceil, round, abs, log2, hypot } = Math;
 const GATE = [-3.862, -3.898], FAR = 150, NEAR = 0.05, FADE = 300;                  // NEAR: near plane of the depth maps (also in the shader)
@@ -32,11 +32,11 @@ export async function makeLand(o) {
   const S = { w: 0, h: 0, dpr: 1, top: 1, dead: false, asleep: false, lost: false, dirty: true, frames: 0, moving: false, drop: o.drop || null, side: o.side || null };
   const way = spring(0.12), px = spring(0.22), py = spring(0.22), lines = tween(0), areas = tween(0), wave = { t: -1, r: 0 }, road = { draw: tween(0), on: tween(0) };
   const fly = { f: 0, a: null, vb: null, via: null, from: 0, to: 0, t: 1, ms: 1, flat: 0, off: 0, air: 0, late: 0, soon: 0, fade: 0.36, eve: 0.3, low: 0, side: 0, done: null };
-  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, heaven = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
+  let J, tiles = [], ground, houses, box, homes, stills = [], poses = [], map = null, geo = null, plan = null, sign = null, words = null, heaven = null, spot = null, low = 0, strip = null, cars = null, now = null, raf = 0, clock = 0, slow = [], calls = 0, tris = 0;
   const have = { core: tween(0), near: tween(0), far: tween(0), sky: tween(0) }, pics = {}, blank = texture(gl, { w: 1, h: 1 }).t; trash.push(() => gl.deleteTexture(blank));
   const groundAt = (x, z) => heightAt(tiles, x, z);
-  const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
-  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0, 1], uSun: [0, 0, 0, 0], uMoon: [0, 0, 0, 0], uOrb: [1, 1, 0, 0], uDot: 1, uCloud: [0, 0, 0, 0], uSoft: [0, 0, 0] };
+  const life = makeLife({ gl, url: (f) => url(f), set, file: named, wake: () => wake(), calm: (ms) => calm(ms), limited: () => limited(), onSky: (v) => o.onSky && o.onSky(v), onAside: () => o.onAside && o.onAside(land.aside), more: () => feed() }); // clouds, sunlight, evening and night on the first picture
+  const NOLIFE = { tS0: blank, tS1: blank, tU0: blank, tU1: blank, tCloud: blank, uLife: [0, 0, 0, 0], uWind: [0, 0, 0, 0], uLamp: [0, -1, 0, 0], uLit: 0, uSide: [0, 0, 1], uSun: [0, 0, 0, 0], uMoon: [0, 0, 0, 0], uOrb: [1, 1, 0, 0], uDot: 1, uCloud: [0, 0, 0, 0], uSoft: [0, 0, 0, 99], uRed: 0 };
 
   // ---- the files
   const file = async (f) => { const r = await fetch(url(f), { signal: stop.signal, priority: "high" }); if (!r.ok || /html/.test(r.headers.get("content-type"))) throw new Error("no file " + f); return r; };
@@ -139,11 +139,14 @@ export async function makeLand(o) {
     const p = clamp(strip.p, 0, last), i = min(floor(p), last); const c = between(poses[i], poses[min(i + 1, last)], p - i); return (strip.n = through(c, { p, i, t: p - i, flat: 0, off: 0, low: c.low || 0, side: c.side || 0 }));
   };
   // the sun and the moon: a place on the first screen -> a direction in the world -> the dots where this frame sees it
+  function where() { // what the evening needs on this screen (src/land-sky.js); worked out once for a size
+    if (!heaven) return null; const side = (S.side && S.side[0]) || 0, drop = (S.drop && S.drop[0]) || 0, key = [set, S.w, S.h, side, drop].join(); if (!spot || spot.key !== key) spot = { ...place({ ...heaven, set, w: S.w, h: S.h, side, drop }), key }; return spot;
+  }
   function sight(n) {
-    if (!heaven || !poses[0]) return null; const c = poses[0], e = eye(c), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], W = canvas.width, H = canvas.height, tx = (c.ty * S.w) / S.h, s = { ...heaven, set, w: S.w, h: S.h, side: (S.side && S.side[0]) || 0, drop: (S.drop && S.drop[0]) || 0 }, q = orbs(life.time, s);
+    const s = where(); if (!s || !poses[0]) return null; const c = poses[0], e = eye(c), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], W = canvas.width, H = canvas.height, tx = (c.ty * S.w) / S.h, q = orbs(life.time, s);
     const aim = (x, y) => { const X = (2 * x) / S.w - 1 - (c.side || 0), Y = 1 - (2 * y) / S.h + (c.low || 0), d = e.f.map((v, i) => v + e.r[i] * tx * X + e.u[i] * c.ty * Y), l = hypot(...d); return d.map((v) => v / l); };
-    const at = (o) => { const d = aim(o.x, o.up), z = dot(d, n.eye.f); return !o.on || z < 0.05 ? [0, 0, 0, 0] : [W * (0.5 + 0.5 * (dot(d, n.eye.r) / (z * n.tx) + (n.side || 0))), H * (0.5 + 0.5 * (dot(d, n.eye.u) / (z * n.ty) - (n.low || 0))), o.on, o.deep]; }, k = H / S.h;
-    const w = aim(s.gap, ridge(set, cover(set, S.w, S.h, s.side, s.drop), s.gap)), l = hypot(w[0], w[2]); return { uSun: at(q.sun), uMoon: heaven.disc ? at(q.moon) : [-1e5, -1e5, q.moon.on, q.moon.deep], uOrb: [q.sun.r * k * heaven.disc || 1e-3, q.moon.r * k * heaven.disc || 1e-3, (q.sun.y - q.sun.up) * k, (q.moon.y - q.moon.up) * k], uDot: (2 * n.ty) / H, back: q.sun.back, west: [w[0] / l, w[2] / l] };
+    const at = (o) => { const d = aim(o.x, o.up), z = dot(d, n.eye.f); return z < 0.05 ? [0, 0, 0, 0] : [W * (0.5 + 0.5 * (dot(d, n.eye.r) / (z * n.tx) + (n.side || 0))), H * (0.5 + 0.5 * (dot(d, n.eye.u) / (z * n.ty) - (n.low || 0))), o.on, o.deep]; }, k = H / S.h;
+    const w = aim(s.gap, ridge(set, s.c, s.gap)), l = hypot(w[0], w[2]); return { uSun: at(q.sun), uMoon: heaven.disc ? at(q.moon) : [-1e5, -1e5, q.moon.on, q.moon.deep], uOrb: [q.sun.r * k * heaven.disc || 1e-3, q.moon.r * k * heaven.disc || 1e-3, (q.sun.y - q.sun.up) * k, (q.moon.y - q.moon.up) * k], uDot: (2 * n.ty) / H, back: q.sun.back, west: [w[0] / l, w[2] / l] };
   }
   function draw() {
     calls = tris = 0; const n = look(), up = held();
@@ -163,7 +166,7 @@ export async function makeLand(o) {
     solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); if (part) { const a = round(y0 * S.dpr), b = round(y1 * S.dpr); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, H - b, W, b - a); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     scene({ ...n, hz: [hz, A ? A.haze : hz, B ? B.haze : hz], A, B, mix: [n.t, oa * (1 - n.off), ob * (1 - n.off), night], ha: (1 - smooth(0, 0.08, n.t)) * free, hb: smooth(0.92, 1, n.t) * free, focus: 1, gain: 1 + 0.5 * n.off, mist: [...(night > 0.5 ? [lerp(0.2, 0.38, day), lerp(0.24, 0.38, day), lerp(0.2, 0.26, day)] : [0.38, 0.38, 0.26]), lit], life: living });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    if (sign && sign.r && fly.f < 0.22) { const { x, y, w, h, cut } = sign.r, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
+    if (sign && sign.r && fly.f < 0.22) { const { pad, cut } = sign.r, { q, up } = moved(where(), life.room) || { q: 1, up: 0 }, x = sign.r.x + pad * (1 - q), y = sign.r.y + pad * (1 - q) - up, w = sign.r.w * q, h = sign.r.h * q, X = (v) => (v / S.w) * 2 - 1, Y = (v) => 1 - (v / S.h) * 2; gl.bindVertexArray(empty); P.sign.use({ tS: sign.t, uR: [X(x), Y(y), X(x + w), Y(y + h)], uOn: 1 - smooth(0.02, 0.2, fly.f), uPale: life.pale, uCut: cut ? [canvas.height - cut[0] * S.dpr, cut[1] * S.dpr] : [0, 0] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); count(6); }
     const line = { uVP: n.vp, uView: [S.w, S.h, S.dpr], uFlat: n.flat, uScale: S.h / 2 / n.ty, uZ: [(n.far + n.near) / (n.far - n.near), (-2 * n.far * n.near) / (n.far - n.near)], uEdge: words ? [...words, 1 - smooth(0, 0.15, fly.f)] : [0, 1, 0] };
     if (cars && n.i === 0 && life.x > 0 && free > 0) count(cars.draw({ ...life.values(), uVP: n.vp, uZ: line.uZ, uPx: [H / 2 / n.ty, 0.8 * S.dpr, W / 2, H / 2] }, n.eye.pos, life.drive, life.x * free * (1 - smooth(0, 0.2, n.t))));
     if (plan && plan.lines && (lines.x > 0.004 || wave.t >= 0 || foci.some((q) => q.x > 0.004))) {
@@ -286,12 +289,13 @@ export async function makeLand(o) {
     sign(source, r, changed) { // the headline in the sky. The same canvas is sent to the graphics card again when its size changes, or with changed = true. r.cut: [y, soft]: above this line of the screen the words dissolve
       if (!source || !r) { if (sign) { gl.deleteTexture(sign.t); sign = null; wake(); } return; }
       if (!sign || sign.source !== source || sign.w !== source.width || sign.h !== source.height || changed) { if (sign) gl.deleteTexture(sign.t); sign = { source, w: source.width, h: source.height, t: texture(gl, source, { alpha: true, mip: true }).t, r: null }; }
-      const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h, cut: r.cut }; wake(); }
+      const q = sign.r; if (!q || changed || q.x !== r.x || q.y !== r.y || q.w !== r.w || q.h !== r.h) { sign.r = { x: r.x, y: r.y, w: r.w, h: r.h, pad: r.pad || 0, cut: r.cut }; wake(); }
     },
     setGeo,
     sleep(v) { v = !!v; if (S.lost || v === S.asleep) return; S.asleep = v; if (v) { cancelAnimationFrame(raf); raf = 0; clearTimeout(rest); clearTimeout(ahead); clock = 0; S.moving = quiet = false; way.set(way.goal); if (fly.t < 1) { fly.t = 1; fly.f = fly.to; look(); landed(); } } else { look(); wake(); feed(); } },
     live(v) { life.want(!!v && !reduced); feed(); },                                                                                     // the living light of the first picture: on or off (it starts when its pictures are there)
-    heaven(s) { heaven = s && { disc: 1, ...s }; wake(); },                                                                              // where the sun goes down and the moon comes up on the first screen: { gap, end, top } (src/land-sky.js). disc: 0 draws only their light: the pictures of the light version (tools/land/lite.cjs)
+    heaven(s) { heaven = s && { disc: 1, ...s }; spot = null; wake(); },                                                                  // where the words of the first screen stand, so that the sun, the moon and the headline find their places (src/land-sky.js, place). disc: 0 draws only the light of the sun and the moon: the pictures of the light version (tools/land/lite.cjs)
+    get aside() { return moved(where(), life.room); },                                                                                          // how small and how high the headline is at this moment of the evening
     light(t) { life.go(t); },                                                                                                            // tests: go to a moment of its day (seconds)
     get sky() { return life.sky; },                                                                                                      // what the visitor sees now: "" (the still light), "day" or "night"; + " ready" when the evening can come
     turn() { const v = life.turn(); feed(); return v; },                                                                                 // the button of the visitor: to the night, or back to the day
