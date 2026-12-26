@@ -23,7 +23,7 @@ export function orbs(t, s) {
   { const u = (t - SUN[0]) / (SUN[1] - SUN[0]), x1 = s.gap, y1 = ridge(s.set, c, x1) + r * 1.25, y0 = -1.6 * r, k = 1 - (1 - clamp(u, 0, 1)) ** 1.8;
     const y = y0 + (y1 - y0) * k, x = x1 - (y1 - y) / STEEP; out.sun = { x, y, r, up: Math.min(y, ridge(s.set, c, x)), on: u > 0 && u < 1.25 ? smooth(0, 0.12, u) * (1 - smooth(1, 1.25, u)) : 0, deep: smooth(0.45, 0.97, k), back: smooth(0.4, 0.95, k) * (1 - smooth(SUN[1] - 0.6, 29, t)) }; }
   { const u = (t - MOON[0]) / (MOON[1] - MOON[0]), free = s.w - s.end, m = Math.min(r * 0.84, Math.max(8, free / 2 - 3)), x0 = Math.min(s.end + Math.max(m + 3, Math.min(m * 1.8, free / 2)), s.w - m - 3), y0 = ridge(s.set, c, x0) + m * 1.1, y1 = Math.min(s.top, y0 - 3 * m), k = 1 - (1 - clamp(u, 0, 1)) ** 2.5;
-    const y = y0 + (y1 - y0) * k, x = Math.min(x0 + (y0 - y) / STEEP, Math.max(x0, s.w - m - Math.max(5, 0.03 * s.w))); out.moon = { x, y, r: m, up: Math.min(y, ridge(s.set, c, x)), on: u > 0 ? 1 - smooth(55, 59.5, t) : 0, deep: 1 - smooth(0.12, 0.6, k) }; }
+    const y = y0 + (y1 - y0) * k, x = Math.min(x0 + (y0 - y) / STEEP, Math.max(x0, s.w - m - Math.max(5, 0.03 * s.w))); out.moon = { x, y, r: m, up: Math.min(y, ridge(s.set, c, x)), on: smooth(26.4, MOON[0], t) * (1 - smooth(55, 59.5, t)), deep: 1 - smooth(0.12, 0.6, k) }; }
   return out;
 }
 

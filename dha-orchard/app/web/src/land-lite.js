@@ -60,7 +60,7 @@ export function makeLite({ stage, before, set, ver = "", onSky }) {
     sky.innerHTML = `<div class="sun"><i class="hi"></i><i class="ring"></i><i class="lo"></i></div><div class="moon"><i class="ring"></i></div>`; sky.lastChild.append(face("pale", [6.4, 6.1, 5.3]), face("warm", [4.8, 2.5, 0.95])); box.append(sky); fit();
   }
   function orb() {
-    const q = full && spot && size && t > EVENING && t < 60 && orbs(t, { ...spot, set, w: size[0], h: size[1] }); if (!q) { if (sky) sky.style.visibility = "hidden"; return; } if (!sky) heavens(); sky.style.visibility = "";
+    if (!full || !spot || !size || (!sky && !(t > EVENING && t < 60))) return; const q = orbs(t, { ...spot, set, w: size[0], h: size[1] }); if (!sky) heavens();   // from the first evening on both get their place at every moment, also by day: there they wait, hidden
     const c = cover(set, size[0], size[1], spot.side, spot.drop); for (const e of [sky.firstChild, sky.lastChild]) { const o = q[e.className], s = e.style; s.opacity = o.on.toFixed(3); s.visibility = o.on ? "visible" : "hidden"; s.transform = `translate(${((o.x - c.x) / c.k).toFixed(2)}px,${((o.y - c.y) / c.k).toFixed(2)}px) scale(${(o.r / c.k / 50).toFixed(4)})`; s.setProperty("--deep", (o.deep ** (e === sky.firstChild ? 2.2 : 1)).toFixed(3)); s.setProperty("--seen", Math.max(0, 1 - (o.y - o.up) / (1.7 * o.r)).toFixed(3)); }
   }
   function fit() { if (size) for (const e of [air, sky]) if (e) e.style.transform = `translate(var(--side,0px),var(--drop,0px)) scale(${cover(set, ...size).k.toFixed(4)})`; } // like object-fit: cover
